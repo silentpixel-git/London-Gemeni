@@ -29,6 +29,14 @@ const parseInlineMarkdown = (text: string) => {
 const normalizeInlineBlockquotes = (text: string): string =>
   text.replace(/[ \t]*>[ \t]*(\*[^*\n]+\*)[ \t]*/g, '\n\n> $1\n\n');
 
+// Typographer's quotes for display: an opening mark at a line's start or after a space, bracket, dash or
+// emphasis marker, a closing mark (or apostrophe) anywhere else. The log keeps the plain marks the
+// narrator wrote. A partly typed line curls the same way, since each mark depends only on what precedes it.
+const curlQuotes = (text: string): string =>
+  text
+    .replace(/(^|[\s([{\u2014\u2013*_-])"/gm, '$1\u201C').replace(/"/g, '\u201D')
+    .replace(/(^|[\s([{\u2014\u2013*_-])'/gm, '$1\u2018').replace(/'/g, '\u2019');
+
 interface StoryRendererProps {
   text: string;
   /** Typewriter caret. Rendered inside the final block so it sits against the
@@ -37,7 +45,7 @@ interface StoryRendererProps {
 }
 
 export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret }) => {
-  const safeText = normalizeInlineBlockquotes(text || "");
+  const safeText = curlQuotes(normalizeInlineBlockquotes(text || ""));
   const lines = safeText.split('\n');
 
   // Blank lines render nothing, so the caret belongs on the last line that has
@@ -51,10 +59,10 @@ export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret }
   }
 
   return (
-    // The prototype's prose: 18px / 1.8 (16px on narrow screens), 24px between
-    // paragraphs, a 68ch measure.
+    // The prototype's prose: 18px / 1.8 (16px on narrow screens) and a 68ch measure. Paragraphs of one turn
+    // sit closer (0.9em) than turns do (NarrativeFeed), so a turn reads as one unit.
     <div className="
-      space-y-6 font-sans
+      space-y-[0.9em] font-sans
       text-[16px] desk:text-[18px] leading-[1.8]
       text-lb-primary
       max-w-[68ch]

@@ -222,9 +222,9 @@ Each row gives:
 | 9 | `glass_on_clergyman` | action, verbs use, combine; target and secondary each `[opera_glass, street_clergyman]` (either order) | `flagsNone [clergyman_read]` | yes | `setFlag clergyman_seen_through_glass` |
 | 10 | `clergyman_examined_with_glass` | action, examine, target `street_clergyman` | `hasItems [opera_glass]`, `flagsNone [clergyman_read]` | yes | `setFlag clergyman_seen_through_glass` |
 | 11 | `clergyman_through_glass` | flag `clergyman_seen_through_glass` | — | yes | `giveItem opera_glass`; `playBeat` §5.9-G |
-| 12 | `glass_on_soldier` | action, verbs use, combine; target and secondary each `[opera_glass, street_soldier]` | — | yes | `giveItem opera_glass`; `playBeat ["Through the glass, a faded campaign ribbon shows on the old fellow's coat, worn so long it has gone the colour of the cloth."]` |
-| 13 | `glass_on_crowd` | action, verbs use, combine; target and secondary each `[opera_glass, crowd]` | — | **no** (texture; repeats) | `giveItem opera_glass`; `playBeat ["The glass brings the street up close: straw hats, a child on a man's shoulders, a sailor arguing with a cabman."]` |
-| 14 | `glass_on_window` | action, verbs use, combine; target and secondary each `[opera_glass, open_window]` | — | **no** | `giveItem opera_glass`; `playBeat ["Through the glass the far side of Baker Street jumps forward: the chemist's window, a lamp-post, a dog asleep in a doorway."]` |
+| 12 | `glass_on_soldier` | action, verbs use, combine; target and secondary each `[opera_glass, street_soldier]` | — | yes | `giveItem opera_glass`; `playBeat ["Through the glass, a faded campaign ribbon showed on the old fellow's coat, worn so long it had gone the colour of the cloth."]` |
+| 13 | `glass_on_crowd` | action, verbs use, combine; target and secondary each `[opera_glass, crowd]` | — | **no** (texture; repeats) | `giveItem opera_glass`; `playBeat ["The glass brought the street up close: straw hats, a child on a man's shoulders, a sailor arguing with a cabman."]` |
+| 14 | `glass_on_window` | action, verbs use, combine; target and secondary each `[opera_glass, open_window]` | — | **no** | `giveItem opera_glass`; `playBeat ["Through the glass the far side of Baker Street jumped forward: the chemist's window, a lamp-post, a dog asleep in a doorway."]` |
 
 - **#11:** about 60 words. Quantities: none.
 - **#12–#14:** about 30 words each, in `full`. Quantities: none.
@@ -243,7 +243,7 @@ Each row gives:
 
 | # | id | Trigger | When | once | Effects |
 |---|---|---|---|---|---|
-| 18 | `lamplighter` | clock `atMinutes 1185` (7:45 PM), `act [0]` | — | yes | `playBeat ["Across the street the lamplighter comes down the row with his pole, and the gas goes up one lamp at a time."]`; `cue lamplighter` |
+| 18 | `lamplighter` | clock `atMinutes 1185` (7:45 PM), `act [0]` | — | yes | `playBeat ["Across the street the lamplighter came down the row with his pole, and the gas went up one lamp at a time."]`; `cue lamplighter` |
 
 - **#18:** one sentence. It joins whatever turn passes 7:45 (§6).
 
@@ -598,7 +598,7 @@ Owner decisions, each as recommended:
   budget.
 - **New `clergyman_examined_by_eye`** (action `examine`, target `street_clergyman`;
   `flagsNone [clergyman_seen_through_glass]`; `once: false`; listed after #10 and #11). It plays the
-  Beat "To the naked eye, from here, there is nothing more to be made of him." The clergyman's own
+  Beat "To the naked eye, from there, there was nothing more to be made of him." The clergyman's own
   beats no longer say it, so the line can't play alongside the glass.
 - **#25 `glass_returned`** gains `flagsNone [evening_over]`, so it never plays on the coda's turn.
 
@@ -704,6 +704,41 @@ Data changes:
 - **`holmes_the_wager`'s voice** gives the stakes, not the commit line the wager Beat already
   quotes.
 - **"England"** joins the lexicon.
+
+## 8e. Presentation (owner's run, 2026-12-12)
+
+The owner's first run on the preview showed the wager as one unbroken paragraph with literal `\"`
+marks. The narrator had pasted all five wager Beats, plus the window's present-tense description, in
+order; it had copied their JSON escapes. The causes were in the seam and in this data, so both
+changed. Mechanics are unchanged.
+
+Seam (story-agnostic):
+- **Backslashes are dropped** from narrated prose.
+- **The narrate prompt now covers form:**
+  - a new paragraph when someone new speaks or the moment turns;
+  - a beat written as finished prose may stand as written, in the narrator's tense, but a beat is
+    not a paragraph by itself;
+  - speech in quotation marks is kept word for word;
+  - a beat that reads as a note is conveyed rather than copied;
+  - every fact disclosed this turn is said by the person who discloses it, even where a beat already
+    sums it up. A live run had Holmes's readings in the demonstration go unsaid, and the soldier's
+    missed detail given to Watson.
+- **Beats run in the order things happen:** the beats of what the player's action met come first,
+  then the Rule beats it set off. An ending's beats come last. Before, the window's description
+  followed the wager it had triggered.
+
+Data changes (taste):
+- **`wager`:**
+  - The Beat that read as a note ("Two people in the street below, to be read correctly") is now
+    Holmes's speech, followed by "He pointed them out" in place of "He gestured at the window".
+  - The commit rule and "Take your time" are now one speech: "Tell me when you have one of them. I
+    shall hold you to your first answer. Take your time; I have nothing whatever else to do." The
+    rule is unchanged; "him" read oddly against two strangers.
+  - Five Beats became three.
+- **Tense:** the Beats still in the present tense are now in Watson's past tense:
+  - `lamplighter`;
+  - the three `glass_on_*` Beats;
+  - `clergyman_examined_by_eye`.
 
 ## 9. Risks the golden can't see (for the playtest)
 

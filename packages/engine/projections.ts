@@ -45,10 +45,12 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
   const present = personsPresent(story, s);
   const visible = [...visibleObjects(s, s.location), ...inventory(s)];
 
+  // In the order things happen: the opening, what the player's action met, then what it set off (the Rules'
+  // Beats), with an ending's Beats last, as the close.
   const beats: string[] = [];
+  const ending: string[] = [];
   const examining = turnEvents.some(e => e.kind === 'IntentSelected' && e.verb === 'examine');
   if (mode === 'opening') beats.push(...story.opening.beats);
-  for (const b of s.beats) beats.push(...b.beats);
   for (const e of turnEvents) {
     if (e.kind === 'Moved') beats.push(...(story.locations.find(l => l.id === e.to)?.beats ?? []));
     // An act that brings the player somewhere new is an arrival there (no Moved: the act places them).
@@ -64,8 +66,10 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
     }
     else if (e.kind === 'OpenBlocked') beats.push(...(obj(e.object)?.beats ?? []));
     else if (e.kind === 'Read') { const o = obj(e.object); if (examining) beats.push(...(o?.beats ?? [])); if (o?.document) beats.push(o.document); }
-    else if (e.kind === 'GameEnded') beats.push(...(story.endings.find(x => x.id === e.ending)?.beats ?? []));
+    else if (e.kind === 'GameEnded') ending.push(...(story.endings.find(x => x.id === e.ending)?.beats ?? []));
   }
+  for (const b of s.beats) beats.push(...b.beats);
+  beats.push(...ending);
 
   // What the turn's Events refer to by id, in words: the narrator may say these, never the ids.
   const placeName = (id: Id | null) => (id ? story.locations.find(l => l.id === id)?.name : undefined);

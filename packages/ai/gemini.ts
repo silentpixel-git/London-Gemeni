@@ -76,7 +76,7 @@ export function gemini(selectModel: string, narrateModel: string, judgeModel: st
         }
         const parsed = NarrationResult.safeParse(parseJson(raw));
         if (parsed.success) {
-          yield { kind: 'done', result: confineObservations(parsed.data, ctx) };
+          yield { kind: 'done', result: confineObservations({ ...parsed.data, prose: plainProse(parsed.data.prose) }, ctx) };
           return;
         }
         // Prose already streamed cannot be unsent; keep it rather than retry.
@@ -143,5 +143,14 @@ function proseSoFar(json: string): string {
     out += ({ n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' } as Record<string, string>)[n] ?? n;
     i += 2;
   }
-  return out;
+  return plainProse(out);
+}
+
+/**
+ * Prose has no use for a backslash. The model sometimes copies a context string's JSON escapes into its own
+ * JSON, escaping a quotation mark twice, and the decoded prose then shows \" to the player. Dropping every
+ * backslash also holds when a stream chunk ends between the backslash and its quotation mark.
+ */
+function plainProse(text: string): string {
+  return text.replace(/\\/g, '');
 }

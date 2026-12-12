@@ -94,16 +94,15 @@ export function NarrativeFeed({
                 initial={index === lastPlayerIdx ? { y: 12, opacity: 0 } : { opacity: 1 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={reducedMotion ? { duration: 0 } : { duration: 0.25, ease: EASE_OUT }}
-                className="my-6"
+                className="mt-12 desk:mt-14 mb-4"
               >
-                <div className="pl-6 border-l-[3px] border-lb-accent">
-                  {/* Same type ramp as the narration in StoryRenderer — the
-                      player's command should read at the weight of the prose it
-                      answers, not shrink away from it. */}
-                  <span className="text-lb-accent font-sans font-bold text-[16px] desk:text-[18px] leading-[1.6] [overflow-wrap:anywhere]">
-                    {item.text}
-                  </span>
-                </div>
+                {/* The player's line opens a turn: the prose's size, so it is not shrunk away from what answers
+                    it, but in the accent and italic, after a caret, so it reads as Watson's intent and not as a
+                    heading or a quotation (the bar belongs to blockquotes). */}
+                <p className="m-0 flex gap-2.5 text-lb-accent font-sans italic text-[16px] desk:text-[18px] leading-[1.6] [overflow-wrap:anywhere]">
+                  <span aria-hidden className="not-italic font-bold select-none">&rsaquo;</span>
+                  <span>{item.text}</span>
+                </p>
               </motion.div>
             );
           }
@@ -111,9 +110,12 @@ export function NarrativeFeed({
           const text = item.kind === 'ending' ? `**${item.name}**` : item.text;
           const scene: { actHeading?: string; location?: string } = item.kind === 'prose' ? item : {};
           if (!text && !scene.actHeading && !scene.location) return null;
+          // Prose that answers no line of the player's (the world moving on its own, a closed turn's coda) is its own
+          // moment: a turn's gap above it, as a player's line has.
+          const ownMoment = index > 0 && history[index - 1].kind !== 'player';
           // The latest block types in while it streams; earlier ones render whole.
           return (
-            <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-6">
+            <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={ownMoment ? 'mt-12 desk:mt-14' : undefined}>
               <SceneHeader actHeading={scene.actHeading} location={scene.location} />
               {index === history.length - 1
                 ? <TypewriterBlock text={text} onProgress={follow} />
