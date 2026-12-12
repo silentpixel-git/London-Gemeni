@@ -1,7 +1,7 @@
 // The Story: everything authored for one game, as data. The engine knows no
 // particular Story (ADR-0004).
 import { z } from 'zod';
-import { ClockMinutes, Disposition, Id, Lock, Period, Placement, WeatherState } from './common.js';
+import { ClockMinutes, Conditions, Disposition, Id, Lock, Period, Placement, WeatherState } from './common.js';
 import { Rule } from './rule.js';
 
 const Beats = z.array(z.string().min(1));
@@ -141,6 +141,17 @@ export const Ending = z.object({
 }).strict();
 export type Ending = z.infer<typeof Ending>;
 
+/**
+ * A nudge the player can ask for. The first in authored order whose `when` holds is shown, word for word, in the
+ * narrator's inner voice; order them from the most specific to the most general.
+ */
+export const Hint = z.object({
+  id: Id,
+  when: Conditions.optional(),
+  text: z.string().min(1),
+}).strict();
+export type Hint = z.infer<typeof Hint>;
+
 /** Who tells the story and how. Voice lines are authored style constraints, e.g. "first person, past tense". */
 export const Narrator = z.object({
   name: z.string().min(1),
@@ -175,5 +186,6 @@ export const Story = z.object({
   clues: z.array(Clue),
   rules: z.array(Rule),
   endings: z.array(Ending).min(1),
+  hints: z.array(Hint).default([]),
 }).strict();
 export type Story = z.infer<typeof Story>;

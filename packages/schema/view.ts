@@ -24,6 +24,8 @@ export interface PlayerView {
   /** `name` is the exit's first authored name (a command word); `to` the destination's name; `visited`: the player has been there. */
   exits: Array<{ id: Id; name: string; to: string; visited?: true }>;
   ended: Named | null;
+  /** Asking for a hint now would show one. */
+  hint: boolean;
   /** Sound ids for the client's ambience: the bed for this location in this act, the layer for this act's weather. Null: silence. */
   ambience: { bed: Id | null; weather: Id | null };
   diary: Diary;
@@ -42,12 +44,27 @@ export interface Diary {
   documents: Array<Named & { text: string }>;
 }
 
-/** One block of the feed. A turn yields its player line, then its prose, then any ending. */
+/** One block of the feed. A turn yields its player line, its prose, what it showed word for word, then any ending. A hint is a block of its own. */
 export type FeedItem =
   | { kind: 'player'; text: string }
   /**
    * `location` and `clock` head a scene entry (opening, move, look, an act that moves the player);
    * `act` heads an opening or a new act.
    */
-  | { kind: 'prose'; text: string; location?: string; clock?: number; act?: { id: number; name: string; dateLabel: string } }
+  | {
+    kind: 'prose'; text: string; location?: string; clock?: number; act?: { id: number; name: string; dateLabel: string };
+    /** On a scene entry: who is here and what lies here, by the names the sidebar uses. */
+    here?: { persons: string[]; objects: string[] };
+    /**
+     * Phrases of this prose that name something the player could examine then, each with that thing's name for the
+     * command. Only words the prose itself shows: the Story's aliases never leave the server.
+     */
+    marks?: Array<{ phrase: string; name: string }>;
+  }
+  /** Something that happened on its own, word for word, at this clock. `alone`: the turn showed nothing else. */
+  | { kind: 'world'; text: string; clock: number; alone?: true }
+  /** The narrator's inner voice, word for word. `alone` as for a world event. */
+  | { kind: 'thought'; text: string; alone?: true }
+  /** A hint the player asked for, in the narrator's inner voice. */
+  | { kind: 'hint'; text: string }
   | { kind: 'ending'; name: string };

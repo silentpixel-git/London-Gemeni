@@ -65,7 +65,10 @@ The condition under which a Rule fires: an action on an Object, a flag becoming 
 A change a Rule makes when it fires: set a flag, reveal or hide an Object, lock or unlock an exit, move or summon a person, give or take an Item, grant a Fact to a person, play a Beat, advance the act.
 
 **Beat**:
-An authored line or set of lines the narrator must carry into prose this turn. A Beat is a constraint on the narration, not the narration itself.
+An authored line or set of lines the narrator must carry into prose this turn. A Beat is a constraint on the narration, not the narration itself. The exception is a Beat shown word for word (`as`: a world event or the narrator's thought): finished text the player reads as written, which the narrator must not repeat or contradict.
+
+**Hint**:
+An authored nudge in the narrator's inner voice that the player asks for. The Story lists them with conditions; the first that holds is shown. Asking is not a turn: no time passes and nothing changes.
 
 ### Memory
 

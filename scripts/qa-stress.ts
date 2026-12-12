@@ -20,7 +20,7 @@ import { confineSelection } from '../packages/ai/selection';
 import { loadStoryDir } from '../packages/schema/load';
 import {
   buildNarrationContext, candidates, eligibleTickRules, unintroducedNames, chooseByWeight, currentPeriod, exitLock, personLocation, personsPresent,
-  apply, feedOf, playerView, replay, resolveTurn, startInvestigation, tick, type State,
+  apply, feedOf, hintFor, playerView, replay, resolveTurn, startInvestigation, tick, type State,
 } from '../packages/engine';
 import { fixedRng } from '../packages/engine/rng';
 
@@ -744,6 +744,46 @@ section('quietWeight: "nothing happens" competes in the tick draw');
   check(chooseByWeight(rules, 0.999, q.quietWeight) === null && chooseByWeight(rules, 0.999) === rules[rules.length - 1], 'without a quiet weight the last Rule takes the top of the draw (as before)');
   const none = tick(story, base.s, 15, fixedRng([0.999]));
   check(none.events.some(e => e.kind === 'TickResolved' && e.rule !== null), 'no quietWeight: some Rule always fires while one is eligible');
+}
+
+section('beats shown word for word, and hints');
+{
+  // The opening's thought is the player's to read, not the narrator's to tell; a clock Rule's world event keeps its authored time.
+  const r = new Run('shown', 41);
+  const said: EventPayload = { kind: 'Narrated', text: 'prose', beats: [] };
+  const opening = buildNarrationContext(story, r.s, r.log, 'opening');
+  const thought = 'Three dark nights, and nobody on the mainland thought to ask why.';
+  check(opening.shown.includes(thought) && !opening.beats.includes(thought) && !opening.events.some(e => e.kind === 'BeatQueued' && e.as),
+    'a thought beat reaches the narrator only as "shown", never as a beat or an event');
+  const log: EventPayload[] = [...r.log, said];
+  check(JSON.stringify(feedOf(story, log).map(f => f.kind)) === '["prose","thought"]', 'the opening feed is its prose, then the thought', JSON.stringify(feedOf(story, log)));
+  {
+    const marked = feedOf(story, [...r.log, { kind: 'Narrated', text: 'Rope lies on the Chest. Beside the tackle chest, a gull.', beats: [] }])[0];
+    check(marked.kind === 'prose' && JSON.stringify(marked.here) === JSON.stringify({ persons: ['Orrin Vale'], objects: ['tackle chest'] }),
+      'a scene entry says who is here and what lies here, by the sidebar\'s names', JSON.stringify(marked.kind === 'prose' && marked.here));
+    check(marked.kind === 'prose' && JSON.stringify(marked.marks) === JSON.stringify([{ phrase: 'Chest', name: 'tackle chest' }]),
+      'marks: the first mention of a thing the player could examine, as the prose spells it, with the name for the command', JSON.stringify(marked.kind === 'prose' && marked.marks));
+  }
+  check(playerView(story, log).hint && JSON.stringify(hintFor(story, r.s)?.id) === '"ask_the_cook"', 'act 0: the general hint is on offer');
+  const hinted: EventPayload[] = [...log, { kind: 'HintShown', hint: 'ask_the_cook' }];
+  const fed = feedOf(story, hinted);
+  check(isDeepStrictEqual(replay(story, hinted, 41), r.s) && fed.at(-1)?.kind === 'hint' && fed.length === 3, 'a HintShown changes nothing in the State and is a feed block of its own', JSON.stringify(fed.at(-1)));
+
+  toAct1(r);
+  const atHatch = hintFor(story, { ...r.s, location: 'tower_stair' })?.id;
+  check(atHatch === 'hatch_trick' && hintFor(story, r.s)?.id === 'ask_the_cook', 'at the swollen hatch the specific hint comes before the general one', atHatch);
+  const before = r.log.length;
+  for (let i = 0; i < 40 && !fired(r.log.slice(before), 'orrin_ducks_into_loft'); i++) r.idle(15, 0.999);
+  const all: EventPayload[] = [...r.log.slice(0, before), ...r.log.slice(before).flatMap((e): EventPayload[] => e.kind === 'TickResolved' ? [said, e] : [e]), said];
+  const world = feedOf(story, all).find(f => f.kind === 'world' && f.text.startsWith('Through the window')) as { clock: number } | undefined;
+  check(world?.clock !== undefined && world.clock % 1440 === 960 && world.clock <= r.s.clock, 'a clock Rule\'s world event is stamped with its authored time, not the later turn clock', JSON.stringify(world));
+  check(r.replays(), 'the run replays exactly');
+
+  const late = new Run('hint_late', 42);
+  toAct2(late);
+  check(late.s.act === 2 && hintFor(story, late.s) === null && !playerView(story, late.log).hint, 'act 2 has no hint: the view says so');
+  const dupe = validateStory(variant(raw => { raw.hints.push({ ...raw.hints[0] }); }));
+  check(!dupe.ok && dupe.issues.some(i => i.at.startsWith('hints')), 'a duplicate hint id fails validation', JSON.stringify(dupe.issues.filter(i => i.level === 'fail')));
 }
 
 // ── 5. Coverage ──────────────────────────────────────────────────────────────

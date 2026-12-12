@@ -1,11 +1,15 @@
 
 import React, { useState, useEffect, useLayoutEffect } from 'react';
-import { StoryRenderer } from './StoryRenderer';
+import { StoryRenderer, type Mark } from './StoryRenderer';
 
 interface TypewriterBlockProps {
   text: string;
   /** Called after each reveal step, once the new text is laid out (the feed follows the caret with it). */
   onProgress?: () => void;
+  marks?: Mark[];
+  onMark?: (name: string) => void;
+  /** Shown once the whole text is out (a scene's who-is-here line). */
+  after?: React.ReactNode;
 }
 
 const prefersReducedMotion = () =>
@@ -15,6 +19,9 @@ const prefersReducedMotion = () =>
 export const TypewriterBlock: React.FC<TypewriterBlockProps> = ({
   text = "",
   onProgress,
+  marks,
+  onMark,
+  after,
 }) => {
   const [displayedText, setDisplayedText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -63,9 +70,12 @@ export const TypewriterBlock: React.FC<TypewriterBlockProps> = ({
   return (
     <div className="relative min-h-[1.8em]" onClick={handleSkip}>
       <StoryRenderer
+        marks={marks}
+        onMark={onMark}
         text={displayedText}
         caret={isTyping ? <span data-caret className="inline-block w-1.5 h-[1.1em] bg-lb-accent opacity-70 animate-pulse ml-0.5 align-text-bottom translate-y-[-0.1em]" /> : undefined}
       />
+      {displayedText === text && after}
     </div>
   );
 };

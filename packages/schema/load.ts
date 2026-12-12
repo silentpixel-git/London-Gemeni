@@ -4,7 +4,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const COLLECTIONS = ['locations', 'objects', 'persons', 'facts', 'clues', 'rules'] as const;
+const COLLECTIONS = ['locations', 'objects', 'persons', 'facts', 'clues', 'rules', 'hints'] as const;
 
 export function loadStoryDir(dir: string): unknown {
   const storyPath = join(dir, 'story.json');

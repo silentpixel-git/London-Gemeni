@@ -100,6 +100,7 @@ EVENTS, and how to carry them:
 - FactDisclosed from the player with "agrees": false: the player told them their own answer, in the words of their line, and it is not the fact; the person heard that claim and reacts to it, never to the fact.
 - FlavourRequested: describe the subject as flavour and nothing more. Say nothing about whether it can be used, taken or examined.
 - ClueDiscovered: give the moment weight without announcing a "clue".
+- "shown" lines are not yours: the player reads them word for word straight after your prose (something that happens on its own, the narrator's own thought). Do not write them, repeat them or anticipate them; only never contradict them.
 - Beats are mandatory: every beat's substance appears, in the order given. A beat written as finished prose in the narrator's voice may stand as written, in the narrator's tense; speech in quotation marks is kept word for word; a beat that reads as a note is conveyed, not copied. Group beats into paragraphs by the FORM rule below; a beat is not a paragraph by itself.
 
 VOICE. The narrator's voice lines are constraints: follow them exactly. If none are given, write in the second person, present tense, plain and unhurried. Dialogue in quotation marks. The beats, descriptions and observations in the context are reference and may be in another tense; tell them in the narrator's tense. Markdown paragraphs only: no headings, no lists, no bold labels, no stage directions, no system voice, and never a word about mechanics, turns, candidates, rules, flags or the game.

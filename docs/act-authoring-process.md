@@ -125,7 +125,7 @@ The pre-rebuild engine had three systems for things that happen: story events (a
 | Old system | Now |
 |---|---|
 | Story event on a resolved action | `action` Rule (or `combine`, `deduction`) with `when` conditions and a `playBeat` among its Effects |
-| World event at a clock time | `clock` Rule (`atMinutes`, optionally `act`) with `playBeat` and `asQuote: true` |
+| World event at a clock time | `clock` Rule (`atMinutes`, optionally `act`) with `playBeat` and `as: "world"` |
 | Rumor hop | `disclosed` or `flag` Rule with `grantFact` and `delayPeriods`. It matures after that many period boundaries, or on entering any act, whichever comes first |
 | Arrival or departure | `summonPerson` / `movePerson` / `dismissPerson` in the Rule that motivates it, or a schedule entry. A scene on meeting someone is a `proximity` Rule: it fires on the arrival, whoever moved |
 | Ambient life | `tick` Rule with a `weight`; the engine draws one among the eligible and records the draw. The Story's optional `quietWeight` is "nothing happens" in that same draw: a draw landing in its share fires no Rule, so quiet stretches need no filler Rule. Absent, some Rule fires whenever one is eligible |
@@ -158,7 +158,8 @@ How the engine runs them, which the contract must account for:
 - **Beats are mandatory and in order.** The narrator must carry every Beat's substance in order. Beats describe meaning, not copy-ready prose, except where the beat is a quotation.
 - **Beats are self-contained.** Each narration call sees this turn's context, the person's `beats`, the Ledger and a Transcript window, but not the prose of earlier turns. A beat that refers to someone established two turns ago restates who they are, or relies on that person's `beats` to do it.
 - **Acknowledge the player.** If a beat overtakes the player's action ("Mrs Hudson beats him to the stairs"), the beat shows the attempt beginning first.
-- **`asQuote`** is recorded on the `BeatQueued` Event; the feed does not yet render it differently from other prose.
+- **A Beat can be shown word for word instead of narrated.** `playBeat` with `as: "world"` is something that happens on its own: the feed shows it after the turn's prose, in soft italic after a clock and the time it happened (a `clock` Rule's authored time). `as: "thought"` is the narrator's inner voice, under a brass bar. Either is finished prose in the narrator's voice and tense, read exactly as written: the narrator never writes it, only avoids contradicting it, and it does not make the turn `full`. A Tick whose only news is such a Beat costs no narration at all. Without `as`, a Beat is the narrator's to carry, in substance.
+- **Hints** are the Story's `hints.json`: `[{id, when?, text}]`, in the narrator's inner voice. The player's lightbulb shows the first whose `when` holds, so list them from the most specific (this room, before this flag) to the most general (this act). A hint is not a turn and changes nothing. Every gating puzzle needs one that holds while the player is stuck on it, and a hint's text is scanned for spoilers like a Beat (`visibleFromAct` against its `when.act`).
 
 Every scene Rule ships with three levels of proof, all in the golden:
 

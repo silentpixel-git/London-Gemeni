@@ -5,12 +5,13 @@
 //   personsPresent       label = introduced ? name : alias ?? name; beats = person.beats
 //   objectsVisible       visibleObjects(here) + inventory, by name
 //   personsNamed         persons a turnEvent names (person, suspect, from, to) who are not present, labelled as above
-//   events               turnEvents verbatim
-//   beats                in log order: each BeatQueued's beats where it fired, Location.beats on Moved/Looked,
+//   events               turnEvents verbatim, less the BeatQueued shown word for word
+//   beats                in log order: each BeatQueued's beats (without `as`) where it fired, Location.beats on Moved/Looked,
 //                        Object.beats on Examined and OpenBlocked, Exit.lockedBeat or the destination's
 //                        closedBeat on MoveBlocked, Object.document on Read (after Object.beats when the player
 //                        examined it: examining a document reads it); a move's arrival beats after the beats
 //                        of Rules that fire on leaving; Ending.beats on GameEnded last
+//   shown                the beats of each BeatQueued with `as`, in log order: the player reads them word for word
 //   mentions             what turnEvents refer to by id, in words: the place left, a person's destination,
 //                        a way's names, a deduction's Fact statements (never the ids)
 //   facts                Facts disclosed or learned by the player THIS turn (from turnEvents), with the
@@ -57,7 +58,10 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
   const told = (...xs: string[]) => { arrive(); beats.push(...xs); };
   const examining = turnEvents.some(e => e.kind === 'IntentSelected' && e.verb === 'examine');
   if (mode === 'opening') beats.push(...story.opening.beats);
+  // Beats shown word for word are the player's to read, not the narrator's to tell; it hears them only so as not to contradict them.
+  const shown: string[] = [];
   for (const e of turnEvents) {
+    if (e.kind === 'BeatQueued' && e.as) { shown.push(...e.beats); continue; }
     if (e.kind === 'BeatQueued') {
       if (story.rules.find(r => r.id === e.rule)?.trigger.kind === 'leave') beats.push(...e.beats);
       else told(...e.beats);
@@ -129,8 +133,9 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
     personsPresent: present.map(id => ({ id, label: label(id), disposition: s.persons[id].disposition, beats: story.persons.find(x => x.id === id)!.beats })),
     objectsVisible: visible.map(id => ({ id, name: obj(id)!.name })),
     personsNamed: story.persons.filter(p => named.has(p.id)).map(p => ({ id: p.id, label: label(p.id) })),
-    events: turnEvents,
+    events: turnEvents.filter(e => !(e.kind === 'BeatQueued' && e.as)),
     beats,
+    shown,
     mentions,
     facts,
     observations: s.observations.filter(o => subjects.has(o.subject)),

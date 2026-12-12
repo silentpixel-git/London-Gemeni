@@ -230,7 +230,25 @@ check('tick: NDJSON in order and the turn is a TickResolved', wellOrdered(tick.k
   eventKinds(tick).join(','));
 check('tick: TickResolved is in the stored log', (await logOf(store, id)).some(e => e.payload.kind === 'TickResolved'));
 check('tick: the key is still carried', carried(tick).includes('brass_key'));
-check('tick: a narrated Tick is prose with no player line', JSON.stringify((tick.done?.feed as FeedItem[]).map(f => f.kind)) === '["prose"]');
+check('tick: a Tick whose only news is a world event is not narrated; the feed shows the beat word for word, at the clock it fired, with no player line',
+  JSON.stringify((tick.done?.feed as FeedItem[]).map(f => f.kind)) === '["world"]' && tick.done?.narrated.text === ''
+  && ((tick.done?.feed as FeedItem[])[0] as { alone?: true }).alone === true
+  && ((tick.done?.feed as FeedItem[])[0] as { clock?: number }).clock === (take.done?.view as PlayerView).clock,
+  JSON.stringify(tick.done?.feed));
+
+{
+  // A hint is not a turn: one HintShown row, no clock, no AI, and a done line whose feed is the hint alone.
+  const rowsBefore = (await logOf(store, id)).length;
+  const noAi = stubAi({ noSelect: true, narrate: async () => { throw new Error('a hint called the narrator'); } });
+  const hinted = keep(await post({ investigationId: id, hint: true }, { store, ai: noAi }));
+  const rows = await logOf(store, id);
+  check('hint: 200 and a single done line whose feed is the first hint that holds, in the narrator\'s voice',
+    hinted.status === 200 && hinted.kinds.join() === 'done' && JSON.stringify(hinted.done?.feed) === JSON.stringify([{ kind: 'hint', text: story.hints.find(h => h.id === 'look_twice')!.text }]),
+    `${hinted.status} ${hinted.kinds.join()} ${JSON.stringify(hinted.done?.feed)}`);
+  check('hint: one HintShown row, the clock unmoved, the view still offers a hint',
+    rows.length === rowsBefore + 1 && rows.at(-1)?.payload.kind === 'HintShown' && consecutive(rows.map(e => e.seq))
+    && (hinted.done?.view as PlayerView).clock === (tick.done?.view as PlayerView).clock && (hinted.done?.view as PlayerView).hint === true);
+}
 
 const bogus = keep(await post({ investigationId: id, text: 'light the lamp' }, { store }));
 check('out-of-set Selection: 200, and IntentRejected rather than IntentSelected',
@@ -387,6 +405,8 @@ const isError = (r: { status: number; kinds: string[] }, status: number) => r.st
   await started.promise;
   const second = await post({ investigationId: invId, text: 'open the clock' }, { store: s, ai: stubAi(), gate: passGate });
   check('a turn while another is narrating: 409 and a single error line', isError(second, 409), `${second.status} ${second.kinds.join(',')}`);
+  const hintWhileBusy = await post({ investigationId: invId, hint: true }, { store: s, ai: stubAi(), gate: passGate });
+  check('a hint while a turn is narrating: 409 too', isError(hintWhileBusy, 409), `${hintWhileBusy.status} ${hintWhileBusy.kinds.join(',')}`);
   release.resolve();
   const done = await first;
   const log = await logOf(s, invId);

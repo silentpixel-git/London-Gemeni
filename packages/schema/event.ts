@@ -2,7 +2,7 @@
 // Events (ADR-0001). The union is closed; adding a kind means teaching the
 // reducer and every projection about it.
 import { z } from 'zod';
-import { Disposition, Id, Lock, PersonOrPlayer, Placement, Verb } from './common.js';
+import { BeatShown, Disposition, Id, Lock, PersonOrPlayer, Placement, Verb } from './common.js';
 
 export const Observation = z.object({
   /** Stable key so the same detail is reproduced, e.g. "clock_face_crack". */
@@ -52,8 +52,8 @@ export const EventPayload = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('RuleFired'), rule: Id }),
   /** A grantFact with a delay: matures once this many period boundaries have been crossed in total. */
   z.object({ kind: z.literal('GrantScheduled'), person: PersonOrPlayer, fact: Id, maturesAtBoundary: z.number().int().min(0) }),
-  /** Authored lines the narrator must carry this turn. */
-  z.object({ kind: z.literal('BeatQueued'), rule: Id, beats: z.array(z.string()), asQuote: z.boolean() }),
+  /** Authored lines for this turn: the narrator's to carry, or with `as` shown to the player word for word (playBeat). */
+  z.object({ kind: z.literal('BeatQueued'), rule: Id, beats: z.array(z.string()), as: BeatShown.optional() }),
   z.object({ kind: z.literal('CuePlayed'), sound: Id }),
   /** draw is the recorded random number in [0,1) that chose among eligible Rules. */
   z.object({ kind: z.literal('TickResolved'), minutes: z.number().int().min(1), draw: z.number().min(0).lt(1), rule: Id.nullable() }),
@@ -61,6 +61,8 @@ export const EventPayload = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ActEntered'), act: z.number().int().min(0) }),
   z.object({ kind: z.literal('Narrated'), text: z.string(), beats: z.array(z.string()) }),
   z.object({ kind: z.literal('ObservationRecorded'), observation: Observation }),
+  /** The player asked for a hint and was shown this one (Story.hints). Not a turn: no clock, no narration, nothing changes. */
+  z.object({ kind: z.literal('HintShown'), hint: Id }),
   z.object({ kind: z.literal('GameEnded'), ending: Id }),
 ]);
 export type EventPayload = z.infer<typeof EventPayload>;

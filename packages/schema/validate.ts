@@ -56,7 +56,7 @@ export function validateStory(raw: unknown): ValidationResult {
   };
   dup(story.acts, 'acts'); dup(story.locations, 'locations'); dup(story.objects, 'objects');
   dup(story.persons, 'persons'); dup(story.facts, 'facts'); dup(story.clues, 'clues');
-  dup(story.rules, 'rules'); dup(story.endings, 'endings');
+  dup(story.rules, 'rules'); dup(story.endings, 'endings'); dup(story.hints, 'hints');
 
   const needLocation = (id: Id, at: string) => { if (!locations.has(id)) fail(at, `unknown location "${id}"`); };
   const needObject = (id: Id, at: string) => { if (!objects.has(id)) fail(at, `unknown object "${id}"`); };
@@ -283,6 +283,7 @@ export function validateStory(raw: unknown): ValidationResult {
         break;
     }
   };
+  for (const h of story.hints) checkConditions(h.when, `hints/${h.id}/when`);
   for (const r of story.rules) {
     const at = `rules/${r.id}`;
     checkTrigger(r.trigger, `${at}/trigger`);
@@ -370,6 +371,10 @@ export function validateStory(raw: unknown): ValidationResult {
     for (const r of story.rules) {
       const beats = r.effects.flatMap(e => e.kind === 'playBeat' ? e.beats : []);
       flagBeat(`rules/${r.id}/effects`, beats, minActOfRule(r) < f.visibleFromAct ? 'fail' : 'warn');
+    }
+    for (const h of story.hints) {
+      const from = h.when?.act ? Math.min(...h.when.act) : firstAct;
+      flagBeat(`hints/${h.id}/text`, [h.text], from < f.visibleFromAct ? 'fail' : 'warn');
     }
   }
 

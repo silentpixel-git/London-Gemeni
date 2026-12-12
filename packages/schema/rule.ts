@@ -2,7 +2,7 @@
 // Trigger and Effect are closed unions on purpose (ADR-0004): the prover and
 // the editor can only reason about what they can enumerate.
 import { z } from 'zod';
-import { Conditions, Disposition, Id, Lock, PersonOrPlayer, Placement, Verb, ClockMinutes } from './common.js';
+import { BeatShown, Conditions, Disposition, Id, Lock, PersonOrPlayer, Placement, Verb, ClockMinutes } from './common.js';
 
 export const Trigger = z.discriminatedUnion('kind', [
   /** A built-in verb resolved on a target. Empty arrays mean "any". The verb is the one resolved: examining an Object with a document is a read. */
@@ -60,8 +60,12 @@ export const Effect = z.discriminatedUnion('kind', [
    */
   z.object({ kind: z.literal('grantFact'), person: PersonOrPlayer, fact: Id, delayPeriods: z.number().int().min(0).optional(), from: PersonOrPlayer.optional() }).strict(),
   z.object({ kind: z.literal('setDisposition'), person: Id, disposition: Disposition }).strict(),
-  /** Authored lines the narrator must carry this turn. asQuote renders as a world blockquote. */
-  z.object({ kind: z.literal('playBeat'), beats: z.array(z.string().min(1)).min(1), asQuote: z.boolean().optional() }).strict(),
+  /**
+   * Authored lines for this turn. Without `as` the narrator carries them in its prose. With `as` they are finished
+   * text the player reads word for word, after the turn's prose: 'world' something that happens on its own (shown
+   * with the clock), 'thought' the narrator's inner voice. The narrator never writes those.
+   */
+  z.object({ kind: z.literal('playBeat'), beats: z.array(z.string().min(1)).min(1), as: BeatShown.optional() }).strict(),
   z.object({ kind: z.literal('cue'), sound: Id }).strict(),
   z.object({ kind: z.literal('advanceAct'), act: z.number().int().min(0) }).strict(),
   z.object({ kind: z.literal('endGame'), ending: Id }).strict(),

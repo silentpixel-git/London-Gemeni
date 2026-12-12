@@ -1,7 +1,7 @@
 // State is nothing but the fold of an Investigation's Events (ADR-0001).
 // `apply` is the only writer; everything else derives.
 import type {
-  Disposition, EventPayload, Id, Lock, Observation, PersonOrPlayer, Placement, Story,
+  BeatShown, Disposition, EventPayload, Id, Lock, Observation, PersonOrPlayer, Placement, Story,
 } from '../schema/index.js';
 import { boundariesCrossed, periodOf } from './time.js';
 
@@ -50,7 +50,7 @@ export interface State {
   /** The text of the current turn, so Spoke can log the player's line. */
   turnText: string;
   /** Queued beats this turn, consumed by the narration context. Cleared on TurnReceived/TickResolved. */
-  beats: Array<{ beats: string[]; asQuote: boolean }>;
+  beats: Array<{ beats: string[]; as?: BeatShown }>;
   /** Who this turn involved (Spoke, Shown, Given, FactDisclosed): only they hear its prose. Cleared like `beats`. */
   involved: Id[];
 }
@@ -177,7 +177,7 @@ export function apply(story: Story, s: State, e: EventPayload): State {
       // FactLearned right after this Event, so here they only leave the queue (ADR-0005).
       return withMet(story, { ...s, act: act.id, location: act.anchorLocation, clock: act.startClockMinutes, persons, pendingGrants: [] });
     }
-    case 'BeatQueued': return { ...s, beats: [...s.beats, { beats: e.beats, asQuote: e.asQuote }] };
+    case 'BeatQueued': return { ...s, beats: [...s.beats, { beats: e.beats, ...(e.as ? { as: e.as } : {}) }] };
     case 'Narrated': {
       if (!e.text.trim()) return s; // a quiet Tick's closing row: nothing was said
       const transcript = { ...s.transcript };
@@ -186,6 +186,7 @@ export function apply(story: Story, s: State, e: EventPayload): State {
       }
       return { ...s, transcript };
     }
+    case 'HintShown': return s;
     case 'ObservationRecorded': {
       const rest = s.observations.filter(o => o.key !== e.observation.key);
       return { ...s, observations: [...rest, e.observation] };

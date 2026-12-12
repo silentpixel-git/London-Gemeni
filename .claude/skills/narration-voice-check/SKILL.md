@@ -16,6 +16,8 @@ The engine and its prompts are story-agnostic. `packages/ai/prompts.ts` holds on
 | Holmes's manner, any person's demeanor and identity | `persons.json` → each person's `beats` | `ctx.personsPresent[].beats` |
 | How a person phrases a particular Fact | `facts.json` → `voices` | `ctx.facts[].voice` |
 | A scene's mandatory content | `rules.json` → `playBeat` Effects | `ctx.beats`, carried in substance, in order |
+| A world event or Watson's thought, shown as written | `rules.json` → `playBeat` with `as: "world"` / `"thought"` | not narrated; `ctx.shown`, never repeated or contradicted. Written finished, in Watson's voice and tense |
+| A hint the player asks for | `hints.json` → `text` | shown as written under "Watson thinks"; Watson's inner voice, a nudge, never the answer |
 | The solved and unsolved closes | `story.json` → `endings[].beats` | the ending's beats on the final turn |
 | Period vocabulary the narrator may use unprompted | `story.json` → `lexicon` | exempt from the invention gate |
 

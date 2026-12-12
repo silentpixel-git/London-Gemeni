@@ -1,0 +1,4 @@
+[
+  { "id": "study_needs_light", "when": { "location": ["study"], "flagsNone": ["candle_lit"] }, "text": "The study is too dark to search by. Somewhere in this house there must be a light." },
+  { "id": "look_twice", "text": "The clock in the hall has been ticking at me since I came in. It may be worth a closer look." }
+]

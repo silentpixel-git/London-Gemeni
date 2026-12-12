@@ -3,7 +3,7 @@
 // Events, which may raise further Firings. Proximity is raised by arrival: a
 // person who was not with the player when the cascade began, and now is.
 // Depth is bounded so a Story cannot loop the engine. Semantics: ADR-0005.
-import type { Conditions, Effect, EventPayload, Id, PersonOrPlayer, Rule, Story, Trigger, Verb } from '../schema/index.js';
+import type { Conditions, Effect, EventPayload, Hint, Id, PersonOrPlayer, Rule, Story, Trigger, Verb } from '../schema/index.js';
 import { apply, currentAct, currentPeriod, inventory, personsPresent, type State } from './state.js';
 import { clockTimePassed } from './time.js';
 
@@ -96,6 +96,11 @@ function conditionsHold(story: Story, s: State, w: Conditions | undefined): bool
   return true;
 }
 
+/** The hint to show now: the first in authored order whose conditions hold, or null. */
+export function hintFor(story: Story, s: State): Hint | null {
+  return story.hints.find(h => conditionsHold(story, s, h.when)) ?? null;
+}
+
 function ruleEligible(story: Story, s: State, r: Rule, f: Firing): boolean {
   if (r.once && (s.firedRules[r.id] ?? 0) > 0) return false;
   if (!triggerMatches(r.trigger, f, s)) return false;
@@ -153,7 +158,7 @@ function effectEvents(story: Story, s: State, e: Effect, ruleId: Id): EventPaylo
       ];
     }
     case 'setDisposition': return [{ kind: 'DispositionChanged', person: e.person, disposition: e.disposition }];
-    case 'playBeat': return [{ kind: 'BeatQueued', rule: ruleId, beats: e.beats, asQuote: e.asQuote ?? false }];
+    case 'playBeat': return [{ kind: 'BeatQueued', rule: ruleId, beats: e.beats, ...(e.as ? { as: e.as } : {}) }];
     case 'cue': return [{ kind: 'CuePlayed', sound: e.sound }];
     case 'advanceAct': {
       if (s.act === e.act) return [];

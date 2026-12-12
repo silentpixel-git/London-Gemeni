@@ -9,7 +9,7 @@ import {
 } from '../packages/schema/index.js';
 import { loadStoryDir } from '../packages/schema/load.js';
 import {
-  apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, initialState, personsPresent, playerView, unintroducedNames,
+  apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, hintFor, initialState, personsPresent, playerView, unintroducedNames,
   replay, resolveTurn, startInvestigation, tick, type State,
 } from '../packages/engine/index.js';
 import { gateNarration, type GateVerdict } from '../packages/ai/gate.js';
@@ -57,7 +57,7 @@ export async function handleTurn(request: Request, deps: TurnDeps): Promise<Resp
   try {
     body = TurnRequest.parse(await request.json());
   } catch {
-    return fail(400, 'expected {investigationId, text}, {investigationId, tick: true}, {investigationId, resume: true} or {start: {storyId, name}}');
+    return fail(400, 'expected {investigationId, text}, {investigationId, tick: true}, {investigationId, hint: true}, {investigationId, resume: true} or {start: {storyId, name}}');
   }
   if ('resume' in body) {
     try {
@@ -65,6 +65,15 @@ export async function handleTurn(request: Request, deps: TurnDeps): Promise<Resp
     } catch (err) {
       console.error('api/turn resume:', err);
       return fail(500, 'the investigation could not be loaded');
+    }
+  }
+  if ('hint' in body) {
+    try {
+      return await hint(body.investigationId, deps);
+    } catch (err) {
+      if (err instanceof SeqConflict) return fail(409, LOST_RACE);
+      console.error('api/turn hint:', err);
+      return fail(500, 'the hint could not be shown');
     }
   }
 
@@ -139,8 +148,8 @@ interface Prepared {
 }
 
 type Refusal = { status: number; message: string };
-/** A request that resolves a turn (a resume reads only). */
-type TurnBody = Exclude<TurnRequest, { resume: true }>;
+/** A request that resolves a turn (a resume reads only; a hint is not a turn). */
+type TurnBody = Exclude<TurnRequest, { resume: true } | { hint: true }>;
 
 /** Server steps 1–3: everything that can still answer with a plain HTTP error. A lost race for the next seq starts over from a fresh load. */
 async function prepare(body: TurnBody, deps: TurnDeps): Promise<Prepared | Refusal> {
@@ -223,9 +232,36 @@ async function resume(id: string, deps: TurnDeps): Promise<Response> {
   return new Response(JSON.stringify(line) + '\n', { headers: NDJSON });
 }
 
-/** A turn's last rows are its Narrated and Observations; anything else last means a turn is open. */
+/**
+ * A hint: the Story's first whose conditions hold, recorded as HintShown and answered in one `done` line.
+ * Not a turn: no clock, no AI, nothing else changes. Refused while a turn is open, like any request that appends.
+ */
+async function hint(id: string, deps: TurnDeps): Promise<Response> {
+  const inv = await deps.store.load(id);
+  if (!inv) return fail(404, `no investigation ${id}`);
+  const story = deps.loadStory(inv.storyId);
+  if (!story) return fail(500, `the investigation's story ${inv.storyId} is not on this server`);
+  let log = inv.events;
+  if (log.length && !closesTurn(log[log.length - 1].payload)) {
+    const age = inv.headAt === null ? 0 : (deps.now ?? Date.now)() - inv.headAt;
+    if (age < STALE_TURN_MS) return fail(409, BUSY);
+    log = [...log, ...(await closeStaleTurn(story, log, id, deps.store))];
+  }
+  const prior = log.map(e => e.payload);
+  const state = replay(story, prior);
+  const h = state.ended ? null : hintFor(story, state);
+  if (!h) return fail(404, 'no hint now');
+  const shown: EventPayload = { kind: 'HintShown', hint: h.id };
+  const { rows } = number(story, state, [shown], (log.at(-1)?.seq ?? -1) + 1);
+  await deps.store.append(id, rows);
+  const after = [...prior, shown];
+  const line = { kind: 'done', narrated: { text: '', beats: [] }, observations: [], view: playerView(story, after), feed: feedOf(story, after).slice(feedOf(story, prior).length) };
+  return new Response(JSON.stringify(line) + '\n', { headers: NDJSON });
+}
+
+/** A turn's last rows are its Narrated and Observations; a HintShown stands alone. Anything else last means a turn is open. */
 function closesTurn(e: EventPayload): boolean {
-  return e.kind === 'Narrated' || e.kind === 'ObservationRecorded';
+  return e.kind === 'Narrated' || e.kind === 'ObservationRecorded' || e.kind === 'HintShown';
 }
 
 /** The turn's Beats and an engine-built line per Event as its whole narration: the fallback when prose cannot be had. */
@@ -268,7 +304,7 @@ function modeFor(events: EventPayload[]): NarrationMode {
   if (events.some(e => e.kind === 'InvestigationStarted')) return 'opening';
   if (events.some(e => e.kind === 'FlavourRequested')) return 'flavour';
   const substantive = events.some(e =>
-    e.kind === 'ClueDiscovered' || e.kind === 'BeatQueued' || e.kind === 'Moved' || e.kind === 'ActEntered' || e.kind === 'GameEnded'
+    e.kind === 'ClueDiscovered' || (e.kind === 'BeatQueued' && !e.as) || e.kind === 'Moved' || e.kind === 'ActEntered' || e.kind === 'GameEnded'
     || (e.kind === 'FactDisclosed' && e.to === 'player') || (e.kind === 'FactLearned' && e.person === 'player'));
   return substantive ? 'full' : 'compact';
 }

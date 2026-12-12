@@ -216,7 +216,7 @@ section('clock rule');
   check(has(es, e => e.kind === 'TickResolved' && e.minutes === 30), 'wait is a 30-minute tick');
   go('wait', { verb: 'wait' }); go('wait', { verb: 'wait' }); go('wait', { verb: 'wait' }); go('wait', { verb: 'wait' }); // past 00:00
   check(fired(log.slice(-40), 'midnight_bells'), 'clock rule fired when the clock passed midnight');
-  check(has(log.slice(-40), e => e.kind === 'BeatQueued' && e.asQuote === true), 'its beat is a quote');
+  check(has(log.slice(-40), e => e.kind === 'BeatQueued' && e.as === 'world'), 'its beat is shown as a world event');
   check(present().length === 0, 'housekeeper offstage in late_night by schedule');
 }
 

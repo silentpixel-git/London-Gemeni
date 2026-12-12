@@ -260,6 +260,8 @@ const AppContent: React.FC = () => {
           history={history}
           scrollRef={scrollRef}
           dockRef={dockRef}
+          narrator={view?.narrator ?? null}
+          onPrefill={prefillCommand}
         />
 
         <CommandInput
@@ -270,6 +272,7 @@ const AppContent: React.FC = () => {
           dockRef={dockRef}
           prefill={prefill}
           suggestions={suggestions}
+          onHint={view?.hint ? inv.hint : undefined}
         />
       </div>
 

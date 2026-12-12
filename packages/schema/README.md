@@ -5,7 +5,7 @@ The contracts of the rebuilt engine (plan: `docs/engine-rebuild-plan.md`, vocabu
 | File | Holds |
 |---|---|
 | `common.ts` | Ids, TimePeriod, Weather, Disposition, Verb, Lock, Placement, Conditions |
-| `story.ts` | Story and its collections: Act, Location/Exit, Object, Person/Schedule, Fact, Clue, Ending, Opening |
+| `story.ts` | Story and its collections: Act, Location/Exit, Object, Person/Schedule, Fact, Clue, Ending, Opening, Hint |
 | `rule.ts` | Rule = Trigger (9 kinds) + Effects (18 kinds). Closed unions; see ADR-0004 |
 | `event.ts` | The Event log union and Observation (ADR-0001, ADR-0002) |
 | `candidates.ts` | Candidate Set and Selection (ADR-0003), and `inCandidateSet`, the membership check every consumer shares (ADR-0005) |

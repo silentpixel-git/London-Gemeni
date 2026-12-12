@@ -1,7 +1,44 @@
 
 import React from 'react';
 
-const parseInlineMarkdown = (text: string) => {
+export interface Mark { phrase: string; name: string }
+
+/**
+ * Plain text with each still-unplaced mark's first whole-word occurrence as a button that puts "examine <name>"
+ * in the command line. `left` is shared across the block's lines and consumed, so a thing is marked once.
+ */
+const withMarks = (text: string, left: Mark[] | undefined, onMark: ((name: string) => void) | undefined, key: string): React.ReactNode => {
+  if (!left?.length || !onMark) return text;
+  let best: { m: Mark; at: number; phrase: string } | null = null;
+  for (const m of left) {
+    const phrase = curlQuotes(m.phrase);
+    for (let at = text.indexOf(phrase); at >= 0; at = text.indexOf(phrase, at + 1)) {
+      const before = text[at - 1], after = text[at + phrase.length];
+      if ((before && /[\p{L}\p{N}]/u.test(before)) || (after && /[\p{L}\p{N}]/u.test(after))) continue;
+      if (!best || at < best.at) best = { m, at, phrase };
+      break;
+    }
+  }
+  if (!best) return text;
+  left.splice(left.indexOf(best.m), 1);
+  const { m, at, phrase } = best;
+  return (
+    <React.Fragment key={key}>
+      {text.slice(0, at)}
+      <button
+        type="button"
+        onClick={() => onMark(m.name)}
+        title={`Examine ${m.name}`}
+        className="appearance-none bg-transparent p-0 m-0 [font:inherit] text-inherit cursor-pointer border-b border-dotted border-lb-accent/70 hover:text-lb-accent-ink hover:border-solid focus-visible:outline-none focus-visible:text-lb-accent-ink focus-visible:border-solid"
+      >
+        {phrase}
+      </button>
+      {withMarks(text.slice(at + phrase.length), left, onMark, `${key}.`)}
+    </React.Fragment>
+  );
+};
+
+const parseInlineMarkdown = (text: string, left?: Mark[], onMark?: (name: string) => void) => {
   const parts = text.split(/(\*\*\*.*?\*\*\*|\*\*.*?\*\*|\*.*?\*|_.*?_)/g);
 
   return parts.map((part, j) => {
@@ -12,13 +49,13 @@ const parseInlineMarkdown = (text: string) => {
       return <span key={j} className="font-bold text-lb-accent">{part.slice(2, -2)}</span>;
     }
     if (part.startsWith('*') && part.endsWith('*') && part.length >= 2) {
-      return <span key={j} className="italic">{part.slice(1, -1)}</span>;
+      return <span key={j} className="italic">{withMarks(part.slice(1, -1), left, onMark, `${j}`)}</span>;
     }
     if (part.startsWith('_') && part.endsWith('_') && part.length >= 2) {
-      return <span key={j} className="italic">{part.slice(1, -1)}</span>;
+      return <span key={j} className="italic">{withMarks(part.slice(1, -1), left, onMark, `${j}`)}</span>;
     }
 
-    return <span key={j}>{part}</span>;
+    return <span key={j}>{withMarks(part, left, onMark, `${j}`)}</span>;
   });
 };
 
@@ -54,11 +91,15 @@ interface StoryRendererProps {
   /** Typewriter caret. Rendered inside the final block so it sits against the
       last character rather than dropping onto its own line beneath the prose. */
   caret?: React.ReactNode;
+  /** Phrases naming things the player could examine (FeedItem marks): each one's first mention is a button. */
+  marks?: Mark[];
+  onMark?: (name: string) => void;
 }
 
-export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret }) => {
+export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret, marks, onMark }) => {
   const safeText = curlQuotes(normalizeInlineBlockquotes(text || ""));
   const lines = safeText.split('\n');
+  const left = marks ? [...marks] : undefined;
 
   // Blank lines render nothing, so the caret belongs on the last line that has
   // content. Before any text has arrived there is no block to put it in, and it
@@ -71,13 +112,13 @@ export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret }
   }
 
   return (
-    // The prototype's prose: 18px / 1.8 (16px on narrow screens) and a 68ch measure. Paragraphs of one turn
-    // sit closer (0.9em) than turns do (NarrativeFeed), so a turn reads as one unit.
+    // The reading settings signed off in the feed prototype: Lato 18px / 1.8, a 38em measure (about 74
+    // characters), paragraphs 1.2em apart. Turns sit further apart than that (NarrativeFeed), so a turn reads as one unit.
     <div className="
-      space-y-[0.9em] font-sans
-      text-[16px] desk:text-[18px] leading-[1.8]
+      space-y-[1.2em] font-sans
+      text-[18px] leading-[1.8]
       text-lb-primary
-      max-w-[68ch]
+      max-w-[38em]
     ">
       {caretLine === -1 && caret}
       {lines.map((line, i) => {
@@ -100,7 +141,7 @@ export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret }
           return (
             <div key={i} className="pl-6 border-l-[3px] border-lb-accent my-6 py-1">
               <p className="italic text-lb-primary leading-relaxed opacity-90">
-                {parseInlineMarkdown(line.replace(/>\s*/, ''))}
+                {parseInlineMarkdown(line.replace(/>\s*/, ''), left, onMark)}
                 {tail}
               </p>
             </div>
@@ -112,14 +153,14 @@ export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret }
           return (
             <div key={i} className="flex items-start gap-3 ml-2 my-2">
               <div className="mt-2.5 w-1.5 min-w-[6px] h-1.5 rounded-full bg-lb-accent opacity-90" />
-              <div>{parseInlineMarkdown(content)}{tail}</div>
+              <div>{parseInlineMarkdown(content, left, onMark)}{tail}</div>
             </div>
           );
         }
 
         return (
           <p key={i} className="m-0 p-0">
-            {parseInlineMarkdown(line)}
+            {parseInlineMarkdown(line, left, onMark)}
             {tail}
           </p>
         );

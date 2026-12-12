@@ -9,7 +9,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Send, Eye, Search, Glasses, Compass, Brain, Microscope, type LucideIcon } from 'lucide-react';
+import { Send, Lightbulb, Eye, Search, Glasses, Compass, Brain, Microscope, type LucideIcon } from 'lucide-react';
 import type { FeedItem } from '../packages/schema/view.js';
 import { zoomFade } from './motionTokens';
 import { Tooltip } from './Tooltip';
@@ -51,6 +51,8 @@ interface CommandInputProps {
   prefill?: { text: string; nonce: number } | null;
   /** "Try" chips — each sends its command when clicked. Empty hides the row. */
   suggestions?: string[];
+  /** Asks for a hint; absent when the Story has none to give now, which hides the button. */
+  onHint?: () => Promise<void>;
 }
 
 export const CommandInput: React.FC<CommandInputProps> = ({
@@ -61,6 +63,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
   dockRef,
   prefill,
   suggestions = [],
+  onHint,
 }) => {
   const reducedMotion = useReducedMotion();
   const [input, setInput] = useState('');
@@ -107,7 +110,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
       className="absolute bottom-0 inset-x-0 z-[4] pointer-events-none px-4 pt-10 pb-[calc(16px+env(safe-area-inset-bottom,0px))] desk:px-16 desk:pt-12 desk:pb-[calc(24px+env(safe-area-inset-bottom,0px))]"
       style={{ background: 'linear-gradient(to top, rgb(var(--lb-bg)) 72%, rgb(var(--lb-bg) / 0))' }}
     >
-      <div ref={dockRef} data-flip className="max-w-3xl mx-auto flex flex-col gap-2.5 pointer-events-auto">
+      <div ref={dockRef} data-flip className="max-w-[684px] mx-auto flex flex-col gap-2.5 pointer-events-auto">
       {/* "Try" — things here not yet tried; a click sends the command. */}
       {suggestions.length > 0 && !isLoading && (
         <div className="flex flex-wrap items-center gap-2">
@@ -157,7 +160,8 @@ export const CommandInput: React.FC<CommandInputProps> = ({
         )}
         </AnimatePresence>
 
-        <div className="relative flex items-center">
+        <div className="flex items-center gap-2">
+        <div className="relative flex-1 flex items-center">
           <input
             ref={inputRef}
             type="text"
@@ -182,6 +186,20 @@ export const CommandInput: React.FC<CommandInputProps> = ({
               </button>
             </Tooltip>
           </div>
+        </div>
+        {onHint && (
+          <Tooltip label="Gather your thoughts" side="top">
+            <button
+              type="button"
+              onClick={() => { void onHint(); }}
+              disabled={isLoading}
+              aria-label="Gather your thoughts"
+              className="flex-none w-12 h-12 grid place-items-center rounded-full border border-lb-border bg-lb-paper text-lb-accent-ink hover:border-lb-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lb-accent pressable pressable-icon disabled:opacity-50"
+            >
+              <Lightbulb size={20} />
+            </button>
+          </Tooltip>
+        )}
         </div>
       </form>
       </div>

@@ -6,8 +6,12 @@
 // yet closed are left out, as is a Narrated with no text (a quiet Tick).
 // A group's prose carries the location heading on an arrival (opening, Moved,
 // Looked, or an act that put the player somewhere new) and the act heading
-// whenever an act begins.
+// whenever an act begins. Beats shown word for word follow the prose, in log
+// order, a world event with the clock it happened at; they stand even when the
+// prose is empty (a quiet Tick that only rang a bell). A HintShown is a block
+// of its own, outside any turn.
 import type { Diary, EventPayload, FeedItem, Id, PlayerView, Story } from '../schema/index.js';
+import { hintFor } from './rules.js';
 import { apply, currentAct, currentPeriod, initialState, inventory, personsPresent, visibleObjects, type State } from './state.js';
 
 export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
@@ -15,10 +19,23 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
   let s = initialState(story, 0);
   let group: EventPayload[] = [];
   let groupFrom = s.location;
+  let shown: FeedItem[] = [];
   for (const e of events) {
     if (group.length === 0) groupFrom = s.location;
     s = apply(story, s, e);
     if (e.kind === 'ObservationRecorded') continue;
+    if (e.kind === 'HintShown') {
+      const h = story.hints.find(x => x.id === e.hint);
+      if (h) feed.push({ kind: 'hint', text: h.text });
+      continue;
+    }
+    if (e.kind === 'BeatQueued' && e.as) {
+      const text = e.beats.join('\n\n');
+      // A clock Rule's event happened at its authored time, which the turn's clock has already passed.
+      const t = story.rules.find(r => r.id === e.rule)?.trigger;
+      const clock = t?.kind === 'clock' ? s.clock - (((s.clock - t.atMinutes) % 1440) + 1440) % 1440 : s.clock;
+      shown.push(e.as === 'world' ? { kind: 'world', text, clock } : { kind: 'thought', text });
+    }
     if (e.kind !== 'Narrated') { group.push(e); continue; }
     const has = (k: EventPayload['kind']) => group.some(g => g.kind === k);
     const said = group.find(g => g.kind === 'TurnReceived');
@@ -28,18 +45,52 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
       const entry = has('InvestigationStarted') || has('ActEntered');
       // An act that begins where the player already stands is a new chapter, not an arrival.
       const scene = has('InvestigationStarted') || has('Moved') || has('Looked') || (has('ActEntered') && s.location !== groupFrom);
+      const marks = marksIn(story, s, e.text);
       feed.push({
         kind: 'prose',
         text: e.text,
         ...(scene ? { location: story.locations.find(l => l.id === s.location)!.name, clock: s.clock } : {}),
         ...(entry ? { act: { id: act.id, name: act.name, dateLabel: act.dateLabel } } : {}),
+        ...(scene ? { here: { persons: personsPresent(story, s).map(id => personLabel(story, s, id)), objects: visibleObjects(s, s.location).map(id => objectOf(story, id).name) } } : {}),
+        ...(marks.length ? { marks } : {}),
       });
     }
+    // Shown with nothing else (a quiet Tick's bell): a moment of its own, not a coda to prose.
+    const alone = !said && !e.text.trim();
+    feed.push(...shown.map(x => (alone ? { ...x, alone: true as const } : x)));
+    shown = [];
     const ended = group.find(g => g.kind === 'GameEnded');
     if (ended?.kind === 'GameEnded') feed.push({ kind: 'ending', name: story.endings.find(x => x.id === ended.ending)!.name });
     group = [];
   }
   return feed;
+}
+
+const objectOf = (story: Story, id: Id) => story.objects.find(o => o.id === id)!;
+const personLabel = (story: Story, s: State, id: Id) => {
+  const p = story.persons.find(x => x.id === id)!;
+  return s.persons[id].introduced ? p.name : p.alias ?? p.name;
+};
+const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Where the prose names an Object the player could examine then (here or carried): its first mention, by its name
+ * (with or without a leading article) or an alias, the longer words where two start together, never overlapping.
+ */
+function marksIn(story: Story, s: State, text: string): Array<{ phrase: string; name: string }> {
+  const found = [...visibleObjects(s, s.location), ...inventory(s)].flatMap(id => {
+    const o = objectOf(story, id);
+    const words = new Set([o.name, o.name.replace(/^(the|a|an)\s+/i, ''), ...(o.aliases ?? [])]);
+    return [...words].flatMap(w => [...text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(w)}(?![\\p{L}\\p{N}])`, 'giu'))]
+      .map(m => ({ id, name: o.name, phrase: m[0], at: m.index!, end: m.index! + m[0].length })));
+  }).sort((a, b) => a.at - b.at || b.phrase.length - a.phrase.length);
+  const done = new Set<Id>();
+  const marks: typeof found = [];
+  for (const m of found) {
+    if (done.has(m.id) || marks.some(x => m.at < x.end && m.end > x.at)) continue;
+    marks.push(m); done.add(m.id);
+  }
+  return marks.map(({ phrase, name }) => ({ phrase, name }));
 }
 
 export function playerView(story: Story, events: EventPayload[]): PlayerView {
@@ -109,6 +160,7 @@ export function playerView(story: Story, events: EventPayload[]): PlayerView {
     }),
     exits: loc.exits.map(x => ({ id: x.id, name: x.names[0], to: story.locations.find(l => l.id === x.to)!.name, ...(visited.has(x.to) ? { visited: true as const } : {}) })),
     ended: ending ? { id: ending.id, name: ending.name } : null,
+    hint: !ending && hintFor(story, s) !== null,
     ambience: {
       bed: act.ambience?.[loc.id] ?? loc.ambience ?? null,
       weather: story.weathers.find(w => w.id === act.weather)?.ambience ?? null,

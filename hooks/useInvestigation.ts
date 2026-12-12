@@ -93,7 +93,8 @@ export function useInvestigation({ userId }: { userId: string | null }) {
     setIsBusy(true);
     setError(null);
     const isTick = 'tick' in body;
-    if (!isTick) setPending({ player, text: '' });
+    // A hint is answered whole, in one line: nothing streams, so there is no turn in flight to show.
+    if (!isTick && !('hint' in body)) setPending({ player, text: '' });
     let resync = false;
     let ok = true;
     const onLine = (line: TurnLine) => {
@@ -179,6 +180,12 @@ export function useInvestigation({ userId }: { userId: string | null }) {
     await run({ investigationId: idRef.current, text }, text);
   }, [run]);
 
+  /** Ask for a hint: shown in the feed, costs no time. The view says whether one is on offer. */
+  const hint = useCallback(async () => {
+    if (!idRef.current) return;
+    await run({ investigationId: idRef.current, hint: true });
+  }, [run]);
+
   const remove = useCallback(async (id: string) => {
     try {
       await InvestigationRepository.remove(id);
@@ -236,6 +243,6 @@ export function useInvestigation({ userId }: { userId: string | null }) {
   return {
     investigationId, name, feed, pending, view, isBusy, investigations, error, isReady, cues, diaryNoted, engineOk,
     history: historyFrom(feed, pending),
-    start, send, resume, remove, refreshList, clearError: () => setError(null),
+    start, send, hint, resume, remove, refreshList, clearError: () => setError(null),
   };
 }
