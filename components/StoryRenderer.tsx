@@ -25,14 +25,17 @@ const withMarks = (text: string, left: Mark[] | undefined, onMark: ((name: strin
   return (
     <React.Fragment key={key}>
       {text.slice(0, at)}
-      <button
-        type="button"
+      {/* A span, not a button: a button is an inline block and a phrase of several words could not wrap. */}
+      <span
+        role="button"
+        tabIndex={0}
         onClick={() => onMark(m.name)}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onMark(m.name); } }}
         title={`Examine ${m.name}`}
-        className="appearance-none bg-transparent p-0 m-0 [font:inherit] text-inherit cursor-pointer border-b border-dotted border-lb-accent/70 hover:text-lb-accent-ink hover:border-solid focus-visible:outline-none focus-visible:text-lb-accent-ink focus-visible:border-solid"
+        className="cursor-pointer border-b border-dotted border-lb-accent hover:text-lb-accent-ink hover:border-solid rounded-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lb-accent"
       >
         {phrase}
-      </button>
+      </span>
       {withMarks(text.slice(at + phrase.length), left, onMark, `${key}.`)}
     </React.Fragment>
   );

@@ -230,10 +230,10 @@ check('tick: NDJSON in order and the turn is a TickResolved', wellOrdered(tick.k
   eventKinds(tick).join(','));
 check('tick: TickResolved is in the stored log', (await logOf(store, id)).some(e => e.payload.kind === 'TickResolved'));
 check('tick: the key is still carried', carried(tick).includes('brass_key'));
-check('tick: a Tick whose only news is a world event is not narrated; the feed shows the beat word for word, at the clock it fired, with no player line',
+check('tick: a Tick whose only news is a world event is not narrated; the feed shows the beat word for word, at the turn\'s clock, with no player line',
   JSON.stringify((tick.done?.feed as FeedItem[]).map(f => f.kind)) === '["world"]' && tick.done?.narrated.text === ''
   && ((tick.done?.feed as FeedItem[])[0] as { alone?: true }).alone === true
-  && ((tick.done?.feed as FeedItem[])[0] as { clock?: number }).clock === (take.done?.view as PlayerView).clock,
+  && ((tick.done?.feed as FeedItem[])[0] as { clock?: number }).clock === (tick.done?.view as PlayerView).clock,
   JSON.stringify(tick.done?.feed));
 
 {

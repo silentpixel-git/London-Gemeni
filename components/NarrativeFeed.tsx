@@ -35,7 +35,7 @@ const listed = (names: string[]) => names.length < 2 ? names[0] ?? '' : `${names
 /** A scene entry's close: the people here, then the things here as chips. Each puts its command in the input. */
 function HereLine({ persons, objects, onPrefill }: { persons: string[]; objects: string[]; onPrefill: (text: string) => void }) {
   if (!persons.length && !objects.length) return null;
-  const link = 'appearance-none bg-transparent p-0 m-0 [font:inherit] cursor-pointer hover:underline focus-visible:underline focus-visible:outline-none';
+  const link = 'appearance-none bg-transparent p-0 m-0 [font:inherit] cursor-pointer rounded-[2px] hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lb-accent';
   return (
     <div className="mt-[1.3em] pt-[1em] border-t border-lb-border font-sans text-[16px] leading-[1.55] grid gap-[0.5em]">
       {persons.length > 0 && (
@@ -43,7 +43,10 @@ function HereLine({ persons, objects, onPrefill }: { persons: string[]; objects:
           {persons.map((p, i) => (
             <React.Fragment key={p}>
               {i > 0 && (i === persons.length - 1 ? ' and ' : ', ')}
-              <button type="button" onClick={() => onPrefill(`talk to ${p}`)} className={`${link} font-bold text-lb-accent-ink`}>{p}</button>
+              <button type="button" onClick={() => onPrefill(`talk to ${p}`)} className={`${link} font-bold text-lb-accent-ink`}>
+                {/* An alias opens the sentence ("the woman in oilskins"): capitalised here, as it is said. */}
+                {i === 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p}
+              </button>
             </React.Fragment>
           ))}
           {persons.length === 1 ? ' is here.' : ' are here.'}
@@ -51,7 +54,7 @@ function HereLine({ persons, objects, onPrefill }: { persons: string[]; objects:
       )}
       {objects.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-lb-primary/70">You see</span>
+          <span className="mr-1 text-lb-primary/75">You see</span>
           {objects.map(o => (
             <button
               key={o}
@@ -72,7 +75,7 @@ function HereLine({ persons, objects, onPrefill }: { persons: string[]; objects:
 function Thought({ text, label }: { text: string; label?: string }) {
   return (
     <blockquote className="m-0 max-w-[38em] border-l-[3px] border-lb-accent pl-[1.1em] py-[0.15em] font-thought italic text-[18.7px] leading-[1.6] text-lb-primary">
-      {label && <span className="block mb-[0.2em] font-sans not-italic text-[14px] text-lb-primary/70">{label}</span>}
+      {label && <span className="block mb-[0.2em] font-sans not-italic text-[14px] text-lb-primary/75">{label}</span>}
       {curlQuotes(text)}
     </blockquote>
   );
@@ -199,7 +202,7 @@ export function NarrativeFeed({
                   <p className="m-0 max-w-[38em] font-sans italic leading-[1.8] text-lb-primary/[0.82]">
                     <span className="not-italic text-lb-accent mr-[0.5em] whitespace-nowrap">
                       <Clock aria-hidden size="0.95em" className="inline align-[-0.12em] mr-[0.35em]" strokeWidth={2} />
-                      <span className="text-[0.8em] text-lb-primary/70">{formatClock(item.clock)}</span>
+                      <span className="text-[0.8em] text-lb-primary/75">{formatClock(item.clock)}</span>
                     </span>
                     {curlQuotes(item.text)}
                   </p>

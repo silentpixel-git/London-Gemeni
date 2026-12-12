@@ -272,7 +272,8 @@ const AppContent: React.FC = () => {
           dockRef={dockRef}
           prefill={prefill}
           suggestions={suggestions}
-          onHint={view?.hint ? inv.hint : undefined}
+          // Offered until the next turn: asking again would only repeat it.
+          onHint={view?.hint && history.at(-1)?.kind !== 'hint' ? inv.hint : undefined}
         />
       </div>
 

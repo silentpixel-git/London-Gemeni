@@ -11,7 +11,6 @@
 // prose is empty (a quiet Tick that only rang a bell). A HintShown is a block
 // of its own, outside any turn.
 import type { Diary, EventPayload, FeedItem, Id, PlayerView, Story } from '../schema/index.js';
-import { hintFor } from './rules.js';
 import { apply, currentAct, currentPeriod, initialState, inventory, personsPresent, visibleObjects, type State } from './state.js';
 
 export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
@@ -19,7 +18,9 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
   let s = initialState(story, 0);
   let group: EventPayload[] = [];
   let groupFrom = s.location;
-  let shown: FeedItem[] = [];
+  let shown: Array<{ as: 'world' | 'thought'; text: string; at?: number }> = [];
+  /** The clock as each Rule fired: a clock Rule fires once the clock has run past its time, before its own Effects. */
+  const firedAt: Record<Id, number> = {};
   for (const e of events) {
     if (group.length === 0) groupFrom = s.location;
     s = apply(story, s, e);
@@ -29,12 +30,14 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
       if (h) feed.push({ kind: 'hint', text: h.text });
       continue;
     }
+    if (e.kind === 'RuleFired') firedAt[e.rule] = s.clock;
     if (e.kind === 'BeatQueued' && e.as) {
-      const text = e.beats.join('\n\n');
-      // A clock Rule's event happened at its authored time, which the turn's clock has already passed.
+      // A clock Rule's event happened at its authored time, which the clock had passed when it fired (a Tick is
+      // shorter than a day). Anything else is stamped with the turn's closing clock, the time its heading shows.
       const t = story.rules.find(r => r.id === e.rule)?.trigger;
-      const clock = t?.kind === 'clock' ? s.clock - (((s.clock - t.atMinutes) % 1440) + 1440) % 1440 : s.clock;
-      shown.push(e.as === 'world' ? { kind: 'world', text, clock } : { kind: 'thought', text });
+      const fired = firedAt[e.rule];
+      const at = t?.kind === 'clock' && fired !== undefined ? fired - (((fired - t.atMinutes) % 1440) + 1440) % 1440 : undefined;
+      shown.push({ as: e.as, text: e.beats.join('\n\n'), ...(at !== undefined ? { at } : {}) });
     }
     if (e.kind !== 'Narrated') { group.push(e); continue; }
     const has = (k: EventPayload['kind']) => group.some(g => g.kind === k);
@@ -57,7 +60,10 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
     }
     // Shown with nothing else (a quiet Tick's bell): a moment of its own, not a coda to prose.
     const alone = !said && !e.text.trim();
-    feed.push(...shown.map(x => (alone ? { ...x, alone: true as const } : x)));
+    feed.push(...shown.map((x): FeedItem => {
+      const lone = alone ? { alone: true as const } : {};
+      return x.as === 'world' ? { kind: 'world', text: x.text, clock: x.at ?? s.clock, ...lone } : { kind: 'thought', text: x.text, ...lone };
+    }));
     shown = [];
     const ended = group.find(g => g.kind === 'GameEnded');
     if (ended?.kind === 'GameEnded') feed.push({ kind: 'ending', name: story.endings.find(x => x.id === ended.ending)!.name });
@@ -75,12 +81,13 @@ const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Where the prose names an Object the player could examine then (here or carried): its first mention, by its name
- * (with or without a leading article) or an alias, the longer words where two start together, never overlapping.
+ * (with or without a leading article) or an alias of two words or more, the longer words where two start together,
+ * never overlapping. A one-word alias is a parser word ("can", "log", "match") and too often means something else.
  */
 function marksIn(story: Story, s: State, text: string): Array<{ phrase: string; name: string }> {
   const found = [...visibleObjects(s, s.location), ...inventory(s)].flatMap(id => {
     const o = objectOf(story, id);
-    const words = new Set([o.name, o.name.replace(/^(the|a|an)\s+/i, ''), ...(o.aliases ?? [])]);
+    const words = new Set([o.name, o.name.replace(/^(the|a|an)\s+/i, ''), ...(o.aliases ?? []).filter(a => /\s/.test(a.trim()))]);
     return [...words].flatMap(w => [...text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(w)}(?![\\p{L}\\p{N}])`, 'giu'))]
       .map(m => ({ id, name: o.name, phrase: m[0], at: m.index!, end: m.index! + m[0].length })));
   }).sort((a, b) => a.at - b.at || b.phrase.length - a.phrase.length);
@@ -160,7 +167,9 @@ export function playerView(story: Story, events: EventPayload[]): PlayerView {
     }),
     exits: loc.exits.map(x => ({ id: x.id, name: x.names[0], to: story.locations.find(l => l.id === x.to)!.name, ...(visited.has(x.to) ? { visited: true as const } : {}) })),
     ended: ending ? { id: ending.id, name: ending.name } : null,
-    hint: !ending && hintFor(story, s) !== null,
+    // Whether the Story offers hints at all, not whether one holds now: a button that came and went with the
+    // conditions would tell the player that something unseen had changed. Each act has a hint that always holds (qa:story).
+    hint: !ending && story.hints.length > 0,
     ambience: {
       bed: act.ambience?.[loc.id] ?? loc.ambience ?? null,
       weather: story.weathers.find(w => w.id === act.weather)?.ambience ?? null,

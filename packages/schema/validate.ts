@@ -284,6 +284,19 @@ export function validateStory(raw: unknown): ValidationResult {
     }
   };
   for (const h of story.hints) checkConditions(h.when, `hints/${h.id}/when`);
+  // The lightbulb shows whenever a Story has hints, so every act needs one that holds throughout it, or asking finds nothing.
+  if (story.hints.length) for (const a of story.acts) {
+    const always = story.hints.some(h => !h.when || (Object.keys(h.when).every(k => k === 'act') && (!h.when.act || h.when.act.includes(a.id))));
+    if (!always) warn('hints', `act ${a.id} has no hint that holds throughout it (no when, or when.act alone): asking there can find nothing`);
+  }
+  // Shown word for word, hints and Beats with `as` never pass the narrator's gate: a real name there is not held back until the introduction.
+  for (const p of story.persons.filter(x => x.alias)) {
+    const named = (t: string) => t.includes(p.name);
+    for (const h of story.hints) if (named(h.text)) warn(`hints/${h.id}/text`, `names "${p.name}", who has an alias: shown as written, it is not held back until the introduction`);
+    for (const r of story.rules) for (const [i, e] of r.effects.entries()) {
+      if (e.kind === 'playBeat' && e.as && e.beats.some(named)) warn(`rules/${r.id}/effects[${i}]`, `names "${p.name}", who has an alias: a Beat shown as written is not held back until the introduction`);
+    }
+  }
   for (const r of story.rules) {
     const at = `rules/${r.id}`;
     checkTrigger(r.trigger, `${at}/trigger`);

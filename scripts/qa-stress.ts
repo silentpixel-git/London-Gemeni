@@ -758,11 +758,11 @@ section('beats shown word for word, and hints');
   const log: EventPayload[] = [...r.log, said];
   check(JSON.stringify(feedOf(story, log).map(f => f.kind)) === '["prose","thought"]', 'the opening feed is its prose, then the thought', JSON.stringify(feedOf(story, log)));
   {
-    const marked = feedOf(story, [...r.log, { kind: 'Narrated', text: 'Rope lies on the Chest. Beside the tackle chest, a gull.', beats: [] }])[0];
+    const marked = feedOf(story, [...r.log, { kind: 'Narrated', text: 'You can see rope on the chest. Beside the Tackle chest, a gull.', beats: [] }])[0];
     check(marked.kind === 'prose' && JSON.stringify(marked.here) === JSON.stringify({ persons: ['Orrin Vale'], objects: ['tackle chest'] }),
       'a scene entry says who is here and what lies here, by the sidebar\'s names', JSON.stringify(marked.kind === 'prose' && marked.here));
-    check(marked.kind === 'prose' && JSON.stringify(marked.marks) === JSON.stringify([{ phrase: 'Chest', name: 'tackle chest' }]),
-      'marks: the first mention of a thing the player could examine, as the prose spells it, with the name for the command', JSON.stringify(marked.kind === 'prose' && marked.marks));
+    check(marked.kind === 'prose' && JSON.stringify(marked.marks) === JSON.stringify([{ phrase: 'Tackle chest', name: 'tackle chest' }]),
+      'marks: a thing the player could examine, by its name as the prose spells it, with the name for the command; a one-word alias ("chest") is not a mark', JSON.stringify(marked.kind === 'prose' && marked.marks));
   }
   check(playerView(story, log).hint && JSON.stringify(hintFor(story, r.s)?.id) === '"ask_the_cook"', 'act 0: the general hint is on offer');
   const hinted: EventPayload[] = [...log, { kind: 'HintShown', hint: 'ask_the_cook' }];
@@ -778,10 +778,32 @@ section('beats shown word for word, and hints');
   const world = feedOf(story, all).find(f => f.kind === 'world' && f.text.startsWith('Through the window')) as { clock: number } | undefined;
   check(world?.clock !== undefined && world.clock % 1440 === 960 && world.clock <= r.s.clock, 'a clock Rule\'s world event is stamped with its authored time, not the later turn clock', JSON.stringify(world));
   check(r.replays(), 'the run replays exactly');
+  {
+    // An arrival's world event is stamped with the arrival's clock, the time its heading shows.
+    const up = new Run('stamp_arrival', 43);
+    const base: EventPayload[] = [...up.log, said, { kind: 'TurnReceived', text: 'x' }, { kind: 'FlagSet', flag: 'tower_unbarred' }, { kind: 'Moved', from: 'jetty', to: 'kitchen', exit: 'to_kitchen' }, said];
+    const climb = resolveTurn(story, replay(story, base, 43), { text: 'go tower', selection: { kind: 'intent', verb: 'move', exit: 'to_tower' } });
+    const fed = feedOf(story, [...base, ...climb.events, said]);
+    const head = fed.filter(f => f.kind === 'prose').at(-1) as { clock?: number } | undefined;
+    const swell = fed.find(f => f.kind === 'world' && f.text.startsWith('Damp has swollen')) as { clock: number } | undefined;
+    check(swell !== undefined && head?.clock !== undefined && swell.clock === head.clock, 'an arrival\'s world event carries the arrival\'s time', JSON.stringify([head?.clock, swell]));
+    // A clock Rule that changes act before its beat still stamps its own time, not one measured from the new act's start.
+    const v = Story.parse(variant(raw => raw.rules.unshift({ id: 'evening_falls', trigger: { kind: 'clock', atMinutes: 900, act: [0] }, once: true,
+      effects: [{ kind: 'advanceAct', act: 1 }, { kind: 'playBeat', as: 'world', beats: ['The lamp-room bell rings three.'] }] })));
+    const w = new Run('stamp_act', 44, v);
+    const log2: EventPayload[] = [...w.log, said];
+    for (let i = 0; i < 20 && w.s.act === 0; i++) log2.push(...w.wait(), said);
+    const bell = feedOf(v, log2).find(f => f.kind === 'world' && f.text.startsWith('The lamp-room bell')) as { clock: number } | undefined;
+    check(bell !== undefined && bell.clock >= 0 && bell.clock % 1440 === 900, 'a clock Rule that changes act stamps its own authored time', JSON.stringify(bell));
+  }
 
   const late = new Run('hint_late', 42);
   toAct2(late);
-  check(late.s.act === 2 && hintFor(story, late.s) === null && !playerView(story, late.log).hint, 'act 2 has no hint: the view says so');
+  check(late.s.act === 2 && hintFor(story, late.s)?.id === 'light_the_lamp' && playerView(story, late.log).hint, 'act 2 has its own hint');
+  const hintless = validateStory(variant(raw => { raw.hints = raw.hints.filter((h: { id: string }) => h.id !== 'light_the_lamp'); }));
+  check(hintless.ok && hintless.issues.some(i => i.at === 'hints' && i.message.startsWith('act 2 has no hint')), 'an act with no hint that always holds is warned on', JSON.stringify(hintless.issues.filter(i => i.at === 'hints')));
+  const early = validateStory(variant(raw => { raw.hints.push({ id: 'names_ines', text: 'Ines Tarrow knows more than she says.' }); }));
+  check(early.issues.some(i => i.at === 'hints/names_ines/text' && i.level === 'warn'), 'a hint that names someone with an alias is warned on: it skips the introduction gate');
   const dupe = validateStory(variant(raw => { raw.hints.push({ ...raw.hints[0] }); }));
   check(!dupe.ok && dupe.issues.some(i => i.at.startsWith('hints')), 'a duplicate hint id fails validation', JSON.stringify(dupe.issues.filter(i => i.level === 'fail')));
 }
