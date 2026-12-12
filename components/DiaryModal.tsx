@@ -71,7 +71,7 @@ export function diaryTabTotals(diary: Diary): Record<DiaryTab, number> {
 }
 
 const count = (n: number, one: string, many: string) => (n === 0 ? 'none yet' : `${n} ${n === 1 ? one : many}`);
-/** "7:35 PM" → "7:35" for the journal's time tile. */
+/** "7.35 pm" → "7.35" for the journal's time tile. */
 const shortTime = (label?: string) => (label ? label.replace(/\s*(AM|PM)$/i, '') : '—');
 
 const NewDot: React.FC<{ className?: string }> = ({ className = '' }) => (
