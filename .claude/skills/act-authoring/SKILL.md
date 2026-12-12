@@ -70,6 +70,16 @@ npx tsx -e "import { Story } from './packages/schema/index.ts'; import { loadSto
 - **Flags.** Every flag read is set by some Effect and every flag set is read (`qa:story` enforces both); flag names describe the world state, not the beat (`study_door_unlocked`, not `beat_7_done`).
 - **Presence.** Every person a beat needs has a schedule entry for that act (and period), or arrives by an Effect, and the score says which.
 - **Chronology.** Every date, time and duration stated once, in a canonical block in the score; beats cite it rather than restating it.
+- **Beat order.** The narrator gets a turn's Beats in the order things happen (`buildNarrationContext`):
+  1. what the player's action met: a room's or an Object's description, a document's text;
+  2. the Beats of the Rules it set off, in firing order;
+  3. an ending's Beats, last.
+
+  Two consequences for authors:
+  - An `enter` Rule's Beat plays *after* the room has been described, so write it as what happens next, not as crossing the threshold.
+  - A `leave` Rule's Beat plays before the new room. An `advanceAct`'s transition Beat plays before the new act's place.
+
+  Write Beats in the narrator's voice and tense; a Beat that reads as a note gets paraphrased.
 - **Spoilers.** Each Fact visible after the act's start lists `spoilerTerms`, and the score's beats avoid them.
 
 ## Pressure

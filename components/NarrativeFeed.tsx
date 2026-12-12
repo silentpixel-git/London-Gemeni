@@ -11,7 +11,7 @@ import React, { useRef } from 'react';
 import { MapPin } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { EASE_OUT, DUR_PANEL } from './motionTokens';
-import { StoryRenderer } from './StoryRenderer';
+import { StoryRenderer, curlQuotes } from './StoryRenderer';
 import { TypewriterBlock } from './TypewriterBlock';
 import type { FeedItem } from '../packages/schema/view.js';
 import { useFeedFollow } from '../hooks/gameState/useFeedFollow';
@@ -97,11 +97,12 @@ export function NarrativeFeed({
                 className="mt-12 desk:mt-14 mb-4"
               >
                 {/* The player's line opens a turn: the prose's size, so it is not shrunk away from what answers
-                    it, but in the accent and italic, after a caret, so it reads as Watson's intent and not as a
-                    heading or a quotation (the bar belongs to blockquotes). */}
-                <p className="m-0 flex gap-2.5 text-lb-accent font-sans italic text-[16px] desk:text-[18px] leading-[1.6] [overflow-wrap:anywhere]">
-                  <span aria-hidden className="not-italic font-bold select-none">&rsaquo;</span>
-                  <span>{item.text}</span>
+                    it, but italic after an accent caret, so it reads as Watson's intent and not as a heading or a
+                    quotation (the bar belongs to blockquotes). The text keeps the prose's colour: the accent on
+                    parchment is about 3:1, too faint for body-size text. */}
+                <p className="m-0 flex gap-2.5 text-lb-primary font-sans italic text-[16px] desk:text-[18px] leading-[1.6] [overflow-wrap:anywhere]">
+                  <span aria-hidden className="text-lb-accent not-italic font-bold select-none">&rsaquo;</span>
+                  <span><span className="sr-only">You: </span>{curlQuotes(item.text)}</span>
                 </p>
               </motion.div>
             );

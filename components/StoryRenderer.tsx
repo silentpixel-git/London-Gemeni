@@ -29,13 +29,25 @@ const parseInlineMarkdown = (text: string) => {
 const normalizeInlineBlockquotes = (text: string): string =>
   text.replace(/[ \t]*>[ \t]*(\*[^*\n]+\*)[ \t]*/g, '\n\n> $1\n\n');
 
-// Typographer's quotes for display: an opening mark at a line's start or after a space, bracket, dash or
-// emphasis marker, a closing mark (or apostrophe) anywhere else. The log keeps the plain marks the
-// narrator wrote. A partly typed line curls the same way, since each mark depends only on what precedes it.
-const curlQuotes = (text: string): string =>
-  text
-    .replace(/(^|[\s([{\u2014\u2013*_-])"/gm, '$1\u201C').replace(/"/g, '\u201D')
-    .replace(/(^|[\s([{\u2014\u2013*_-])'/gm, '$1\u2018').replace(/'/g, '\u2019');
+// Typographer's quotes for display; the log keeps the plain marks the narrator wrote. A mark opens after the
+// start of a line, a space, a bracket or an opening mark, and after a dash or emphasis marker when a word follows
+// ("—“Stop”", but "surely—” he"); anything else closes. A single mark before a lowercase letter or a digit is an
+// elision ('e, '88), never an opening. Each mark depends on what precedes it and the one character after, so a
+// partly typed line curls as the whole line will, save possibly its last character.
+export const curlQuotes = (text: string): string => {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c !== '"' && c !== "'") { out += c; continue; }
+    const prev = out[out.length - 1];
+    const next = text[i + 1];
+    const word = next !== undefined && /[\p{L}\p{N}]/u.test(next);
+    const opens = prev === undefined || /[\s([{\u201C\u2018]/.test(prev) || (/[\u2014\u2013*_-]/.test(prev) && (word || next === "'" || next === '"'));
+    if (c === '"') out += opens ? '\u201C' : '\u201D';
+    else out += opens && !(next !== undefined && /[\p{Ll}\p{N}]/u.test(next)) ? '\u2018' : '\u2019';
+  }
+  return out;
+};
 
 interface StoryRendererProps {
   text: string;

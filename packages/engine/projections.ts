@@ -6,10 +6,11 @@
 //   objectsVisible       visibleObjects(here) + inventory, by name
 //   personsNamed         persons a turnEvent names (person, suspect, from, to) who are not present, labelled as above
 //   events               turnEvents verbatim
-//   beats                flattened from s.beats (BeatQueued this turn), plus Location.beats on Moved/Looked,
+//   beats                in log order: each BeatQueued's beats where it fired, Location.beats on Moved/Looked,
 //                        Object.beats on Examined and OpenBlocked, Exit.lockedBeat or the destination's
 //                        closedBeat on MoveBlocked, Object.document on Read (after Object.beats when the player
-//                        examined it: examining a document reads it), Ending.beats on GameEnded
+//                        examined it: examining a document reads it); a move's arrival beats after the beats
+//                        of Rules that fire on leaving; Ending.beats on GameEnded last
 //   mentions             what turnEvents refer to by id, in words: the place left, a person's destination,
 //                        a way's names, a deduction's Fact statements (never the ids)
 //   facts                Facts disclosed or learned by the player THIS turn (from turnEvents), with the
@@ -45,30 +46,40 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
   const present = personsPresent(story, s);
   const visible = [...visibleObjects(s, s.location), ...inventory(s)];
 
-  // In the order things happen: the opening, what the player's action met, then what it set off (the Rules'
-  // Beats), with an ending's Beats last, as the close.
+  // In the order things happen, which is the log's order: what the player's action met, then the Rule Beats it
+  // set off where they fired (an advanceAct's transition before the new place), with an ending's Beats last, as
+  // the close. One exception to the log: a Rule that fires on leaving fires after Moved (ADR-0005 §4), but its
+  // Beats belong to the place left, so a move's arrival Beats wait until those have played.
   const beats: string[] = [];
   const ending: string[] = [];
+  let arrival: string[] = [];
+  const arrive = () => { beats.push(...arrival); arrival = []; };
+  const told = (...xs: string[]) => { arrive(); beats.push(...xs); };
   const examining = turnEvents.some(e => e.kind === 'IntentSelected' && e.verb === 'examine');
   if (mode === 'opening') beats.push(...story.opening.beats);
   for (const e of turnEvents) {
-    if (e.kind === 'Moved') beats.push(...(story.locations.find(l => l.id === e.to)?.beats ?? []));
+    if (e.kind === 'BeatQueued') {
+      if (story.rules.find(r => r.id === e.rule)?.trigger.kind === 'leave') beats.push(...e.beats);
+      else told(...e.beats);
+      continue;
+    }
+    if (e.kind === 'Moved') arrival = [...(story.locations.find(l => l.id === e.to)?.beats ?? [])];
     // An act that brings the player somewhere new is an arrival there (no Moved: the act places them).
-    else if (e.kind === 'ActEntered' && from !== undefined && from !== s.location && !turnEvents.some(x => x.kind === 'Moved')) beats.push(...loc.beats);
-    else if (e.kind === 'Looked') beats.push(...loc.beats);
-    else if (e.kind === 'Examined') beats.push(...(obj(e.object)?.beats ?? story.persons.find(p => p.id === e.object)?.beats ?? []));
+    else if (e.kind === 'ActEntered' && from !== undefined && from !== s.location && !turnEvents.some(x => x.kind === 'Moved')) told(...loc.beats);
+    else if (e.kind === 'Looked') told(...loc.beats);
+    else if (e.kind === 'Examined') told(...(obj(e.object)?.beats ?? story.persons.find(p => p.id === e.object)?.beats ?? []));
     // A blocked way or lid reads as the Story wrote it: the exit's lockedBeat, the closed
     // place's closedBeat, the locked container's own beats.
     else if (e.kind === 'MoveBlocked') {
       const exit = loc.exits.find(x => x.id === e.exit);
       const line = e.reason === 'locked' ? exit?.lockedBeat : story.locations.find(l => l.id === exit?.to)?.closedBeat;
-      if (line) beats.push(line);
+      if (line) told(line);
     }
-    else if (e.kind === 'OpenBlocked') beats.push(...(obj(e.object)?.beats ?? []));
-    else if (e.kind === 'Read') { const o = obj(e.object); if (examining) beats.push(...(o?.beats ?? [])); if (o?.document) beats.push(o.document); }
+    else if (e.kind === 'OpenBlocked') told(...(obj(e.object)?.beats ?? []));
+    else if (e.kind === 'Read') { const o = obj(e.object); if (examining) told(...(o?.beats ?? [])); if (o?.document) told(o.document); }
     else if (e.kind === 'GameEnded') ending.push(...(story.endings.find(x => x.id === e.ending)?.beats ?? []));
   }
-  for (const b of s.beats) beats.push(...b.beats);
+  arrive();
   beats.push(...ending);
 
   // What the turn's Events refer to by id, in words: the narrator may say these, never the ids.
