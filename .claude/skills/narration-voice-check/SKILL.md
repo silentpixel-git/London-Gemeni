@@ -21,7 +21,7 @@ The engine and its prompts are story-agnostic. `packages/ai/prompts.ts` holds on
 
 So "fixing Watson's voice" means editing the Story's voice lines or beats, never the prompt. A change to `prompts.ts` must improve narration for any Story; reviewing it means checking it adds nothing story-specific.
 
-Narration modes and word ceilings are set by the engine (`packages/engine/projections.ts`): `opening` 220, `full` 160, `compact` 90, `flavour` 70. The prompt forbids headings, lists and bold labels; act headings and location titles come from the feed (`FeedItem.actHeading`, `location`), not from prose. Beats must fit their turn's budget, so a reveal that needs 120 words cannot ride a compact turn.
+Narration modes and word ceilings are set by the engine (`packages/engine/projections.ts`): `opening` 220, `full` 160, `compact` 90, `flavour` 70. The prompt forbids headings, lists and bold labels; act headings and location titles come from the feed (`FeedItem.act`, `location`), not from prose. Beats must fit their turn's budget, so a reveal that needs 120 words cannot ride a compact turn.
 
 ## Core voice (candidate `narrator.voice` lines)
 

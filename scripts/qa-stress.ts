@@ -448,9 +448,9 @@ section('an act that begins where the player stands');
   log.push(...fr.move('to_kitchen'), said);
   log.push(...fr.ask('ines', 'cargo_was_barrels'), said);
   log.push(...fr.go('read the log', { verb: 'read', target: 'keeper_log' }), said);
-  const prose = feedOf(story, log).filter(f => f.kind === 'prose') as Array<{ location?: string; actHeading?: string }>;
-  check(fr.s.act === 1 && !!prose.at(-1)?.actHeading && prose.at(-1)?.location === undefined, 'an act begun in place gets its chapter heading and no location heading', JSON.stringify(prose.at(-1)));
-  check(prose[1]?.location === "The Keepers' Kitchen" && !prose[1]?.actHeading, 'walking into the kitchen still heads the prose with the location');
+  const prose = feedOf(story, log).filter(f => f.kind === 'prose') as Array<{ location?: string; act?: { id: number } }>;
+  check(fr.s.act === 1 && prose.at(-1)?.act?.id === 1 && prose.at(-1)?.location === undefined, 'an act begun in place gets its chapter heading and no location heading', JSON.stringify(prose.at(-1)));
+  check(prose[1]?.location === "The Keepers' Kitchen" && !prose[1]?.act, 'walking into the kitchen still heads the prose with the location');
 }
 
 section('early log read');

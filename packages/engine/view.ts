@@ -31,8 +31,8 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
       feed.push({
         kind: 'prose',
         text: e.text,
-        ...(scene ? { location: story.locations.find(l => l.id === s.location)!.name } : {}),
-        ...(entry ? { actHeading: `${act.name} · ${act.dateLabel}` } : {}),
+        ...(scene ? { location: story.locations.find(l => l.id === s.location)!.name, clock: s.clock } : {}),
+        ...(entry ? { act: { id: act.id, name: act.name, dateLabel: act.dateLabel } } : {}),
       });
     }
     const ended = group.find(g => g.kind === 'GameEnded');

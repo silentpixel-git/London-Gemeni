@@ -15,6 +15,7 @@ import { StoryRenderer, curlQuotes } from './StoryRenderer';
 import { TypewriterBlock } from './TypewriterBlock';
 import type { FeedItem } from '../packages/schema/view.js';
 import { useFeedFollow } from '../hooks/gameState/useFeedFollow';
+import { formatClock } from '../services/viewFormat';
 
 interface NarrativeFeedProps {
   history: FeedItem[];
@@ -23,33 +24,46 @@ interface NarrativeFeedProps {
   dockRef: React.RefObject<HTMLElement>;
 }
 
+type Scene = { location?: string; clock?: number; act?: { id: number; name: string; dateLabel: string } };
+
 /**
- * Deterministic scene chrome above the narrated prose: the act heading (scene
- * entries only) and the pin + location-name header (any full-mode turn). Data
- * comes from engine-verified fields on the feed item — the AI has no hand
- * in it. Renders immediately; the prose typewrites below.
+ * Deterministic scene chrome above the narrated prose, from engine-verified
+ * feed fields (the AI has no hand in it). An act opens as a chapter: its name
+ * as a heading, its number and date under it, then the pin, place and time.
+ * Any later arrival gets a running head instead: a rule, the place on the left,
+ * the time on the right. Renders immediately; the prose typewrites below.
  */
-function SceneHeader({ actHeading, location }: { actHeading?: string; location?: string }) {
+function SceneHeader({ location, clock, act, first }: Scene & { first: boolean }) {
   const reducedMotion = useReducedMotion();
-  if (!actHeading && !location) return null;
+  if (!act && !location) return null;
+  const time = clock === undefined ? null : formatClock(clock);
   return (
     <motion.div
       initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: DUR_PANEL, ease: EASE_OUT }}
-      className="mb-6 flex flex-col gap-6">
-      {actHeading && (
-        <h4 className="m-0 pt-2 text-sm leading-normal font-bold tracking-[0.2em] uppercase text-lb-primary opacity-80 font-sans">
-          {actHeading}
-        </h4>
-      )}
-      {location && (
-        <div className="flex items-center gap-2">
-          <MapPin size={18} className="text-lb-accent shrink-0" />
-          <span className="font-sans font-bold text-lb-primary text-[18px]">
-            {location}
-          </span>
-        </div>
+      // A chapter opening mid-feed (a new act after the player's line) stands clear of what came before.
+      className={act && !first ? 'mt-14 mb-7' : 'mb-7'}>
+      {act ? (
+        <>
+          <h2 className="m-0 font-serif font-normal text-[28px] desk:text-[32px] leading-[1.15] tracking-[-0.01em] text-lb-primary">
+            {act.name}
+          </h2>
+          <p className="m-0 mt-1.5 font-sans text-[15px] text-lb-primary/70">Act {act.id}, {act.dateLabel}</p>
+          {location && (
+            <p className="m-0 mt-5 font-sans text-[16px] desk:text-[18px] leading-[1.3] text-lb-primary">
+              {/* Inline, not flex: a flex row takes its baseline from the icon, and the time then sits on the icon's foot. */}
+              <MapPin aria-hidden size="0.95em" className="inline text-lb-accent align-[-0.13em] mr-[0.4em]" />
+              <span className="font-bold">{location}</span>
+              {time && <span className="ml-2.5 text-[0.85em] text-lb-primary/70 whitespace-nowrap">{time}</span>}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="m-0 pt-2 border-t border-lb-border flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-sans text-[15px] desk:text-[16px]">
+          <span className="font-bold text-lb-primary">{location}</span>
+          {time && <span className="text-lb-primary/70 whitespace-nowrap">{time}</span>}
+        </p>
       )}
     </motion.div>
   );
@@ -109,15 +123,15 @@ export function NarrativeFeed({
           }
 
           const text = item.kind === 'ending' ? `**${item.name}**` : item.text;
-          const scene: { actHeading?: string; location?: string } = item.kind === 'prose' ? item : {};
-          if (!text && !scene.actHeading && !scene.location) return null;
+          const scene: Scene = item.kind === 'prose' ? item : {};
+          if (!text && !scene.act && !scene.location) return null;
           // Prose that answers no line of the player's (the world moving on its own, a closed turn's coda) is its own
           // moment: a turn's gap above it, as a player's line has.
           const ownMoment = index > 0 && history[index - 1].kind !== 'player';
           // The latest block types in while it streams; earlier ones render whole.
           return (
             <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={ownMoment ? 'mt-12 desk:mt-14' : undefined}>
-              <SceneHeader actHeading={scene.actHeading} location={scene.location} />
+              <SceneHeader location={scene.location} clock={scene.clock} act={scene.act} first={index === 0} />
               {index === history.length - 1
                 ? <TypewriterBlock text={text} onProgress={follow} />
                 : <StoryRenderer text={text} />}

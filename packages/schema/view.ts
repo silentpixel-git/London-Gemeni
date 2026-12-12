@@ -45,6 +45,9 @@ export interface Diary {
 /** One block of the feed. A turn yields its player line, then its prose, then any ending. */
 export type FeedItem =
   | { kind: 'player'; text: string }
-  /** `location` heads a scene entry (opening, move, look, act); `actHeading` an opening or new act. */
-  | { kind: 'prose'; text: string; location?: string; actHeading?: string }
+  /**
+   * `location` and `clock` head a scene entry (opening, move, look, an act that moves the player);
+   * `act` heads an opening or a new act.
+   */
+  | { kind: 'prose'; text: string; location?: string; clock?: number; act?: { id: number; name: string; dateLabel: string } }
   | { kind: 'ending'; name: string };

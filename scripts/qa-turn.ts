@@ -168,7 +168,7 @@ check('start: the view holds no Story beyond names, and the diary only who was m
   JSON.stringify(startView?.diary));
 const startFeed = start.done?.feed as FeedItem[];
 check('start: the feed is one prose block headed by the location and the act',
-  startFeed.length === 1 && startFeed[0].kind === 'prose' && startFeed[0].location === 'The Hall' && !!startFeed[0].actHeading
+  startFeed.length === 1 && startFeed[0].kind === 'prose' && startFeed[0].location === 'The Hall' && startFeed[0].clock === 1230 && startFeed[0].act?.id === 0
   && startFeed[0].text === start.done?.narrated.text, JSON.stringify(startFeed));
 check('start: the Observation is returned and logged',
   start.done?.observations.length === 1
@@ -177,7 +177,7 @@ check('start: the Observation is returned and logged',
 const callsBeforeLook = selectCalls;
 const look = keep(await post({ investigationId: id, text: 'look around' }, { store }));
 check('look: the feed is the player line, then prose headed by the location only',
-  JSON.stringify((look.done?.feed as FeedItem[]).map(f => f.kind === 'prose' ? [f.kind, f.location ?? null, f.actHeading ?? null] : [f.kind, 'text' in f ? f.text : ''])) === JSON.stringify([['player', 'look around'], ['prose', 'The Hall', null]]),
+  JSON.stringify((look.done?.feed as FeedItem[]).map(f => f.kind === 'prose' ? [f.kind, f.location ?? null, f.act ?? null] : [f.kind, 'text' in f ? f.text : ''])) === JSON.stringify([['player', 'look around'], ['prose', 'The Hall', null]]),
   JSON.stringify(look.done?.feed));
 check('look: an exact command never reaches the selection model', selectCalls === callsBeforeLook);
 check('look: NDJSON in order, the turn line before any text', look.status === 200 && wellOrdered(look.kinds), look.kinds.join(','));
