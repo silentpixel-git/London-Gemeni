@@ -786,6 +786,19 @@ Data:
 
   - The Heath road is sand, not chalk: the prototype's "chalk-pale" was wrong for Hampstead.
 
+After the `narrative-consistency-reviewer` pass (owner: "apply all six rewrites"):
+- **The Heath road dries white:** "sand, so pale it dries white on leather", matching the boots, not "pale yellow".
+- **Four miles on foot**, not four miles of the Heath road (`holmes_heath_road_dust`, `holmes_heath_road_reasoning`).
+- **One motive:** he walked to save the fare; "a man does not walk four miles in his holiday boots, in August, for the
+  pleasure of it" replaces the line that said he had no money.
+- **The victualler's hands**, broad and scarred from the casks, replace cellarman's chalk on his Sunday best.
+- **The crowd's stout man is "forever at his watch"**, so Holmes's evidence can be seen ("a great many children" became "children" to keep the closing under 160 words).
+- **The first-page joke is folded into `monograph_after_wager`**: "I had opened it once, on a wet Sunday, and never got
+  past the first page. I had no intention of touching it again unless the terms of a wager obliged me to." The
+  before-wager rule stays for a first command on the monograph.
+- **Mechanical:** `monograph_after_wager` is examine only and `flagsNone [closing_heard]`. The first lines' topics
+  became "what you said of …", so a plain question about either person reaches the reasoning.
+
 ## 9. Risks the golden can't see (for the playtest)
 
 - **The glass is invisible on the very first turn.** If the player's first line is about the glass

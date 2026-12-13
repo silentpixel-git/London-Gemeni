@@ -85,7 +85,7 @@
   },
   {
     "id": "holmes_heath_road_dust",
-    "statement": "The man under the lamp walked in from Hampstead to save the fare: his boots are white to the ankle with the dust of the Heath road, about four miles of it.",
+    "statement": "The man under the lamp walked in from Hampstead to save the fare: his boots are white to the ankle with the dust of the Heath road, after about four miles on foot.",
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [
@@ -121,7 +121,7 @@
   },
   {
     "id": "holmes_heath_road_reasoning",
-    "statement": "The Heath road is pale yellow sand, like nothing nearer the city, and four miles of it on a dry August day works into the welt of a boot as no cab ride would: hence Hampstead. A man with a cab's price in his pocket does not walk four miles in his holiday boots.",
+    "statement": "The Heath road is sand so pale it dries white on leather, like nothing nearer the city, and four miles on foot work it into the welt of a boot as no cab ride would: hence Hampstead. A man does not walk four miles in his holiday boots, in August, for the pleasure of it.",
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [
@@ -133,12 +133,12 @@
       "the fare"
     ],
     "voices": {
-      "holmes": "The Heath road is sand, Watson, a pale yellow like nothing nearer the city, and four miles of it on a dry August day works into the welt of a boot as no cab ride would. Hence Hampstead, and not merely somewhere north. As for the fare: a man with a cab's price in his pocket does not walk four miles in his holiday boots."
+      "holmes": "The Heath road is sand, Watson, so pale it dries white on leather, like nothing nearer the city, and four miles on foot on a dry August day work it into the welt of a boot as no cab ride would. Hence Hampstead, and not merely somewhere north. As for the fare: a man does not walk four miles in his holiday boots, in August, for the pleasure of it."
     }
   },
   {
     "id": "holmes_victualler_reasoning",
-    "statement": "The victualler's coat is good cloth kept rather than replaced, a tradesman's economy; there is cellarman's chalk on his cuff, where he marks the barrels; and he has looked at his watch four times without reading it, a man who knows the hour and would rather not.",
+    "statement": "The victualler's coat is good cloth kept rather than replaced, a tradesman's economy; his hands are a cellarman's, broad and scarred across the knuckles from the casks; and he has looked at his watch four times without reading it, a man who knows the hour and would rather not.",
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [
@@ -148,7 +148,7 @@
       "the pillar box"
     ],
     "voices": {
-      "holmes": "His coat is good cloth, kept rather than replaced: a tradesman's economy. There is cellarman's chalk on his cuff, where he marks the barrels. And he has looked at his watch four times since I began and put it away without reading it: a man who knows the hour perfectly well and would rather not."
+      "holmes": "His coat is good cloth, kept rather than replaced: a tradesman's economy. His hands are a cellarman's, broad, and scarred across the knuckles from the casks. And he has looked at his watch four times since I began and put it away without reading it: a man who knows the hour perfectly well and would rather not."
     }
   },
   {
