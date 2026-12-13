@@ -243,7 +243,7 @@ Each row gives:
 
 | # | id | Trigger | When | once | Effects |
 |---|---|---|---|---|---|
-| 18 | `lamplighter` | clock `atMinutes 1185` (7:45 PM), `act [0]` | — | yes | `playBeat ["Across the street the lamplighter came down the row with his pole, and the gas went up one lamp at a time."]`; `cue lamplighter` |
+| 18 | `lamplighter` | clock `atMinutes 1185` (7:45 PM), `act [0]` | — | yes | `playBeat` with `as: "world"` `["Across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time."]`; `cue lamplighter` |
 
 - **#18:** one sentence. It joins whatever turn passes 7:45 (§6).
 

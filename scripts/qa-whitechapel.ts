@@ -119,6 +119,10 @@ const win = new Run(7);
   const t2 = win.talk();
   hints.push(hintFor(story, win.s)?.id);
   const soldierOnly = hintFor(story, { ...win.s, flags: { ...win.s.flags, soldier_read: true } })?.id;
+  // The same moment with the glass in Watson's hand (taken, or used on the soldier, the crowd or the window first).
+  const glassInHand = hintFor(story, { ...win.s, flags: { ...win.s.flags, soldier_read: true }, objects: { ...win.s.objects, opera_glass: { ...win.s.objects.opera_glass, placement: { kind: 'inventory' } } } });
+  // The clergyman read first, the soldier still to do.
+  const clergymanFirst = hintFor(story, { ...win.s, flags: { ...win.s.flags, clergyman_read: true } })?.id;
   check(fired(t2, 'wager_on_exchange') && fired(t2, 'wager'), 'turn 2: the next exchange with Holmes is the wager');
   check(win.visible('street_soldier') && win.visible('street_clergyman'), 'turn 2: the two figures are in the street');
   check(win.topic('watson_reading_soldier', 'tell') && win.topic('watson_reading_clergyman', 'tell'), 'turn 2: both readings can now be told to Holmes');
@@ -158,7 +162,7 @@ const win = new Run(7);
   const t4 = win.tell('watson_reading_soldier', true);
   hints.push(hintFor(story, win.s)?.id);
   const lampCtx = buildNarrationContext(story, win.s, t4, 'full');
-  const LAMP = 'Across the street the lamplighter came down the row with his pole, and the gas went up one lamp at a time.';
+  const LAMP = 'Across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time.';
   check(lampCtx.shown.includes(LAMP) && !lampCtx.beats.includes(LAMP), 'turn 4: the lamplighter is a world event, shown as written, not the narrator\'s to tell');
   check(fired(t4, 'soldier_verdict_right') && !fired(t4, 'soldier_verdict_wrong') && win.flag('soldier_right') && clue(t4, 'clue_old_soldier'),
     'turn 4: a right reading of the soldier is a point to Watson; The Old Soldier enters the diary');
@@ -180,6 +184,9 @@ const win = new Run(7);
   const expected = ['at_the_window', 'parlour_trick', 'two_figures', 'clergyman_through_glass', 'clergyman_through_glass', 'verdict_given'];
   check(JSON.stringify(hints) === JSON.stringify(expected) && soldierOnly === 'clergyman_left',
     'hints follow the wager: the window, the performance, the two figures, the glass, the verdict; the clergyman once the soldier is done', JSON.stringify([hints, soldierOnly]));
+  check(glassInHand?.id === 'clergyman_left' && !/mantel/.test(glassInHand.text),
+    'with the glass in Watson\'s hand, the clergyman hint still holds and says nothing of where the glass lies', glassInHand?.text);
+  check(clergymanFirst === 'soldier_left', 'the clergyman read first: the hint turns to the old fellow, not to "two figures"', clergymanFirst);
   check(fired(t5, 'clergyman_verdict_right') && !fired(t5, 'clergyman_verdict_wrong') && win.flag('wager_won'), 'turn 5: the clergyman read rightly, after the soldier, wins the wager');
   check(clue(t5, 'clue_actor_found') && !win.s.clues.includes('clue_actor_shown'), 'turn 5: one Actor Clue, the found one');
   check(!fired(t5, 'closing'), 'turn 5: the second verdict is a question, so the closing does not fire');

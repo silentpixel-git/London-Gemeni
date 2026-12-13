@@ -2,22 +2,27 @@
   {
     "id": "verdict_given",
     "when": { "act": [0], "flagsAll": ["soldier_read", "clergyman_read"] },
-    "text": "The wager was settled. Holmes had gone back to the window, and seemed to be waiting for something."
+    "text": "The wager was settled, and the light was going out of the street. I had a mind to look down at it once more before it was dark."
   },
   {
     "id": "clergyman_through_glass",
     "when": { "act": [0], "flagsAll": ["wager_offered", "clergyman_seen_through_glass"], "flagsNone": ["clergyman_read"] },
-    "text": "I knew what I had seen through the glass. It remained to tell Holmes what it meant."
+    "text": "I turned over what the glass had shown me: the even brown line at his hairline, and a book that was no prayer-book. It remained to tell Holmes what it meant."
   },
   {
     "id": "clergyman_left",
     "when": { "act": [0], "flagsAll": ["wager_offered", "soldier_read"], "flagsNone": ["clergyman_read"] },
-    "text": "The clergyman stood a long way off, outside the chemist's. Holmes's opera glass was lying on the mantel where he had left it."
+    "text": "The clergyman still stood across the street, outside the chemist's, too far off for the naked eye in that light. I thought of Holmes's opera glass."
+  },
+  {
+    "id": "soldier_left",
+    "when": { "act": [0], "flagsAll": ["wager_offered", "clergyman_read"], "flagsNone": ["soldier_read"] },
+    "text": "That left the old fellow by the cab rank, just under the window. I had not yet given Holmes my reading of him."
   },
   {
     "id": "two_figures",
     "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["soldier_read"] },
-    "text": "Holmes had named two figures. The old fellow by the cab rank, just under the window, was the nearer of them."
+    "text": "Holmes had pointed out two figures. The old fellow by the cab rank, just under the window, was the nearer of them."
   },
   {
     "id": "parlour_trick",
@@ -27,6 +32,6 @@
   {
     "id": "at_the_window",
     "when": { "act": [0] },
-    "text": "Holmes had been at the window this hour past. I might ask him what he found so absorbing down there."
+    "text": "Holmes had been at the window since his experiment went black, and had not said a word. I might ask him what he found so absorbing down there."
   }
 ]
