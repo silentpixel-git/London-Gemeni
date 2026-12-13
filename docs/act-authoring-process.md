@@ -56,8 +56,8 @@ Each phase gates the next. The owner signs off twice; no story JSON is written b
 | # | Phase | Output | Gate |
 |---|---|---|---|
 | 1 | **Narrative spec** | `docs/act<N>-<slug>-spec.md`: case, scene flow, facts, gate, choice | `story-integrity-reviewer` + `historian` → **owner sign-off #1** |
-| 2 | **Mechanical score** | `docs/act<N>-mechanical-score.md`: the beat table (below), the gate, choice branches, schedule rows, act fields | pre-checks pass → **owner sign-off #2**. The score is then frozen; deviations go back to it first |
-| 3 | **Golden scenario, red** | `scripts/qa-<story>.ts`, transcribed from the score and added to `qa:all`; the act's prover goals listed | it fails because the content is absent, not because it does not compile; the new prover goals are UNREACHABLE |
+| 2 | **Mechanical score** | `docs/act<N>-mechanical-score.md`: the beat table (below), the gate, choice branches, schedule rows, act fields; plus `docs/act<N>-puzzle-contracts.md`, one contract per puzzle the player must solve to move on (`docs/puzzle-contract.md`) | pre-checks pass → **owner sign-off #2**, on the score and the contracts together. Both are then frozen; deviations go back to them first |
+| 3 | **Golden scenario, red** | `scripts/qa-<story>.ts`, transcribed from the score and each contract's proof and added to `qa:all`; the act's prover goals listed | it fails because the content is absent, not because it does not compile; the new prover goals are UNREACHABLE |
 | 4 | **Implement** | Story JSON under `stories/<id>/` | `npm run qa:story`, the golden, the prover (every act, Clue and ending REACHABLE, search not capped) and `npm run qa:all` green; then `narrative-consistency-reviewer` |
 | 5 | **Playtest** | blind run (`game-reviewer`), owner run against the score, `qa-playthrough` for live narration | findings triaged (below) |
 | 6 | **Done** | | the golden stays in `qa:all` permanently |
