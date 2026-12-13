@@ -8,7 +8,7 @@ import { Story } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
 import { buildNarrationContext, initialState, resolveTurn, tick } from '../packages/engine';
 import { fixedRng } from '../packages/engine/rng';
-import { gateNarration } from '../packages/ai/gate';
+import { gateNarration, withoutShown } from '../packages/ai/gate';
 
 const raw = loadStoryDir(join('packages', 'schema', 'fixtures', 'toy')) as Record<string, unknown>;
 raw.narrator = { name: 'Inspector Marsh', aliases: ['the inspector'], voice: ['first person, past tense'] };
@@ -57,4 +57,15 @@ check(!verdict('It had been ten days since the light failed.').ok, 'a spelled nu
   JSON.stringify(verdict('It had been ten days since the light failed.')));
 
 console.log(`\n${fails === 0 ? 'OK' : `${fails} FAILURE(S)`}`);
+// A line shown word for word after the prose must not be told twice (seen live: the lamplighter).
+{
+  const LAMP = 'Across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time.';
+  const prose = 'I reached for the monograph upon the shelf. As I turned the leaves, across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time.\n\n"Well?" said Holmes.';
+  const out = withoutShown(prose, [LAMP]);
+  check(out === 'I reached for the monograph upon the shelf.\n\n"Well?" said Holmes.', 'a sentence restating a shown line is dropped, the paragraphs kept', JSON.stringify(out));
+  check(withoutShown('The lamps were lit across the street.', [LAMP]) === 'The lamps were lit across the street.', 'a short shared phrase is not an echo');
+  check(withoutShown(LAMP, [LAMP]) === LAMP, 'prose that is nothing but the echo is kept rather than emptied');
+  check(withoutShown(prose, []) === prose, 'no shown lines, no change');
+}
+
 process.exit(fails === 0 ? 0 : 1);

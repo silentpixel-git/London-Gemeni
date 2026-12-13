@@ -54,7 +54,7 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
         text: e.text,
         ...(scene ? { location: story.locations.find(l => l.id === s.location)!.name, clock: s.clock } : {}),
         ...(entry ? { act: { id: act.id, name: act.name, dateLabel: act.dateLabel } } : {}),
-        ...(scene ? { here: { persons: personsPresent(story, s).map(id => personLabel(story, s, id)), objects: visibleObjects(s, s.location).map(id => objectOf(story, id).name) } } : {}),
+        ...(scene ? { here: { persons: personsPresent(story, s).map(id => personLabel(story, s, id)), objects: listedObjects(story, s).map(id => objectOf(story, id).name) } } : {}),
         ...(marks.length ? { marks } : {}),
       });
     }
@@ -84,10 +84,15 @@ const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * (with or without a leading article) or an alias of two words or more, the longer words where two start together,
  * never overlapping. A one-word alias is a parser word ("can", "log", "match") and too often means something else.
  */
+/** The Objects here the player is shown as worth their attention: scenery can be examined but is not listed. */
+function listedObjects(story: Story, s: State): Id[] {
+  return visibleObjects(s, s.location).filter(id => !objectOf(story, id).scenery);
+}
+
 function marksIn(story: Story, s: State, text: string): Array<{ phrase: string; name: string }> {
-  const found = [...visibleObjects(s, s.location), ...inventory(s)].flatMap(id => {
+  const found = [...listedObjects(story, s), ...inventory(s)].flatMap(id => {
     const o = objectOf(story, id);
-    const words = new Set([o.name, o.name.replace(/^(the|a|an)\s+/i, ''), ...(o.aliases ?? []).filter(a => /\s/.test(a.trim()))]);
+    const words = new Set([o.name, o.name.replace(/^(the|a|an)\s+/i, ''), ...(o.aliases ?? []).filter(a => /\s/.test(a.trim().replace(/^(the|a|an)\s+/i, '')))]);
     return [...words].flatMap(w => [...text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(w)}(?![\\p{L}\\p{N}])`, 'giu'))]
       .map(m => ({ id, name: o.name, phrase: m[0], at: m.index!, end: m.index! + m[0].length })));
   }).sort((a, b) => a.at - b.at || b.phrase.length - a.phrase.length);
@@ -155,7 +160,7 @@ export function playerView(story: Story, events: EventPayload[]): PlayerView {
     location: { id: loc.id, name: loc.name },
     inventory: inventory(s).map(id => ({ id, name: objName(id) })),
     persons: personsPresent(story, s).map(id => ({ id, name: label(id), ...(spoken.has(`${id}@${s.location}`) ? { spokenTo: true as const } : {}) })),
-    objects: visibleObjects(s, s.location).map(id => {
+    objects: listedObjects(story, s).map(id => {
       const o = s.objects[id];
       return {
         id,

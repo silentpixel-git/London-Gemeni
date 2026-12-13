@@ -763,6 +763,16 @@ section('beats shown word for word, and hints');
       'a scene entry says who is here and what lies here, by the sidebar\'s names', JSON.stringify(marked.kind === 'prose' && marked.here));
     check(marked.kind === 'prose' && JSON.stringify(marked.marks) === JSON.stringify([{ phrase: 'Tackle chest', name: 'tackle chest' }]),
       'marks: a thing the player could examine, by its name as the prose spells it, with the name for the command; a one-word alias ("chest") is not a mark', JSON.stringify(marked.kind === 'prose' && marked.marks));
+    const articled = Story.parse({ ...story, objects: story.objects.map(o => (o.id === 'tackle_chest' ? { ...o, aliases: [...(o.aliases ?? []), 'the box'] } : o)) });
+    const box = feedOf(articled, [...r.log, { kind: 'Narrated', text: 'A gull sat on the box.', beats: [] }])[0];
+    check(box.kind === 'prose' && !box.marks?.length, 'an alias that is one word after its article ("the box") is not a mark either', JSON.stringify(box.kind === 'prose' && box.marks));
+    // Scenery: the same chest, examinable but not listed anywhere the player is told what is worth their attention.
+    const scenic = Story.parse({ ...story, objects: story.objects.map(o => (o.id === 'tackle_chest' ? { ...o, scenery: true } : o)) });
+    const plain = feedOf(scenic, [...r.log, { kind: 'Narrated', text: 'Beside the Tackle chest, a gull.', beats: [] }])[0];
+    check(plain.kind === 'prose' && JSON.stringify(plain.here?.objects) === '[]' && !plain.marks?.length,
+      'scenery is not in the "You see" line and is not underlined', JSON.stringify(plain));
+    check(!playerView(scenic, r.log).objects.some(o => o.id === 'tackle_chest'), 'scenery is not in the objects list (nor the Try chips built from it)');
+    check(candidates(scenic, r.s).objects.some(o => o.id === 'tackle_chest'), 'scenery is still in the candidate set, so it can be examined');
   }
   check(playerView(story, log).hint && JSON.stringify(hintFor(story, r.s)?.id) === '"ask_the_cook"', 'act 0: the general hint is on offer');
   const hinted: EventPayload[] = [...log, { kind: 'HintShown', hint: 'ask_the_cook' }];

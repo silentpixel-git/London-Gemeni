@@ -12,7 +12,7 @@ import {
   apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, hintFor, initialState, personsPresent, playerView, unintroducedNames,
   replay, resolveTurn, startInvestigation, tick, type State,
 } from '../packages/engine/index.js';
-import { gateNarration, type GateVerdict } from '../packages/ai/gate.js';
+import { gateNarration, withoutShown, type GateVerdict } from '../packages/ai/gate.js';
 import { confineSelection, fromSelector, settleAnswer } from '../packages/ai/selection.js';
 import type { Ai } from '../packages/ai/types.js';
 import { SeqConflict, type InvestigationStore } from './investigationStore.js';
@@ -314,7 +314,9 @@ function modeFor(events: EventPayload[]): NarrationMode {
  * sent whole in `done.narrated.text`, which is the canonical prose for the
  * turn and replaces whatever streamed. The gate always judges against the
  * original context, since the retry's extra line names the very inventions
- * it rejected and would otherwise license them.
+ * it rejected and would otherwise license them. A sentence that restates a
+ * line shown word for word after the prose is dropped (withoutShown), so the
+ * streamed text can lose a sentence when `done` arrives.
  */
 async function narrateGated(
   story: Story, ctx: NarrationContext, ai: Ai, gate: NonNullable<TurnDeps['gate']>, onDelta: (delta: string) => void,
@@ -322,7 +324,7 @@ async function narrateGated(
 ): Promise<NarrationResult> {
   const first = await collect(ai.narrate(ctx), onDelta);
   const verdict = first.prose.trim() ? gate(ctx, first, unintroduced) : { ok: false, inventions: [] };
-  if (verdict.ok) return first;
+  if (verdict.ok) return { ...first, prose: withoutShown(first.prose, ctx.shown) };
   // What the gate caught, so a run of rejections can be read from the function's logs.
   console.warn('api/turn gate rejected:', ctx.mode, verdict.inventions.map(i => i.token).join(', ') || 'empty prose');
   const retryCtx: NarrationContext = verdict.inventions.length
@@ -330,7 +332,7 @@ async function narrateGated(
     : ctx;
   const second = await collect(ai.narrate(retryCtx), () => {});
   const again = second.prose.trim() ? gate(ctx, second, unintroduced) : { ok: false, inventions: [] };
-  if (again.ok) return second;
+  if (again.ok) return { ...second, prose: withoutShown(second.prose, ctx.shown) };
   console.warn('api/turn gate rejected the retry, falling back:', ctx.mode, again.inventions.map(i => i.token).join(', ') || 'empty prose');
   return { prose: fallbackProse(story, ctx), observations: [] };
 }

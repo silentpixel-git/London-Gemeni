@@ -42,6 +42,9 @@ _Avoid_: interactable, takeable, inventory entry
 **Item**:
 An Object that can be carried. The player's inventory is the set of Items they hold.
 
+**Scenery**:
+An Object that can be examined but is not listed as worth the player's attention: not in the objects list, the "You see" line, the Try chips, or the underlined names in the prose. It is there for the room's sake; nothing the player must find should be scenery.
+
 **Period**:
 A named stretch of the day that a Story declares, with its start time. Schedules and conditions refer to Periods; the engine knows nothing about dawn or dusk until a Story names them.
 _Avoid_: time period, time of day

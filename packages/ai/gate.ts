@@ -100,3 +100,28 @@ export function gateNarration(ctx: NarrationContext, result: NarrationResult, un
   const unique = inventions.filter(i => { const k = `${i.kind}:${i.token.toLowerCase()}`; if (seen.has(k)) return false; seen.add(k); return true; });
   return { ok: unique.length === 0, inventions: unique };
 }
+
+/** Words of six or more in a row that a sentence shares with a shown line make it an echo. */
+const ECHO_RUN = 6;
+const wordsOf = (text: string) => text.toLowerCase().match(/[a-z]+/g) ?? [];
+
+/**
+ * The prose without the sentences that restate a line shown word for word straight after it
+ * (`ctx.shown`). The prompt forbids it and the narrator still does it; the player then reads the
+ * lamplighter twice. A sentence that shares a run of words with a shown line goes, whatever else it
+ * says. If nothing would be left, the prose is kept as it is.
+ */
+export function withoutShown(prose: string, shown: string[]): string {
+  const runs = new Set(shown.flatMap(line => {
+    const w = wordsOf(line);
+    return w.slice(0, Math.max(0, w.length - ECHO_RUN + 1)).map((_, i) => w.slice(i, i + ECHO_RUN).join(' '));
+  }));
+  if (runs.size === 0) return prose;
+  const echoes = (sentence: string) => {
+    const w = wordsOf(sentence);
+    for (let i = 0; i + ECHO_RUN <= w.length; i++) if (runs.has(w.slice(i, i + ECHO_RUN).join(' '))) return true;
+    return false;
+  };
+  const kept = prose.split(/\n\s*\n/).map(para => para.split(/(?<=[.!?]["”’]?)\s+/).filter(s => !echoes(s)).join(' ').trim()).filter(Boolean);
+  return kept.length ? kept.join('\n\n') : prose;
+}

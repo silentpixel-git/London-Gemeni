@@ -45,6 +45,12 @@ export const StoryObject = z.object({
   item: z.boolean(),
   /** Placed but not yet visible; a revealObject Effect shows it. */
   hidden: z.boolean().optional(),
+  /**
+   * Examinable, but not listed: scenery for the room's sake, kept out of what the player is
+   * shown as worth their attention (the objects list, the "You see" line, the Try chips,
+   * underlined names). Everything else about it is an ordinary Object.
+   */
+  scenery: z.boolean().optional(),
   /** READ shows this text verbatim; examining the Object reads it too. */
   document: z.string().min(1).optional(),
   /** Reading this Object teaches the player this Fact; showing it tells the Fact to the person shown. */
