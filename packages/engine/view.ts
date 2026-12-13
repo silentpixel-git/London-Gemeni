@@ -64,7 +64,7 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
       const lone = alone ? { alone: true as const } : {};
       if (x.as === 'scene') {
         const marks = marksIn(story, s, x.text);
-        return { kind: 'prose', text: x.text, shown: true, ...(marks.length ? { marks } : {}) };
+        return { kind: 'prose', text: x.text, shown: true, ...lone, ...(marks.length ? { marks } : {}) };
       }
       return x.as === 'world' ? { kind: 'world', text: x.text, clock: x.at ?? s.clock, ...lone } : { kind: 'thought', text: x.text, ...lone };
     }));

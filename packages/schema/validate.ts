@@ -280,6 +280,7 @@ export function validateStory(raw: unknown): ValidationResult {
           else if (e.from !== 'player' && e.person !== 'player') fail(at, `"${e.from}" telling "${e.person}" leaves the player out: an attributed grant has the player on one side`);
           if (e.delayPeriods) fail(at, 'a delayed grant cannot have a teller: when it arrives nobody is telling it');
         }
+        if (e.silent && e.delayPeriods) fail(at, 'a delayed grant cannot be silent: when it arrives nothing shown says it');
         if (e.silent && e.person === 'player' && !story.facts.find(f => f.id === e.fact)?.answer
           && !story.rules.find(r => r.id === ruleId)?.effects.some(x => x.kind === 'playBeat' && x.as)) {
           warn(at, `silent grant of "${e.fact}", but the Rule shows no Beat word for word: nothing tells the player`);

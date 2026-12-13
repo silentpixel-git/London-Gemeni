@@ -174,9 +174,11 @@ const win = new Run(7);
       return { sel: JSON.stringify(sel), wager: fired(r.events, 'wager'), n: words(r.state, r.events) };
     }).filter(l => l.wager);
     const worst = loads.reduce((a, b) => (b.n > a.n ? b : a));
-    check(loads.length >= 15 && worst.n <= 160, `turn 2: every one of ${loads.length} second actions fits the 160-word budget with the wager (worst ${worst.n}: ${worst.sel})`);
+    // 90, the compact budget: the wager's silent grants make no turn full, so an examine with it is narrated compact.
+    check(loads.length >= 15 && worst.n <= 90, `turn 2: every one of ${loads.length} second actions fits even the compact budget with the wager (worst ${worst.n}: ${worst.sel})`);
   }
   const wagerCtx = JSON.stringify(buildNarrationContext(story, win.s, t2, 'full'));
+  check(!buildNarrationContext(story, win.s, t2, 'full').events.some(e => e.kind === 'Spoke' && e.fact === 'holmes_the_wager'), 'turn 2: the narrator is not asked to have Holmes say the terms: the scene says them');
   check(!/thigh|infantry|sergeant|greasepaint|actor/i.test(wagerCtx), 'turn 2: no reading reaches the narrator before Watson has given it');
 
   const self = win.probe('use the glass on the glass', { verb: 'use', target: 'opera_glass', secondary: 'opera_glass' });

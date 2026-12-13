@@ -788,6 +788,8 @@ section('beats shown word for word, and hints');
     const sf = feedOf(scened, [...sr.events, said]);
     check(JSON.stringify(sf.map(f => f.kind)) === '["prose","prose"]' && sf[1].kind === 'prose' && sf[1].shown === true && sf[1].text === thought && !sf[1].location,
       'the feed shows the scene as prose of its own, after the narrator\'s, marked shown and with no heading', JSON.stringify(sf));
+    const lone = feedOf(scened, [...sr.events, { kind: 'Narrated', text: '', beats: [] }]);
+    check(lone.length === 1 && lone[0].kind === 'prose' && lone[0].shown === true && lone[0].alone === true, 'a scene shown with nothing else is a moment of its own (alone)', JSON.stringify(lone));
     const bare = Story.parse({ ...story, rules: [...story.rules, { id: 'hush', trigger: { kind: 'tick' }, once: true, effects: [{ kind: 'grantFact', person: 'player', fact: story.facts[0].id, silent: true }] }] });
     check(validateStory(bare).issues.some(i => i.level === 'warn' && /silent grant/.test(i.message)), 'the validator warns on a silent grant that no shown Beat says');
   }

@@ -62,6 +62,8 @@ export type FeedItem =
     marks?: Array<{ phrase: string; name: string }>;
     /** A passage of the story shown word for word straight after the narrator's prose for the same turn (a `scene` Beat). */
     shown?: true;
+    /** On a shown passage: the turn showed nothing else (a quiet Tick), so it is a moment of its own. */
+    alone?: true;
   }
   /** Something that happened on its own, word for word, at this clock. `alone`: the turn showed nothing else. */
   | { kind: 'world'; text: string; clock: number; alone?: true }

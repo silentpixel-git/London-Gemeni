@@ -145,7 +145,7 @@ export function NarrativeFeed({
   history.forEach((item, i) => {
     if (item.kind !== 'prose' || !item.here) return;
     let j = i;
-    const follows = (x: FeedItem) => ((x.kind === 'world' || x.kind === 'thought') && !x.alone) || (x.kind === 'prose' && x.shown);
+    const follows = (x: FeedItem) => (x.kind === 'world' || x.kind === 'thought' || (x.kind === 'prose' && x.shown)) && !x.alone;
     while (j + 1 < history.length && follows(history[j + 1])) j++;
     hereAt.set(j, item.here);
   });
@@ -223,7 +223,7 @@ export function NarrativeFeed({
           // Prose that answers no line of the player's (the world moving on its own, a closed turn's coda) is its own
           // moment: a turn's gap above it, as a player's line has.
           // A passage of the story shown after the narrator's prose carries on the same turn: a paragraph's gap.
-          const continues = item.kind === 'prose' && item.shown;
+          const continues = item.kind === 'prose' && item.shown && !item.alone;
           const ownMoment = !continues && index > 0 && history[index - 1].kind !== 'player';
           // The latest block types in while it streams; earlier ones render whole.
           return (

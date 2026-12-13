@@ -5,7 +5,8 @@
 //   personsPresent       label = introduced ? name : alias ?? name; beats = person.beats
 //   objectsVisible       visibleObjects(here) + inventory, by name
 //   personsNamed         persons a turnEvent names (person, suspect, from, to) who are not present, labelled as above
-//   events               turnEvents verbatim, less the BeatQueued shown word for word
+//   events               turnEvents verbatim, less the BeatQueued shown word for word and silent grants (a silent
+//                        FactLearned/FactDisclosed, and the Spoke that carries a silently disclosed Fact)
 //   beats                in log order: each BeatQueued's beats (without `as`) where it fired, Location.beats on Moved/Looked,
 //                        Object.beats on Examined and OpenBlocked, Exit.lockedBeat or the destination's
 //                        closedBeat on MoveBlocked, Object.document on Read (after Object.beats when the player
@@ -14,7 +15,7 @@
 //   shown                the beats of each BeatQueued with `as`, in log order: the player reads them word for word
 //   mentions             what turnEvents refer to by id, in words: the place left, a person's destination,
 //                        a way's names, a deduction's Fact statements (never the ids)
-//   facts                Facts disclosed or learned by the player THIS turn (from turnEvents), with the
+//   facts                Facts disclosed or learned by the player THIS turn (from turnEvents), less silent ones, with the
 //                        speaker's voice where a FactDisclosed came from a person who has one
 //   observations         s.observations whose subject is the location, a present person, or a visible/carried object
 //   ledger               for each present person: told/heard statements
@@ -134,7 +135,9 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
     personsPresent: present.map(id => ({ id, label: label(id), disposition: s.persons[id].disposition, beats: story.persons.find(x => x.id === id)!.beats })),
     objectsVisible: visible.map(id => ({ id, name: obj(id)!.name })),
     personsNamed: story.persons.filter(p => named.has(p.id)).map(p => ({ id: p.id, label: label(p.id) })),
-    events: turnEvents.filter(e => !(e.kind === 'BeatQueued' && e.as) && !((e.kind === 'FactLearned' || e.kind === 'FactDisclosed') && e.silent)),
+    events: turnEvents.filter(e => !(e.kind === 'BeatQueued' && e.as) && !((e.kind === 'FactLearned' || e.kind === 'FactDisclosed') && e.silent)
+      // "Spoke with a fact" asks the narrator to have it said aloud; a silent disclosure is said by what is shown.
+      && !(e.kind === 'Spoke' && e.fact && turnEvents.some(d => d.kind === 'FactDisclosed' && d.silent && d.fact === e.fact && d.from === e.person))),
     beats,
     shown,
     mentions,
@@ -154,7 +157,7 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
  * it would pass the invention gate. A quiet Tick has no such Event: empty.
  */
 export function fallbackProse(story: Story, ctx: NarrationContext): string {
-  const obj = (id: Id) => `the ${story.objects.find(o => o.id === id)?.name ?? 'thing'}`;
+  const obj = (id: Id) => { const n = story.objects.find(o => o.id === id)?.name ?? 'thing'; return /^(the|a|an)\s/i.test(n) || /^\p{Lu}/u.test(n) ? n : `the ${n}`; };
   const label = (id: Id) => [...ctx.personsPresent, ...ctx.personsNamed].find(p => p.id === id)?.label;
   const who = (id: Id) => label(id) ?? 'someone';
   /** An examine target or a use secondary may be a person. */
