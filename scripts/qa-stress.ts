@@ -773,6 +773,8 @@ section('beats shown word for word, and hints');
       'scenery is not in the "You see" line and is not underlined', JSON.stringify(plain));
     check(!playerView(scenic, r.log).objects.some(o => o.id === 'tackle_chest'), 'scenery is not in the objects list (nor the Try chips built from it)');
     check(candidates(scenic, r.s).objects.some(o => o.id === 'tackle_chest'), 'scenery is still in the candidate set, so it can be examined');
+    const carried = Story.parse({ ...story, objects: story.objects.map(o => (o.item ? { ...o, scenery: true } : o)) });
+    check(validateStory(carried).issues.some(i => i.level === 'warn' && /is scenery but also an item/.test(i.message)), 'the validator warns on scenery the player must carry');
   }
   check(playerView(story, log).hint && JSON.stringify(hintFor(story, r.s)?.id) === '"ask_the_cook"', 'act 0: the general hint is on offer');
   const hinted: EventPayload[] = [...log, { kind: 'HintShown', hint: 'ask_the_cook' }];

@@ -36,9 +36,9 @@ Read every file. Check:
 **Every invitation has an Object behind it.** An invitation is a physical feature the prose describes as something to act on: stuck, loose, locked, hidden, breakable, openable (a stiff clasp, a loose board, a trapdoor, a bureau drawer). Search every location beat, exit `lockedBeat`, location `closedBeat`, Object beat, `document`, `playBeat` line, Fact statement and voice for invitations, and account for each one:
 - It is an Object's `name`, or a part named in that Object's own `beats`. The Candidate Set carries each Object's beats, and the parser resolves a part to the Object it is on, so "snap the clasp" acts on the casket whose beats name the clasp. Then name the verb (`open`, `use`, `take`, …) and the lock or Rule that answers it: for a casket with "a stiff clasp" in its beats, `open` reaches it and the casket's lock answers it until some Rule opens the lock.
 - Or it is a way out: one of an exit's `names`, reached by `move`, and the exit's lock or the location's `openPeriods` answers it. Name the door's physical parts the prose dwells on (a padlock, a bar) among the exit's names, so "unlock the padlock" reaches the exit.
-- Or it is scenery: it may be looked at, and an attempt on it comes to nothing. A feature named in no Object's name or beats and in no exit's names is always scenery, because the parser has nothing to resolve it to.
+- Or it is unresolvable: it may be looked at, and an attempt on it comes to nothing. A feature named in no Object's name or beats and in no exit's names is always unresolvable, because the parser has nothing to resolve it to. (Not to be confused with a `scenery: true` Object, which resolves and can be examined but is not listed.)
 
-Flag every invitation that is scenery, and every part of an Object that is named outside that Object's beats (move it into them so it resolves). The owner decides which scenery is intended. Contents belong in their own Object (hidden, or inside the container), so keep them out of a container's beats: the parser resolves everything in those beats to the container, and "take the key" would try to take the casket.
+Flag every invitation that is unresolvable, and every part of an Object that is named outside that Object's beats (move it into them so it resolves). The owner decides which of those are intended. Contents belong in their own Object (hidden, or inside the container), so keep them out of a container's beats: the parser resolves everything in those beats to the container, and "take the key" would try to take the casket.
 
 **Ambiguity in the Candidate Set.** The selection model picks from what is here and carried, and answers `none` when two candidates fit equally. Flag two Objects that can be in the same Candidate Set (same location, or one carried) whose `name`/`aliases` overlap; a part named in an Object's beats that shares its noun with an exit name in that location ("a small door below the face" beside an exit "the study door"), since the parser tends to read the noun as the exit; two persons who can be present together with overlapping names or aliases; two Facts known by the same person whose topic phrases are near-synonyms or one contains the other ("the boots" / "the boots' soles").
 
@@ -60,7 +60,7 @@ Otherwise group by file, one finding per line, with a path in the validator's st
 [facts.json] facts/pawn_ticket_date/statement: says "the 7th"; objects/pawn_ticket/document says "the 8th"
 [persons.json] persons/inspector/beats[1]: names "Abberline" before the self-introduction
 [WARN] [objects.json] objects/letter, objects/letter_case: both reachable in study; "letter" fits either
-[WARN] [locations.json] locations/cellar/beats[0]: "a loose flagstone" invites lifting; no Object carries it, so it is scenery
+[WARN] [locations.json] locations/cellar/beats[0]: "a loose flagstone" invites lifting; no Object carries it, so it is unresolvable
 ```
 
 Report only what you can point to in the data. When something might be intended, prefix it `[WARN]` and say what would make it a problem.

@@ -324,7 +324,7 @@ async function narrateGated(
 ): Promise<NarrationResult> {
   const first = await collect(ai.narrate(ctx), onDelta);
   const verdict = first.prose.trim() ? gate(ctx, first, unintroduced) : { ok: false, inventions: [] };
-  if (verdict.ok) return { ...first, prose: withoutShown(first.prose, ctx.shown) };
+  if (verdict.ok) return { ...first, prose: withoutShown(first.prose, ctx.shown, ownLines(ctx)) };
   // What the gate caught, so a run of rejections can be read from the function's logs.
   console.warn('api/turn gate rejected:', ctx.mode, verdict.inventions.map(i => i.token).join(', ') || 'empty prose');
   const retryCtx: NarrationContext = verdict.inventions.length
@@ -332,10 +332,13 @@ async function narrateGated(
     : ctx;
   const second = await collect(ai.narrate(retryCtx), () => {});
   const again = second.prose.trim() ? gate(ctx, second, unintroduced) : { ok: false, inventions: [] };
-  if (again.ok) return { ...second, prose: withoutShown(second.prose, ctx.shown) };
+  if (again.ok) return { ...second, prose: withoutShown(second.prose, ctx.shown, ownLines(ctx)) };
   console.warn('api/turn gate rejected the retry, falling back:', ctx.mode, again.inventions.map(i => i.token).join(', ') || 'empty prose');
   return { prose: fallbackProse(story, ctx), observations: [] };
 }
+
+/** What the narrator was given to say this turn: a shown line that repeats it does not make it an echo. */
+const ownLines = (ctx: NarrationContext) => [...ctx.beats, ...ctx.facts.flatMap(f => [f.statement, f.voice ?? ''])];
 
 async function collect(chunks: AsyncIterable<{ kind: 'text'; delta: string } | { kind: 'done'; result: NarrationResult }>, onDelta: (delta: string) => void): Promise<NarrationResult> {
   for await (const c of chunks) {

@@ -89,7 +89,7 @@
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [
-      "the man under the lamp"
+      "what you said of the man under the lamp"
     ],
     "voices": {
       "holmes": "The man under the lamp walked in from Hampstead to save the fare. I observe that his boots are white to the ankle with the dust of the Heath road: that is a fact. I infer that he walked, which is not, though I should be very much surprised to be wrong."
@@ -101,7 +101,7 @@
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [
-      "the victualler's daughter"
+      "what you said of the victualler"
     ],
     "voices": {
       "holmes": "The licensed victualler by the pillar box has kept his daughter out an hour past the time her mother allowed, and will be made to pay for it."
@@ -125,6 +125,7 @@
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [
+      "the man under the lamp",
       "heath road",
       "hampstead",
       "his boots",
@@ -143,6 +144,7 @@
     "topics": [
       "the victualler",
       "the publican",
+      "the victualler's daughter",
       "the pillar box"
     ],
     "voices": {

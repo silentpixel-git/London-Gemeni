@@ -114,12 +114,15 @@ section('Holmes\'s follow-ups, the monograph\'s stake, scenery');
   check(after('heath road') === 'holmes_heath_road_reasoning' && after('his boots') === 'holmes_heath_road_reasoning' && after('the fare') === 'holmes_heath_road_reasoning',
     'after the demonstration, the Heath road, his boots and the fare ask for his reasoning, not the line he has just said');
   check(after('the publican') === 'holmes_victualler_reasoning' && after('inference') === 'holmes_method_practice', 'likewise the victualler and inference');
-  check(after('the man under the lamp') === 'holmes_heath_road_dust', 'the man under the lamp is still his first reading');
+  check(after('the man under the lamp') === 'holmes_heath_road_reasoning' && after('the victualler\'s daughter') === 'holmes_victualler_reasoning', 'a plain question about either person gets the reasoning; no topic of the line he has said shares a phrase with it');
   check(/to save the fare/.test(story.facts.find(f => f.id === 'holmes_heath_road_dust')!.voices!.holmes), 'Holmes says why the man walked');
   const wager = r.talk();
   check(fired(wager, 'wager') && shown(wager).some(t => /forfeit/.test(t) && /plates/.test(t)), 'the wager: Watson thinks of the forfeit, word for word');
   const stake = r.examine('tobacco_monograph');
   check(fired(stake, 'monograph_after_wager') && !fired(stake, 'monograph_before_wager') && shown(stake).some(t => /terms of a wager/.test(t)), 'the monograph after the wager: not unless the terms oblige him');
+  const late = new Run(13); late.talk(); late.talk();
+  late.s = { ...late.s, flags: { ...late.s.flags, closing_heard: true } };
+  check(!fired(late.probe('examine the monograph', { verb: 'examine', target: 'tobacco_monograph' }).events, 'monograph_after_wager'), 'not once the evening is closing: the coda may be about to hand him the monograph');
   check(!fired(r.examine('tobacco_monograph'), 'monograph_after_wager'), 'and only once');
   check(r.replays(), 'replays exactly');
   // The wager proposed on the very examine: the stake's thought waits for a later look, after the forfeit.

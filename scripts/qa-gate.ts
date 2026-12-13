@@ -56,7 +56,6 @@ check(verdict('Fine.', [{ key: 'clock_grain', subject: 'hall_clock', text: 'The 
 check(!verdict('It had been ten days since the light failed.').ok, 'a spelled number is matched whole: "ten" is not earned by a context word that contains it',
   JSON.stringify(verdict('It had been ten days since the light failed.')));
 
-console.log(`\n${fails === 0 ? 'OK' : `${fails} FAILURE(S)`}`);
 // A line shown word for word after the prose must not be told twice (seen live: the lamplighter).
 {
   const LAMP = 'Across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time.';
@@ -66,6 +65,22 @@ console.log(`\n${fails === 0 ? 'OK' : `${fails} FAILURE(S)`}`);
   check(withoutShown('The lamps were lit across the street.', [LAMP]) === 'The lamps were lit across the street.', 'a short shared phrase is not an echo');
   check(withoutShown(LAMP, [LAMP]) === LAMP, 'prose that is nothing but the echo is kept rather than emptied');
   check(withoutShown(prose, []) === prose, 'no shown lines, no change');
+  const L = 'The lamplighter came along the far pavement with his pole.';
+  const mr = withoutShown('Mr. Kemp watched the street from the step. Mr. Kemp saw the lamplighter came along the far pavement with his pole.', [L]);
+  check(mr === 'Mr. Kemp watched the street from the step.', 'an abbreviation is not a sentence end: no stray "Mr." is left', JSON.stringify(mr));
+  const q = withoutShown('"I saw him. The lamplighter came along the far pavement with his pole," she said. Holmes nodded.', [L]);
+  check(q === 'Holmes nodded.', 'a quotation and its attribution go together, never leaving a quote unclosed', JSON.stringify(q));
+  const it = withoutShown('I rose. *The lamplighter came along the far pavement with his pole.* Holmes took the letter from the drawer.', [L]);
+  check(it === 'I rose. Holmes took the letter from the drawer.', 'an italic sentence end is a sentence end', JSON.stringify(it));
+  const stock = 'On the other side of the room Holmes produced the letter from the drawer and laid it open.';
+  check(withoutShown(stock, ['On the other side of the road a dog barked twice.']) === stock, 'a stock phrase shared with a shown line is not an echo: it covers too little of the sentence');
+  const voiced = '"The lamp was lit at nine and not a minute after," said the housekeeper.';
+  check(withoutShown(voiced, ['She had said the lamp was lit at nine and not a minute after, and I believed her.'], ['The lamp was lit at nine and not a minute after.']) === voiced,
+    'a line the narrator was given to say (a beat, a Fact\'s voice) is not an echo, even when a thought repeats it');
+  const spaced = 'One line.\nAnother line.';
+  check(withoutShown(spaced, [L]) === spaced, 'nothing echoes: the prose is returned exactly, spacing and all');
 }
+
+console.log(`\n${fails === 0 ? 'OK' : `${fails} FAILURE(S)`}`);
 
 process.exit(fails === 0 ? 0 : 1);

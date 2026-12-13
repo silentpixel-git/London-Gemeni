@@ -717,14 +717,16 @@
     "trigger": {
       "kind": "action",
       "verb": [
-        "examine",
-        "read"
+        "examine"
       ],
       "target": [
         "tobacco_monograph"
       ]
     },
     "when": {
+      "flagsNone": [
+        "closing_heard"
+      ],
       "factsKnown": [
         "holmes_the_wager"
       ]

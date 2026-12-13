@@ -126,6 +126,8 @@ export function validateStory(raw: unknown): ValidationResult {
   }
 
   // ── Objects ──────────────────────────────────────────────────────────────
+  const keyObjects = new Set([...story.locations.flatMap(l => l.exits.map(x => x.lock)), ...story.objects.map(o => o.container?.lock)]
+    .flatMap(l => (l?.kind === 'key' ? [l.object] : [])));
   for (const o of story.objects) {
     const at = `objects/${o.id}`;
     needPlacement(o.placement, at);
@@ -135,6 +137,12 @@ export function validateStory(raw: unknown): ValidationResult {
     if (o.container?.lock) needLock(o.container.lock, `${at}/container`);
     if (o.container && o.container.state === 'locked' && !o.container.lock) fail(`${at}/container`, 'locked container has no lock');
     if (o.container && o.container.state !== 'locked' && o.container.lock) warn(`${at}/container`, 'container has a lock but is not locked');
+    // Scenery is never listed, so nothing the player must find or use may be scenery.
+    if (o.scenery) {
+      const why = [o.item && 'an item', o.hidden && 'hidden until revealed', o.document && 'a document', o.fact && 'a Fact', o.container && 'a container',
+        keyObjects.has(o.id) && 'a key'].filter(Boolean);
+      if (why.length) warn(at, `is scenery but also ${why.join(', ')}: the player is never shown it`);
+    }
   }
 
   // ── Persons and schedules ────────────────────────────────────────────────

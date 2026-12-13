@@ -79,16 +79,16 @@ const personLabel = (story: Story, s: State, id: Id) => {
 };
 const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/**
- * Where the prose names an Object the player could examine then (here or carried): its first mention, by its name
- * (with or without a leading article) or an alias of two words or more, the longer words where two start together,
- * never overlapping. A one-word alias is a parser word ("can", "log", "match") and too often means something else.
- */
 /** The Objects here the player is shown as worth their attention: scenery can be examined but is not listed. */
 function listedObjects(story: Story, s: State): Id[] {
   return visibleObjects(s, s.location).filter(id => !objectOf(story, id).scenery);
 }
 
+/**
+ * Where the prose names an Object the player could examine then (listed here, or carried): its first mention, by its name
+ * (with or without a leading article) or an alias of two words or more after its article, the longer words where two start together,
+ * never overlapping. A one-word alias is a parser word ("can", "log", "match") and too often means something else.
+ */
 function marksIn(story: Story, s: State, text: string): Array<{ phrase: string; name: string }> {
   const found = [...listedObjects(story, s), ...inventory(s)].flatMap(id => {
     const o = objectOf(story, id);

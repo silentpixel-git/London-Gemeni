@@ -101,27 +101,54 @@ export function gateNarration(ctx: NarrationContext, result: NarrationResult, un
   return { ok: unique.length === 0, inventions: unique };
 }
 
-/** Words of six or more in a row that a sentence shares with a shown line make it an echo. */
+/** Words of six or more in a row that a sentence shares with a shown line are an echo of it. */
 const ECHO_RUN = 6;
-const wordsOf = (text: string) => text.toLowerCase().match(/[a-z]+/g) ?? [];
+const wordsOf = (text: string) => text.toLowerCase().replace(/[’']/g, '').match(/[a-z]+/g) ?? [];
+const runsOf = (text: string) => { const w = wordsOf(text); return w.slice(0, Math.max(0, w.length - ECHO_RUN + 1)).map((_, i) => w.slice(i, i + ECHO_RUN).join(' ')); };
+const ABBREVIATION = /\b(mr|mrs|ms|dr|st|mme|messrs|rev|capt|col|gen|lt|sgt|no|vol|ch|p|pp|viz|cf|etc)\.$/i;
+
+/**
+ * Sentences, never broken inside a quotation or after an abbreviation: dropping one must not
+ * strand "Mr." or leave a quotation unclosed. A quotation with its attribution is one sentence.
+ */
+function sentencesOf(para: string): string[] {
+  const out: string[] = [];
+  let start = 0, quoted = false;
+  for (let i = 0; i < para.length; i++) {
+    const c = para[i];
+    if (c === '“') quoted = true;
+    else if (c === '”') quoted = false;
+    else if (c === '"') quoted = !quoted;
+    if (quoted || !/\s/.test(c) || i === 0) continue;
+    const before = para.slice(start, i);
+    if (!/[.!?…]["”’'*_)]*$/.test(before) || ABBREVIATION.test(before.replace(/["”’'*_)]+$/, ''))) continue;
+    out.push(before);
+    while (i < para.length && /\s/.test(para[i])) i++;
+    start = i; i--;
+  }
+  if (start < para.length) out.push(para.slice(start));
+  return out;
+}
 
 /**
  * The prose without the sentences that restate a line shown word for word straight after it
- * (`ctx.shown`). The prompt forbids it and the narrator still does it; the player then reads the
- * lamplighter twice. A sentence that shares a run of words with a shown line goes, whatever else it
- * says. If nothing would be left, the prose is kept as it is.
+ * (`ctx.shown`). The prompt forbids it and the narrator still does it. A sentence is an echo when
+ * runs of six words it shares with a shown line cover at least half of it; a run the turn's beats or
+ * Facts also hold (`own`) is the narrator's to say and never counts. Unchanged when nothing echoes,
+ * and kept whole if nothing would be left.
  */
-export function withoutShown(prose: string, shown: string[]): string {
-  const runs = new Set(shown.flatMap(line => {
-    const w = wordsOf(line);
-    return w.slice(0, Math.max(0, w.length - ECHO_RUN + 1)).map((_, i) => w.slice(i, i + ECHO_RUN).join(' '));
-  }));
+export function withoutShown(prose: string, shown: string[], own: string[] = []): string {
+  const theirs = new Set(own.flatMap(runsOf));
+  const runs = new Set(shown.flatMap(runsOf).filter(r => !theirs.has(r)));
   if (runs.size === 0) return prose;
   const echoes = (sentence: string) => {
     const w = wordsOf(sentence);
-    for (let i = 0; i + ECHO_RUN <= w.length; i++) if (runs.has(w.slice(i, i + ECHO_RUN).join(' '))) return true;
-    return false;
+    const covered = new Set<number>();
+    for (let i = 0; i + ECHO_RUN <= w.length; i++) if (runs.has(w.slice(i, i + ECHO_RUN).join(' '))) for (let k = i; k < i + ECHO_RUN; k++) covered.add(k);
+    return w.length > 0 && covered.size * 2 >= w.length;
   };
-  const kept = prose.split(/\n\s*\n/).map(para => para.split(/(?<=[.!?]["”’]?)\s+/).filter(s => !echoes(s)).join(' ').trim()).filter(Boolean);
+  const paras = prose.split(/\n\s*\n/).map(sentencesOf);
+  if (!paras.some(p => p.some(echoes))) return prose;
+  const kept = paras.map(p => p.filter(s => !echoes(s)).join(' ').trim()).filter(Boolean);
   return kept.length ? kept.join('\n\n') : prose;
 }
