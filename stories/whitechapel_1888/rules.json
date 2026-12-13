@@ -640,17 +640,18 @@
     "effects": [
       {
         "kind": "playBeat",
+        "as": "scene",
         "beats": [
           "When he had done, I called it a very good parlour trick. Holmes turned from the window with a look I had learned, in seven years, to distrust.",
           "\"Very well,\" he said. \"A wager. Two people in the street below.\" He pointed them out: the old fellow on the kerb by the cab rank, just under the window, and the clergyman across the street outside the chemist's, his face half-lost under the brim of his hat.",
-          "\"Tell me when you have one of them. I shall hold you to your first answer. Take your time; I have nothing whatever else to do.\""
+          "\"Read them both correctly, and I give you my word that I shall not touch the violin before midnight. Fail, and you shall read my monograph upon the ashes of the various tobaccos, all hundred and forty varieties of it, and you shall not skip the plates. Tell me when you have one of them; I shall hold you to your first answer. Take your time. I have nothing whatever else to do.\""
         ]
       },
       {
         "kind": "playBeat",
         "as": "thought",
         "beats": [
-          "The violin silent until midnight was a prize worth having. The forfeit, a hundred and forty tobaccos and every one of the plates, did not bear thinking about."
+          "The violin silent until midnight was a prize worth having. The forfeit did not bear thinking about."
         ]
       },
       {
@@ -670,17 +671,20 @@
         "kind": "grantFact",
         "person": "player",
         "fact": "holmes_the_wager",
-        "from": "holmes"
+        "from": "holmes",
+        "silent": true
       },
       {
         "kind": "grantFact",
         "person": "player",
-        "fact": "watson_reading_soldier"
+        "fact": "watson_reading_soldier",
+        "silent": true
       },
       {
         "kind": "grantFact",
         "person": "player",
-        "fact": "watson_reading_clergyman"
+        "fact": "watson_reading_clergyman",
+        "silent": true
       }
     ]
   },

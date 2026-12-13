@@ -305,7 +305,7 @@ function modeFor(events: EventPayload[]): NarrationMode {
   if (events.some(e => e.kind === 'FlavourRequested')) return 'flavour';
   const substantive = events.some(e =>
     e.kind === 'ClueDiscovered' || (e.kind === 'BeatQueued' && !e.as) || e.kind === 'Moved' || e.kind === 'ActEntered' || e.kind === 'GameEnded'
-    || (e.kind === 'FactDisclosed' && e.to === 'player') || (e.kind === 'FactLearned' && e.person === 'player'));
+    || (e.kind === 'FactDisclosed' && e.to === 'player' && !e.silent) || (e.kind === 'FactLearned' && e.person === 'player' && !e.silent));
   return substantive ? 'full' : 'compact';
 }
 

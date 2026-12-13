@@ -145,7 +145,8 @@ export function NarrativeFeed({
   history.forEach((item, i) => {
     if (item.kind !== 'prose' || !item.here) return;
     let j = i;
-    while (j + 1 < history.length && (history[j + 1].kind === 'world' || history[j + 1].kind === 'thought') && !(history[j + 1] as { alone?: true }).alone) j++;
+    const follows = (x: FeedItem) => ((x.kind === 'world' || x.kind === 'thought') && !x.alone) || (x.kind === 'prose' && x.shown);
+    while (j + 1 < history.length && follows(history[j + 1])) j++;
     hereAt.set(j, item.here);
   });
   const hereLine = (i: number) => {
@@ -221,10 +222,12 @@ export function NarrativeFeed({
           const here = hereLine(index);
           // Prose that answers no line of the player's (the world moving on its own, a closed turn's coda) is its own
           // moment: a turn's gap above it, as a player's line has.
-          const ownMoment = index > 0 && history[index - 1].kind !== 'player';
+          // A passage of the story shown after the narrator's prose carries on the same turn: a paragraph's gap.
+          const continues = item.kind === 'prose' && item.shown;
+          const ownMoment = !continues && index > 0 && history[index - 1].kind !== 'player';
           // The latest block types in while it streams; earlier ones render whole.
           return (
-            <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={ownMoment ? 'mt-12 desk:mt-14' : undefined}>
+            <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={ownMoment ? 'mt-12 desk:mt-14' : continues ? 'mt-[1.2em]' : undefined}>
               <SceneHeader location={scene.location} clock={scene.clock} act={scene.act} first={index === 0} />
               {index === history.length - 1
                 ? <TypewriterBlock text={text} onProgress={follow} marks={marks} onMark={examine} after={here} />

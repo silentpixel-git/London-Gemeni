@@ -776,6 +776,21 @@ section('beats shown word for word, and hints');
     const carried = Story.parse({ ...story, objects: story.objects.map(o => (o.item ? { ...o, scenery: true } : o)) });
     check(validateStory(carried).issues.some(i => i.level === 'warn' && /is scenery but also an item/.test(i.message)), 'the validator warns on scenery the player must carry');
   }
+  {
+    // A scene: the same opening Beat as a passage of the story, and a Fact granted silently beside it.
+    const scened = Story.parse({ ...story, rules: story.rules.map(x => (x.id === 'first_thought' ? { ...x, effects: [...x.effects.map(f => (f.kind === 'playBeat' ? { ...f, as: 'scene' as const } : f)),
+      { kind: 'grantFact' as const, person: 'player', fact: story.facts[0].id, silent: true }] } : x)) });
+    const sr = startInvestigation(scened, 41);
+    const sctx = buildNarrationContext(scened, sr.state, sr.events, 'opening');
+    check(sctx.shown.includes(thought) && !sctx.beats.includes(thought) && !sctx.facts.some(f => f.id === story.facts[0].id) && !sctx.events.some(e => e.kind === 'FactLearned' && e.silent),
+      'a scene Beat reaches the narrator only as "shown", and a silent grant not at all');
+    check(sr.state.knows.player[story.facts[0].id] === true, '…yet the silent Fact is learned');
+    const sf = feedOf(scened, [...sr.events, said]);
+    check(JSON.stringify(sf.map(f => f.kind)) === '["prose","prose"]' && sf[1].kind === 'prose' && sf[1].shown === true && sf[1].text === thought && !sf[1].location,
+      'the feed shows the scene as prose of its own, after the narrator\'s, marked shown and with no heading', JSON.stringify(sf));
+    const bare = Story.parse({ ...story, rules: [...story.rules, { id: 'hush', trigger: { kind: 'tick' }, once: true, effects: [{ kind: 'grantFact', person: 'player', fact: story.facts[0].id, silent: true }] }] });
+    check(validateStory(bare).issues.some(i => i.level === 'warn' && /silent grant/.test(i.message)), 'the validator warns on a silent grant that no shown Beat says');
+  }
   check(playerView(story, log).hint && JSON.stringify(hintFor(story, r.s)?.id) === '"ask_the_cook"', 'act 0: the general hint is on offer');
   const hinted: EventPayload[] = [...log, { kind: 'HintShown', hint: 'ask_the_cook' }];
   const fed = feedOf(story, hinted);

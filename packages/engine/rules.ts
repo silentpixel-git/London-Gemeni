@@ -142,7 +142,8 @@ function effectEvents(story: Story, s: State, e: Effect, ruleId: Id): EventPaylo
     case 'dismissPerson': return [{ kind: 'PersonMoved', person: e.person, location: null }];
     case 'grantFact': {
       const known = !!s.knows[e.person]?.[e.fact];
-      const learned: EventPayload[] = known ? [] : [{ kind: 'FactLearned', person: e.person, fact: e.fact }];
+      const hush = e.silent ? { silent: true } : {};
+      const learned: EventPayload[] = known ? [] : [{ kind: 'FactLearned', person: e.person, fact: e.fact, ...hush }];
       if (e.delayPeriods) return known ? [] : [{ kind: 'GrantScheduled', person: e.person, fact: e.fact, maturesAtBoundary: s.boundaries + e.delayPeriods }];
       if (!e.from) return learned;
       // Told, as an answered ask: the player and one person present (the validator keeps the player on one side).
@@ -154,7 +155,7 @@ function effectEvents(story: Story, s: State, e: Effect, ruleId: Id): EventPaylo
         ...(s.knows[e.from]?.[e.fact] ? [] : [{ kind: 'FactLearned', person: e.from, fact: e.fact } as EventPayload]),
         { kind: 'Spoke', person: other, fact: e.fact },
         // To the player, as an ask: told even when the player already knew it.
-        { kind: 'FactDisclosed', from: e.from, to: e.person, fact: e.fact, ...(e.from === 'player' ? { agrees: true } : {}) },
+        { kind: 'FactDisclosed', from: e.from, to: e.person, fact: e.fact, ...(e.from === 'player' ? { agrees: true } : {}), ...hush },
       ];
     }
     case 'setDisposition': return [{ kind: 'DispositionChanged', person: e.person, disposition: e.disposition }];

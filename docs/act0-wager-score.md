@@ -799,6 +799,19 @@ After the `narrative-consistency-reviewer` pass (owner: "apply all six rewrites"
 - **Mechanical:** `monograph_after_wager` is examine only and `flagsNone [closing_heard]`. The first lines' topics
   became "what you said of …", so a plain question about either person reaches the reasoning.
 
+**The wager no longer crowds turn 2** (owner: "show it word for word").
+- **The problem:** the wager fires on the second action, whatever it is, and alone it filled the
+  narrator's 160 words (156). Every other second action came to 173–226.
+- **The fix:** `wager` plays its three Beats `as: "scene"`, a passage shown word for word as prose
+  straight after the narrator's. Its grants are `silent`: `holmes_the_wager` (the scene's last speech
+  says the terms) and the two reading slots, which are the player's answers to give, not news.
+- **The narrator now carries only the player's own action:** the golden checks all 45 second actions;
+  the worst is 70 words, an ask about the Heath road.
+- **The stakes are back in Holmes's speech**, as first signed off: "Read them both correctly, and I
+  give you my word… you shall not skip the plates. Tell me when you have one of them…".
+- **The forfeit thought returns to** "The violin silent until midnight was a prize worth having. The
+  forfeit did not bear thinking about."
+
 ## 9. Risks the golden can't see (for the playtest)
 
 - **The glass is invisible on the very first turn.** If the player's first line is about the glass

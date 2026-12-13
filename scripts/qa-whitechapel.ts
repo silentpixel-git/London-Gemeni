@@ -117,7 +117,7 @@ section('Holmes\'s follow-ups, the monograph\'s stake, scenery');
   check(after('the man under the lamp') === 'holmes_heath_road_reasoning' && after('the victualler\'s daughter') === 'holmes_victualler_reasoning', 'a plain question about either person gets the reasoning; no topic of the line he has said shares a phrase with it');
   check(/to save the fare/.test(story.facts.find(f => f.id === 'holmes_heath_road_dust')!.voices!.holmes), 'Holmes says why the man walked');
   const wager = r.talk();
-  check(fired(wager, 'wager') && shown(wager).some(t => /forfeit/.test(t) && /plates/.test(t)), 'the wager: Watson thinks of the forfeit, word for word');
+  check(fired(wager, 'wager') && shown(wager).some(t => /forfeit/.test(t)) && shown(wager).some(t => /skip the plates/.test(t)), 'the wager: Holmes\'s terms and Watson\'s thought of the forfeit, both word for word');
   const stake = r.examine('tobacco_monograph');
   check(fired(stake, 'monograph_after_wager') && !fired(stake, 'monograph_before_wager') && shown(stake).some(t => /terms of a wager/.test(t)), 'the monograph after the wager: not unless the terms oblige him');
   const late = new Run(13); late.talk(); late.talk();
@@ -130,7 +130,7 @@ section('Holmes\'s follow-ups, the monograph\'s stake, scenery');
   q.talk();
   const same = q.examine('tobacco_monograph');
   const qs = buildNarrationContext(story, q.s, same, 'full').shown;
-  check(fired(same, 'wager') && !fired(same, 'monograph_after_wager') && qs.length === 1 && /forfeit/.test(qs[0]), 'the wager on the monograph\'s own turn: only the forfeit is thought', JSON.stringify(qs));
+  check(fired(same, 'wager') && !fired(same, 'monograph_after_wager') && !qs.some(t => /terms of a wager obliged/.test(t)), 'the wager on the monograph\'s own turn: the stake\'s thought waits', JSON.stringify(qs));
 }
 
 // ── The win (score §6, shortest win) ─────────────────────────────────────────
@@ -150,6 +150,7 @@ const win = new Run(7);
   check(['holmes_victualler', 'holmes_heath_road_dust', 'holmes_observation_vs_inference'].every(f => win.told(f)),
     'turn 1: what he said is on record as told by Holmes (the Ledger)');
 
+  const beforeWager = win.s;
   const t2 = win.talk();
   hints.push(hintFor(story, win.s)?.id);
   const soldierOnly = hintFor(story, { ...win.s, flags: { ...win.s.flags, soldier_read: true } })?.id;
@@ -162,6 +163,19 @@ const win = new Run(7);
   check(win.topic('watson_reading_soldier', 'tell') && win.topic('watson_reading_clergyman', 'tell'), 'turn 2: both readings can now be told to Holmes');
   check(win.told('holmes_the_wager') && win.s.persons.holmes.disposition === 'warm', 'turn 2: the terms are on record; Holmes warms to it');
   fits('turn 2, the wager', win.s, t2);
+  {
+    // The wager comes with whatever the player does second; shown word for word, it leaves the narrator that action alone.
+    const set = candidates(story, beforeWager);
+    const sels: Sel[] = [{ verb: 'talk', person: 'holmes' }, ...set.objects.map(o => ({ verb: 'examine' as const, target: o.id })),
+      ...set.topics.filter(t => t.direction === 'ask').map(t => ({ verb: 'ask' as const, person: 'holmes', topic: t.fact })),
+      ...set.objects.filter(o => o.id !== 'opera_glass').map(o => ({ verb: 'use' as const, target: 'opera_glass', secondary: o.id }))];
+    const loads = sels.map(sel => {
+      const r = resolveTurn(story, beforeWager, { text: 'x', selection: { kind: 'intent', ...sel } }, fixedRng([0]));
+      return { sel: JSON.stringify(sel), wager: fired(r.events, 'wager'), n: words(r.state, r.events) };
+    }).filter(l => l.wager);
+    const worst = loads.reduce((a, b) => (b.n > a.n ? b : a));
+    check(loads.length >= 15 && worst.n <= 160, `turn 2: every one of ${loads.length} second actions fits the 160-word budget with the wager (worst ${worst.n}: ${worst.sel})`);
+  }
   const wagerCtx = JSON.stringify(buildNarrationContext(story, win.s, t2, 'full'));
   check(!/thigh|infantry|sergeant|greasepaint|actor/i.test(wagerCtx), 'turn 2: no reading reaches the narrator before Watson has given it');
 

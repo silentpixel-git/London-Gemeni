@@ -108,6 +108,7 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
     facts.push({ id, statement: f.statement, ...(voice ? { voice } : {}) });
   };
   for (const e of turnEvents) {
+    if ((e.kind === 'FactLearned' || e.kind === 'FactDisclosed') && e.silent) continue; // a shown Beat says it, or it is the player's to say
     if (e.kind === 'FactLearned' && e.person === 'player') add(e.fact);
     else if (e.kind === 'FactDisclosed' && e.to === 'player') add(e.fact, e.from === 'player' ? undefined : e.from);
   }
@@ -133,7 +134,7 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
     personsPresent: present.map(id => ({ id, label: label(id), disposition: s.persons[id].disposition, beats: story.persons.find(x => x.id === id)!.beats })),
     objectsVisible: visible.map(id => ({ id, name: obj(id)!.name })),
     personsNamed: story.persons.filter(p => named.has(p.id)).map(p => ({ id: p.id, label: label(p.id) })),
-    events: turnEvents.filter(e => !(e.kind === 'BeatQueued' && e.as)),
+    events: turnEvents.filter(e => !(e.kind === 'BeatQueued' && e.as) && !((e.kind === 'FactLearned' || e.kind === 'FactDisclosed') && e.silent)),
     beats,
     shown,
     mentions,
@@ -179,7 +180,7 @@ export function fallbackProse(story: Story, ctx: NarrationContext): string {
       case 'OpenBlocked': lines.push('It is locked.'); break;
       case 'Spoke':
         // A greeting invites a question only when nothing this turn gave them something to say.
-        if (e.greeting) { if (!ctx.beats.length && !ctx.facts.length) lines.push(sentence(`${who(e.person)} waits for you to ask something in particular.`)); }
+        if (e.greeting) { if (!ctx.beats.length && !ctx.facts.length && !ctx.shown.length) lines.push(sentence(`${who(e.person)} waits for you to ask something in particular.`)); }
         else if (!e.fact) lines.push(sentence(`${who(e.person)} has nothing to add.`));
         break;
       // What a person told the player is the substance of an ask; the context already holds it.

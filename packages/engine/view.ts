@@ -10,7 +10,7 @@
 // order, a world event with the clock it happened at; they stand even when the
 // prose is empty (a quiet Tick that only rang a bell). A HintShown is a block
 // of its own, outside any turn.
-import type { Diary, EventPayload, FeedItem, Id, PlayerView, Story } from '../schema/index.js';
+import type { BeatShown, Diary, EventPayload, FeedItem, Id, PlayerView, Story } from '../schema/index.js';
 import { apply, currentAct, currentPeriod, initialState, inventory, personsPresent, visibleObjects, type State } from './state.js';
 
 export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
@@ -18,7 +18,7 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
   let s = initialState(story, 0);
   let group: EventPayload[] = [];
   let groupFrom = s.location;
-  let shown: Array<{ as: 'world' | 'thought'; text: string; at?: number }> = [];
+  let shown: Array<{ as: BeatShown; text: string; at?: number }> = [];
   /** The clock as each Rule fired: a clock Rule fires once the clock has run past its time, before its own Effects. */
   const firedAt: Record<Id, number> = {};
   for (const e of events) {
@@ -62,6 +62,10 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
     const alone = !said && !e.text.trim();
     feed.push(...shown.map((x): FeedItem => {
       const lone = alone ? { alone: true as const } : {};
+      if (x.as === 'scene') {
+        const marks = marksIn(story, s, x.text);
+        return { kind: 'prose', text: x.text, shown: true, ...(marks.length ? { marks } : {}) };
+      }
       return x.as === 'world' ? { kind: 'world', text: x.text, clock: x.at ?? s.clock, ...lone } : { kind: 'thought', text: x.text, ...lone };
     }));
     shown = [];
