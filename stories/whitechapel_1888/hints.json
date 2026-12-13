@@ -1,0 +1,32 @@
+[
+  {
+    "id": "verdict_given",
+    "when": { "act": [0], "flagsAll": ["soldier_read", "clergyman_read"] },
+    "text": "The wager was settled. Holmes had gone back to the window, and seemed to be waiting for something."
+  },
+  {
+    "id": "clergyman_through_glass",
+    "when": { "act": [0], "flagsAll": ["wager_offered", "clergyman_seen_through_glass"], "flagsNone": ["clergyman_read"] },
+    "text": "I knew what I had seen through the glass. It remained to tell Holmes what it meant."
+  },
+  {
+    "id": "clergyman_left",
+    "when": { "act": [0], "flagsAll": ["wager_offered", "soldier_read"], "flagsNone": ["clergyman_read"] },
+    "text": "The clergyman stood a long way off, outside the chemist's. Holmes's opera glass was lying on the mantel where he had left it."
+  },
+  {
+    "id": "two_figures",
+    "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["soldier_read"] },
+    "text": "Holmes had named two figures. The old fellow by the cab rank, just under the window, was the nearer of them."
+  },
+  {
+    "id": "parlour_trick",
+    "when": { "act": [0], "flagsAll": ["demonstration_given"], "flagsNone": ["wager_offered"] },
+    "text": "I had a strong opinion about Holmes's little performance, and a mind to tell him so."
+  },
+  {
+    "id": "at_the_window",
+    "when": { "act": [0] },
+    "text": "Holmes had been at the window this hour past. I might ask him what he found so absorbing down there."
+  }
+]

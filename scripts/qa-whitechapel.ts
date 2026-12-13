@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Story, validateStory, type EventPayload, type Selection } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
-import { buildNarrationContext, candidates, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
+import { buildNarrationContext, candidates, hintFor, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
 import { prove, formatProof } from '../packages/engine/prover';
 import { confineSelection } from '../packages/ai/selection';
 import { fixedRng } from '../packages/engine/rng';
@@ -103,7 +103,10 @@ section('the opening (score §1.1, §2.2)');
 section('the win: glass first');
 const win = new Run(7);
 {
+  // The lightbulb's hint at each stage of the wager, most specific first; the general one only at the start.
+  const hints: Array<string | undefined> = [hintFor(story, win.s)?.id];
   const t1 = win.talk();
+  hints.push(hintFor(story, win.s)?.id);
   check(fired(t1, 'holmes_turns_on_action') && fired(t1, 'demonstration'), 'turn 1: the first action sets off the demonstration');
   check(!fired(t1, 'wager') && !win.flag('wager_offered'), 'turn 1: not the wager in the same turn');
   check(isDeepStrictEqual(win.s.objects.opera_glass.placement, { kind: 'location', location: 'baker_street' }) && win.visible('opera_glass'),
@@ -114,6 +117,8 @@ const win = new Run(7);
     'turn 1: what he said is on record as told by Holmes (the Ledger)');
 
   const t2 = win.talk();
+  hints.push(hintFor(story, win.s)?.id);
+  const soldierOnly = hintFor(story, { ...win.s, flags: { ...win.s.flags, soldier_read: true } })?.id;
   check(fired(t2, 'wager_on_exchange') && fired(t2, 'wager'), 'turn 2: the next exchange with Holmes is the wager');
   check(win.visible('street_soldier') && win.visible('street_clergyman'), 'turn 2: the two figures are in the street');
   check(win.topic('watson_reading_soldier', 'tell') && win.topic('watson_reading_clergyman', 'tell'), 'turn 2: both readings can now be told to Holmes');
@@ -149,7 +154,12 @@ const win = new Run(7);
     && candidates(story, back.state).objects.some(o => o.id === 'opera_glass'),
     'giving Holmes his glass puts it back on the mantel, where it can still be used');
 
+  hints.push(hintFor(story, win.s)?.id);
   const t4 = win.tell('watson_reading_soldier', true);
+  hints.push(hintFor(story, win.s)?.id);
+  const lampCtx = buildNarrationContext(story, win.s, t4, 'full');
+  const LAMP = 'Across the street the lamplighter came down the row with his pole, and the gas went up one lamp at a time.';
+  check(lampCtx.shown.includes(LAMP) && !lampCtx.beats.includes(LAMP), 'turn 4: the lamplighter is a world event, shown as written, not the narrator\'s to tell');
   check(fired(t4, 'soldier_verdict_right') && !fired(t4, 'soldier_verdict_wrong') && win.flag('soldier_right') && clue(t4, 'clue_old_soldier'),
     'turn 4: a right reading of the soldier is a point to Watson; The Old Soldier enters the diary');
   check(win.told('holmes_soldier_grandchild'), 'turn 4: the grandchild is on record as Holmes\'s');
@@ -166,6 +176,10 @@ const win = new Run(7);
   check(!fired(asked.events, 'closing'), 'a question after a verdict is answered and never sets off the closing');
 
   const t5 = win.tell('watson_reading_clergyman', true);
+  hints.push(hintFor(story, win.s)?.id);
+  const expected = ['at_the_window', 'parlour_trick', 'two_figures', 'clergyman_through_glass', 'clergyman_through_glass', 'verdict_given'];
+  check(JSON.stringify(hints) === JSON.stringify(expected) && soldierOnly === 'clergyman_left',
+    'hints follow the wager: the window, the performance, the two figures, the glass, the verdict; the clergyman once the soldier is done', JSON.stringify([hints, soldierOnly]));
   check(fired(t5, 'clergyman_verdict_right') && !fired(t5, 'clergyman_verdict_wrong') && win.flag('wager_won'), 'turn 5: the clergyman read rightly, after the soldier, wins the wager');
   check(clue(t5, 'clue_actor_found') && !win.s.clues.includes('clue_actor_shown'), 'turn 5: one Actor Clue, the found one');
   check(!fired(t5, 'closing'), 'turn 5: the second verdict is a question, so the closing does not fire');
