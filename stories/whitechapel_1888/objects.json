@@ -23,6 +23,7 @@
       "the people"
     ],
     "item": false,
+    "scenery": true,
     "placement": {
       "kind": "location",
       "location": "baker_street"
@@ -91,6 +92,7 @@
       "fiddle"
     ],
     "item": false,
+    "scenery": true,
     "placement": {
       "kind": "location",
       "location": "baker_street"
@@ -106,14 +108,14 @@
       "tobacco monograph"
     ],
     "item": false,
+    "scenery": true,
     "placement": {
       "kind": "location",
       "location": "baker_street"
     },
     "beats": [
-      "On the shelf, Holmes's monograph upon the ashes of the various tobaccos: a hundred and forty varieties, with plates."
-    ],
-    "document": "Upon the Distinction between the Ashes of the Various Tobaccos: an enumeration of a hundred and forty forms of cigar, cigarette and pipe tobacco, with coloured plates illustrating the difference in the ash."
+      "On the shelf, Holmes's monograph, Upon the Distinction between the Ashes of the Various Tobaccos: a hundred and forty varieties, with coloured plates."
+    ]
   },
   {
     "id": "chemistry_bench",
@@ -123,6 +125,7 @@
       "experiment"
     ],
     "item": false,
+    "scenery": true,
     "placement": {
       "kind": "location",
       "location": "baker_street"
@@ -138,6 +141,7 @@
       "mantel"
     ],
     "item": false,
+    "scenery": true,
     "placement": {
       "kind": "location",
       "location": "baker_street"

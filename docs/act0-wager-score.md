@@ -740,6 +740,52 @@ Data changes (taste):
   - the three `glass_on_*` Beats;
   - `clergyman_examined_by_eye`.
 
+## 8f. Second run on the preview (owner decisions, 2026-12-13)
+
+The owner's run showed four problems:
+- the monograph read as an observation with no stake;
+- the lamplighter was told twice;
+- the objects list was too long;
+- Holmes answered every follow-up question with the line he had already said, and his reading of the
+  man under the lamp never said why the man walked.
+
+Seam (story-agnostic):
+- **Echoes of shown lines are dropped:** a narrated sentence that shares six words in a row with a
+  `world` or `thought` line is removed before `Narrated` is written (`withoutShown`).
+- **`scenery` Objects:** examinable, but not listed, chipped or underlined.
+- **No marks for "the street"**, or any alias that is one word after its article.
+
+Data:
+- **Scenery:** `crowd`, `holmes_violin`, `tobacco_monograph`, `chemistry_bench`, `mantel`. Listed:
+  - the open window;
+  - the opera glass;
+  - after the wager, the two figures.
+- **The monograph carries the stake:**
+  - `tobacco_monograph` loses its `document`; the canon title moves into its beat.
+  - `wager` adds a thought, "The violin silent until midnight was a prize worth having. The forfeit, a
+    hundred and forty tobaccos and every one of the plates, did not bear thinking about."
+  - The signed-off longer stakes speech did not fit the 160-word budget beside `holmes_the_wager`'s
+    voice, so the thought names the forfeit instead.
+  - New `monograph_before_wager` (`flagsNone [wager_offered]`): "I had opened it once, on a wet
+    Sunday, and never got past the first page."
+  - New `monograph_after_wager` (`factsKnown [holmes_the_wager]`, so never on the wager's own turn):
+    "I had no intention of touching the monograph unless the terms of a wager obliged me to."
+  - `holmes_monograph` voice: "A far more useful document than the newspapers allow, Watson, and you
+    have never read past the first page."
+  - `coda_lost` ends: "It was the first time I had got past the first page."
+- **Why the man walked:** the `holmes_heath_road_dust` voice now opens "The man under the lamp walked
+  in from Hampstead to save the fare", then gives the observed fact and the inference.
+- **Holmes's follow-ups:** three new Facts, `knownBy []`, are granted to Holmes (no `from`) by
+  `demonstration`. Each takes the follow-up topics from the line he has just said:
+
+  | Fact | Topics | Takes them from |
+  |---|---|---|
+  | `holmes_heath_road_reasoning` | heath road, hampstead, his boots, the dust, the fare | `holmes_heath_road_dust`, which keeps "the man under the lamp" |
+  | `holmes_victualler_reasoning` | the victualler, the publican, the pillar box | `holmes_victualler`, which keeps "the victualler's daughter" |
+  | `holmes_method_practice` | observation, inference, the difference | `holmes_observation_vs_inference`, which keeps "your method" |
+
+  - The Heath road is sand, not chalk: the prototype's "chalk-pale" was wrong for Hampstead.
+
 ## 9. Risks the golden can't see (for the playtest)
 
 - **The glass is invisible on the very first turn.** If the player's first line is about the glass

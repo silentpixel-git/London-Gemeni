@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Story, validateStory, type EventPayload, type Selection } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
-import { buildNarrationContext, candidates, hintFor, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
+import { buildNarrationContext, candidates, hintFor, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
 import { prove, formatProof } from '../packages/engine/prover';
 import { confineSelection } from '../packages/ai/selection';
 import { fixedRng } from '../packages/engine/rng';
@@ -97,6 +97,37 @@ section('the opening (score §1.1, §2.2)');
   const quiet = r.idle();
   check(!fired(quiet, 'demonstration') && !r.flag('demonstration_given'), 'an idle Tick does not play the demonstration: it waits for the player');
   check(!has(r.opening, e => e.kind === 'RuleFired'), 'the opening fires no scene');
+}
+
+// ── Follow-ups, the monograph, scenery ─────────────────────────────────────────
+section('Holmes\'s follow-ups, the monograph\'s stake, scenery');
+{
+  const r = new Run(11);
+  const listed = () => playerView(story, r.log).objects.map(o => o.id);
+  const scenery = ['crowd', 'holmes_violin', 'tobacco_monograph', 'chemistry_bench', 'mantel'];
+  check(!listed().some(id => scenery.includes(id)) && listed().includes('open_window'), 'the crowd, violin, monograph, bench and mantel are not listed', JSON.stringify(listed()));
+  check(scenery.every(id => r.visible(id)), '…but every one can still be examined');
+  const shown = (es: EventPayload[]) => buildNarrationContext(story, r.s, es, 'full').shown;
+  const before = r.examine('tobacco_monograph');
+  check(fired(before, 'demonstration') && fired(before, 'monograph_before_wager') && shown(before).some(t => /first page/.test(t)), 'the monograph before the wager: Watson never got past the first page');
+  const after = (phrase: string) => phraseFact(r.s, phrase);
+  check(after('heath road') === 'holmes_heath_road_reasoning' && after('his boots') === 'holmes_heath_road_reasoning' && after('the fare') === 'holmes_heath_road_reasoning',
+    'after the demonstration, the Heath road, his boots and the fare ask for his reasoning, not the line he has just said');
+  check(after('the publican') === 'holmes_victualler_reasoning' && after('inference') === 'holmes_method_practice', 'likewise the victualler and inference');
+  check(after('the man under the lamp') === 'holmes_heath_road_dust', 'the man under the lamp is still his first reading');
+  check(/to save the fare/.test(story.facts.find(f => f.id === 'holmes_heath_road_dust')!.voices!.holmes), 'Holmes says why the man walked');
+  const wager = r.talk();
+  check(fired(wager, 'wager') && shown(wager).some(t => /forfeit/.test(t) && /plates/.test(t)), 'the wager: Watson thinks of the forfeit, word for word');
+  const stake = r.examine('tobacco_monograph');
+  check(fired(stake, 'monograph_after_wager') && !fired(stake, 'monograph_before_wager') && shown(stake).some(t => /terms of a wager/.test(t)), 'the monograph after the wager: not unless the terms oblige him');
+  check(!fired(r.examine('tobacco_monograph'), 'monograph_after_wager'), 'and only once');
+  check(r.replays(), 'replays exactly');
+  // The wager proposed on the very examine: the stake's thought waits for a later look, after the forfeit.
+  const q = new Run(12);
+  q.talk();
+  const same = q.examine('tobacco_monograph');
+  const qs = buildNarrationContext(story, q.s, same, 'full').shown;
+  check(fired(same, 'wager') && !fired(same, 'monograph_after_wager') && qs.length === 1 && /forfeit/.test(qs[0]), 'the wager on the monograph\'s own turn: only the forfeit is thought', JSON.stringify(qs));
 }
 
 // ── The win (score §6, shortest win) ─────────────────────────────────────────

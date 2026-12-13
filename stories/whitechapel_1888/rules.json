@@ -647,6 +647,13 @@
         ]
       },
       {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "The violin silent until midnight was a prize worth having. The forfeit, a hundred and forty tobaccos and every one of the plates, did not bear thinking about."
+        ]
+      },
+      {
         "kind": "revealObject",
         "object": "street_soldier"
       },
@@ -674,6 +681,62 @@
         "kind": "grantFact",
         "person": "player",
         "fact": "watson_reading_clergyman"
+      }
+    ]
+  },
+  {
+    "id": "monograph_before_wager",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "read"
+      ],
+      "target": [
+        "tobacco_monograph"
+      ]
+    },
+    "when": {
+      "flagsNone": [
+        "wager_offered"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "I had opened it once, on a wet Sunday, and never got past the first page."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "monograph_after_wager",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "read"
+      ],
+      "target": [
+        "tobacco_monograph"
+      ]
+    },
+    "when": {
+      "factsKnown": [
+        "holmes_the_wager"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "I had no intention of touching the monograph unless the terms of a wager obliged me to."
+        ]
       }
     ]
   },
@@ -785,6 +848,21 @@
         "person": "player",
         "fact": "holmes_observation_vs_inference",
         "from": "holmes"
+      },
+      {
+        "kind": "grantFact",
+        "person": "holmes",
+        "fact": "holmes_victualler_reasoning"
+      },
+      {
+        "kind": "grantFact",
+        "person": "holmes",
+        "fact": "holmes_heath_road_reasoning"
+      },
+      {
+        "kind": "grantFact",
+        "person": "holmes",
+        "fact": "holmes_method_practice"
       }
     ]
   },
@@ -833,7 +911,7 @@
       {
         "kind": "playBeat",
         "beats": [
-          "Holmes took down his monograph on a hundred and forty tobaccos and laid it in my lap with great tenderness, and I read it, plates and all, with the windows open on the street, until it was quiet."
+          "Holmes took down his monograph on a hundred and forty tobaccos and laid it in my lap with great tenderness, and I read it, plates and all, with the windows open on the street, until it was quiet. It was the first time I had got past the first page."
         ]
       },
       {
