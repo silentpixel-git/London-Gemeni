@@ -63,11 +63,19 @@ class Path {
 }
 const wager = () => new Path().go('talk to holmes', { verb: 'talk', person: 'holmes' }).go('talk to holmes', { verb: 'talk', person: 'holmes' });
 
-/** A line through the endpoint's seam, as server/turn.ts runs it. */
+/**
+ * A line through the endpoint's seam, as server/turn.ts runs it. A selector that does not answer in time (the
+ * adapter's "no usable reply") says nothing about the contract: the line is tried again, up to three times, and
+ * counted apart.
+ */
+let unavailable = 0;
 async function seam(s: State, text: string, recentTexts: string[] = []): Promise<Selection> {
   const set = candidates(story, s);
-  const reply = await ai.select({ text, candidates: set, recentTexts });
-  return settleAnswer(confineSelection(fromSelector(reply), set, text), set, text, recentTexts, ai);
+  for (let attempt = 0; ; attempt++) {
+    const reply = await ai.select({ text, candidates: set, recentTexts });
+    if (reply.kind === 'none' && reply.reason === 'no usable reply' && attempt < 3) { unavailable++; continue; }
+    return settleAnswer(confineSelection(fromSelector(reply), set, text), set, text, recentTexts, ai);
+  }
 }
 /**
  * right / wrong: an answer committed on the subject. press: no answer, and the person presses for one. none: nothing
@@ -182,5 +190,6 @@ if (ONLY !== 'judge') for (const c of contracts) {
   }
 }
 
+if (unavailable) console.log(`\n(the selector did not answer in time ${unavailable} time(s); those lines were tried again)`);
 console.log(`\n${fails === 0 ? 'OK' : `${fails} FAILURE(S)`}`);
 process.exit(fails === 0 ? 0 : 1);
