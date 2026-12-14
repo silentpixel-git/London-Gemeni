@@ -39,7 +39,7 @@ export function resolveTurn(story: Story, state: State, input: TurnInput, rng: R
 
   switch (input.selection.kind) {
     case 'none':
-      t.emit({ kind: 'IntentRejected', reason: input.selection.reason ?? 'nothing in reach matched' });
+      t.emit({ kind: 'IntentRejected', reason: input.selection.reason ?? 'nothing in reach matched', ...(input.selection.inWorld && input.selection.reason ? { inWorld: true as const } : {}) });
       return t.result();
     case 'flavour':
       t.emit({ kind: 'FlavourRequested', subject: input.selection.subject });

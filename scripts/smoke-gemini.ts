@@ -35,7 +35,7 @@ console.log(`select (${config.selectModel}, ${Date.now() - t0} ms): ${JSON.strin
 
 const t2 = Date.now();
 const verdict = await ai.judge?.({ text: 'it was the gardener who wrote it', recentTexts: [], subject: 'the letter', answer: 'The gardener wrote the letter.' });
-console.log(`judge (${config.judgeModel}, ${Date.now() - t2} ms): agrees ${verdict} (expected true)`);
+console.log(`judge (${config.judgeModel}, ${Date.now() - t2} ms): ${verdict} (expected right)`);
 
 const turn = resolveTurn(story, state, { text, selection });
 const ctx = buildNarrationContext(story, turn.state, turn.events, 'full');

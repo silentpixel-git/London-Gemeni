@@ -305,6 +305,13 @@ export function validateStory(raw: unknown): ValidationResult {
     if (j < 0) fail(`hints/${h.id}/after`, `no hint "${h.after}"`);
     else if (j <= i) fail(`hints/${h.id}/after`, `"${h.after}" must be listed after this hint: the ladder runs from its last rung to its first`);
   });
+  // A hint listed after one that always holds wherever it does (no when, or the same acts alone) is never shown.
+  const actsOf = (h: { when?: { act?: number[] } }) => h.when?.act ?? story.acts.map(a => a.id);
+  const throughout = (h: (typeof story.hints)[number]) => !h.after && (!h.when || Object.keys(h.when).every(k => k === 'act'));
+  story.hints.forEach((h, j) => {
+    const shadow = story.hints.slice(0, j).find(g => throughout(g) && actsOf(h).every(a => actsOf(g).includes(a)));
+    if (shadow) fail(`hints/${h.id}`, `never shown: "${shadow.id}" is listed before it and always holds wherever it does`);
+  });
   // The lightbulb shows whenever a Story has hints, so every act needs one that holds throughout it, or asking finds nothing.
   if (story.hints.length) for (const a of story.acts) {
     const always = story.hints.some(h => !h.after && (!h.when || (Object.keys(h.when).every(k => k === 'act') && (!h.when.act || h.when.act.includes(a.id)))));
@@ -314,6 +321,8 @@ export function validateStory(raw: unknown): ValidationResult {
   for (const p of story.persons.filter(x => x.alias)) {
     const named = (t: string) => t.includes(p.name);
     for (const h of story.hints) if (named(h.text)) warn(`hints/${h.id}/text`, `names "${p.name}", who has an alias: shown as written, it is not held back until the introduction`);
+    // A Fact's question is put to the player in a miss, which the gate refuses whole if it names someone not yet introduced.
+    for (const f of story.facts) if (f.question && named(f.question)) warn(`facts/${f.id}/question`, `names "${p.name}", who has an alias: a press for an answer naming them is refused until the introduction`);
     for (const r of story.rules) for (const [i, e] of r.effects.entries()) {
       if (e.kind === 'playBeat' && e.as && e.beats.some(named)) warn(`rules/${r.id}/effects[${i}]`, `names "${p.name}", who has an alias: a Beat shown as written is not held back until the introduction`);
     }
@@ -383,8 +392,11 @@ export function validateStory(raw: unknown): ValidationResult {
   // would hand them the answer.
   for (const f of story.facts) {
     if (!f.question) continue;
-    const own = new Set(f.topics.flatMap(t => topicWords(t)));
-    const given = topicWords(f.question).filter(w => topicWords(f.answer ?? f.statement).includes(w) && !own.has(w));
+    // Near words count, as an ask's do (sharesTopicWord): "drown" gives away "drowned".
+    const near = (a: string, b: string) => a === b || a.startsWith(b) || b.startsWith(a) || (a.length >= 4 && b.length >= 4 && a.slice(0, 4) === b.slice(0, 4));
+    const own = f.topics.flatMap(t => topicWords(t));
+    const answer = topicWords(f.answer ?? f.statement);
+    const given = topicWords(f.question).filter(w => answer.some(a => near(w, a)) && !own.some(o => near(w, o)));
     if (given.length) fail(`facts/${f.id}/question`, `gives the answer away: ${[...new Set(given)].map(w => `"${w}"`).join(', ')} is in the answer and not in the topics`);
   }
 
@@ -420,6 +432,8 @@ export function validateStory(raw: unknown): ValidationResult {
       const from = h.when?.act ? Math.min(...h.when.act) : firstAct;
       flagBeat(`hints/${h.id}/text`, [h.text], from < f.visibleFromAct ? 'fail' : 'warn');
     }
+    // A question is put to the player once they hold its Fact, which may be no later than that Fact's act.
+    for (const q of story.facts) if (q.question && q.id !== f.id) flagBeat(`facts/${q.id}/question`, [q.question], q.visibleFromAct < f.visibleFromAct ? 'fail' : 'warn');
   }
 
   return { ok: !issues.some(i => i.level === 'fail'), story, issues };

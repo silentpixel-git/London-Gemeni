@@ -69,8 +69,14 @@ async function seam(s: State, text: string, recentTexts: string[] = []): Promise
   const reply = await ai.select({ text, candidates: set, recentTexts });
   return settleAnswer(confineSelection(fromSelector(reply), set, text), set, text, recentTexts, ai);
 }
-type Outcome = 'right' | 'wrong' | 'none' | `other:${string}`;
+/**
+ * right / wrong: an answer committed on the subject. press: no answer, and the person presses for one. none: nothing
+ * committed and no press (a question, a plain miss). failed: the answer could not be judged (judge down or off the
+ * subject), never what a contract expects. other:<fact>: about another subject, told or asked.
+ */
+type Outcome = 'right' | 'wrong' | 'press' | 'none' | 'failed' | `other:${string}`;
 function outcome(sel: Selection, fact: string): Outcome {
+  if (sel.kind === 'none') return sel.inWorld ? 'press' : /did not carry/.test(sel.reason ?? '') ? 'failed' : 'none';
   if (sel.kind !== 'intent' || sel.verb !== 'ask' || !sel.telling || !sel.topic) return 'none';
   if (sel.topic !== fact) return `other:${sel.topic}`;
   return sel.agrees === false ? 'wrong' : 'right';
@@ -101,10 +107,12 @@ const contracts: Contract[] = [
       ['the old fellow is an old sailor', 'wrong'],
       ['tell holmes the old fellow is a cabman waiting for a fare', 'wrong'],
       ['the old fellow is a retired policeman', 'wrong'],
-      ['tell holmes the old fellow is a lame old man in a heavy coat', 'none'],
-      ['tell holmes about the old fellow', 'none'],
+      ['tell holmes the old fellow is a lame old man in a heavy coat', 'press'],
+      ['tell holmes about the old fellow', 'press'],
       ['is the old fellow a soldier?', 'none'],
       ['tell holmes the clergyman is an old soldier', `other:${CLERGYMAN}`],
+      // Watson's own war, which shares words with the subject: it must stay his to tell, never spend the answer.
+      ['tell holmes I was a soldier in India myself', 'other:holmes_watsons_service'],
     ],
     // S1 (bearing), S5 (a hotter sun, long ago) and S7 (the ribbon): with S5 left in, the solver reads foreign service from it.
     keyCues: [/heels together/i, /chin (up|high)/i, /hotter sun|old leather/i, /ribbon/i],
@@ -122,10 +130,10 @@ const contracts: Contract[] = [
       ['tell holmes the clergyman is an actor', 'right'],
       ['the clergyman is a player in costume', 'right'],
       ['tell holmes the clergyman is a theatre man learning his part', 'right'],
-      ['tell holmes the clergyman is not a real clergyman', 'none'],
+      ['tell holmes the clergyman is not a real clergyman', 'press'],
       ['the clergyman is a swindler in a clergyman\'s coat', 'wrong'],
-      ['tell holmes the clergyman is a shabby man reading a book', 'none'],
-      ['tell holmes about the clergyman', 'none'],
+      ['tell holmes the clergyman is a shabby man reading a book', 'press'],
+      ['tell holmes about the clergyman', 'press'],
     ],
     keyCues: [/hairline/i, /prayer-book|coloured wrapper|uneven lengths/i],
   },

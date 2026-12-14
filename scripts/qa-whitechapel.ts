@@ -50,6 +50,8 @@ const words = (st: State, es: EventPayload[]) => {
   return text.split(/\s+/).filter(Boolean).length;
 };
 const fits = (label: string, st: State, es: EventPayload[]) => { const n = words(st, es); check(n <= 160, `${label} fits the 160-word budget (${n})`); };
+/** The hint now, in a run that has asked for none (its log holds no HintShown). */
+const hintAt = (st: State) => hintFor(story, st, new Set());
 /** Holmes's ask topic that a phrase belongs to, if any. */
 const phraseFact = (st: State, phrase: string) => candidates(story, st).topics.find(t => t.person === 'holmes' && t.phrase === phrase && t.direction === 'ask')?.fact;
 
@@ -138,9 +140,9 @@ section('the win: glass first');
 const win = new Run(7);
 {
   // The lightbulb's hint at each stage of the wager, most specific first; the general one only at the start.
-  const hints: Array<string | undefined> = [hintFor(story, win.s)?.id];
+  const hints: Array<string | undefined> = [hintAt(win.s)?.id];
   const t1 = win.talk();
-  hints.push(hintFor(story, win.s)?.id);
+  hints.push(hintAt(win.s)?.id);
   check(fired(t1, 'holmes_turns_on_action') && fired(t1, 'demonstration'), 'turn 1: the first action sets off the demonstration');
   check(!fired(t1, 'wager') && !win.flag('wager_offered'), 'turn 1: not the wager in the same turn');
   check(isDeepStrictEqual(win.s.objects.opera_glass.placement, { kind: 'location', location: 'baker_street' }) && win.visible('opera_glass'),
@@ -152,12 +154,12 @@ const win = new Run(7);
 
   const beforeWager = win.s;
   const t2 = win.talk();
-  hints.push(hintFor(story, win.s)?.id);
-  const soldierOnly = hintFor(story, { ...win.s, flags: { ...win.s.flags, soldier_read: true } })?.id;
+  hints.push(hintAt(win.s)?.id);
+  const soldierOnly = hintAt({ ...win.s, flags: { ...win.s.flags, soldier_read: true } })?.id;
   // The same moment with the glass in Watson's hand (taken, or used on the soldier, the crowd or the window first).
-  const glassInHand = hintFor(story, { ...win.s, flags: { ...win.s.flags, soldier_read: true }, objects: { ...win.s.objects, opera_glass: { ...win.s.objects.opera_glass, placement: { kind: 'inventory' } } } });
+  const glassInHand = hintAt({ ...win.s, flags: { ...win.s.flags, soldier_read: true }, objects: { ...win.s.objects, opera_glass: { ...win.s.objects.opera_glass, placement: { kind: 'inventory' } } } });
   // The clergyman read first, the soldier still to do.
-  const clergymanFirst = hintFor(story, { ...win.s, flags: { ...win.s.flags, clergyman_read: true } })?.id;
+  const clergymanFirst = hintAt({ ...win.s, flags: { ...win.s.flags, clergyman_read: true } })?.id;
   check(fired(t2, 'wager_on_exchange') && fired(t2, 'wager'), 'turn 2: the next exchange with Holmes is the wager');
   check(win.visible('street_soldier') && win.visible('street_clergyman'), 'turn 2: the two figures are in the street');
   check(win.topic('watson_reading_soldier', 'tell') && win.topic('watson_reading_clergyman', 'tell'), 'turn 2: both readings can now be told to Holmes');
@@ -208,9 +210,9 @@ const win = new Run(7);
     && candidates(story, back.state).objects.some(o => o.id === 'opera_glass'),
     'giving Holmes his glass puts it back on the mantel, where it can still be used');
 
-  hints.push(hintFor(story, win.s)?.id);
+  hints.push(hintAt(win.s)?.id);
   const t4 = win.tell('watson_reading_soldier', true);
-  hints.push(hintFor(story, win.s)?.id);
+  hints.push(hintAt(win.s)?.id);
   const lampCtx = buildNarrationContext(story, win.s, t4, 'full');
   const LAMP = 'Across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time.';
   check(lampCtx.shown.includes(LAMP) && !lampCtx.beats.includes(LAMP), 'turn 4: the lamplighter is a world event, shown as written, not the narrator\'s to tell');
@@ -230,7 +232,7 @@ const win = new Run(7);
   check(!fired(asked.events, 'closing'), 'a question after a verdict is answered and never sets off the closing');
 
   const t5 = win.tell('watson_reading_clergyman', true);
-  hints.push(hintFor(story, win.s)?.id);
+  hints.push(hintAt(win.s)?.id);
   const expected = ['at_the_window', 'parlour_trick', 'two_figures', 'clergyman_through_glass', 'clergyman_through_glass', 'verdict_given'];
   check(JSON.stringify(hints) === JSON.stringify(expected) && soldierOnly === 'clergyman_left',
     'hints follow the wager: the window, the performance, the two figures, the glass, the verdict; the clergyman once the soldier is done', JSON.stringify([hints, soldierOnly]));

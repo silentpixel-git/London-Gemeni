@@ -97,11 +97,18 @@ function conditionsHold(story: Story, s: State, w: Conditions | undefined): bool
 }
 
 /**
- * The hint to show now: the first in authored order whose conditions hold and, for a rung of a ladder, whose `after`
- * is among the hints already shown (the log's HintShown rows; the State does not hold them), or null.
+ * The hint to show now: the first in authored order that holds, or null. A rung of a ladder holds only when the hint
+ * it follows has been shown (`shown`: the log's HintShown rows; the State does not hold them) and still holds itself,
+ * so a ladder's conditions are its first rung's as well as its own: solved, the whole ladder goes.
  */
-export function hintFor(story: Story, s: State, shown: ReadonlySet<Id> = new Set()): Hint | null {
-  return story.hints.find(h => (!h.after || shown.has(h.after)) && conditionsHold(story, s, h.when)) ?? null;
+export function hintFor(story: Story, s: State, shown: ReadonlySet<Id>): Hint | null {
+  const holds = (h: Hint, depth: number): boolean => {
+    if (!conditionsHold(story, s, h.when)) return false;
+    if (!h.after) return true;
+    const prev = story.hints.find(x => x.id === h.after);
+    return shown.has(h.after) && (!prev || (depth < story.hints.length && holds(prev, depth + 1)));
+  };
+  return story.hints.find(h => holds(h, 0)) ?? null;
 }
 
 function ruleEligible(story: Story, s: State, r: Rule, f: Firing): boolean {

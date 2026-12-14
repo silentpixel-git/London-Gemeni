@@ -39,11 +39,12 @@ function contextHaystack(ctx: NarrationContext): string {
     ...ctx.transcript.flatMap(t => t.lines.map(l => l.text)),
     ...ctx.lexicon,
     ...(ctx.narrator ? [ctx.narrator.name, ...ctx.narrator.aliases, ...ctx.narrator.voice] : []),
-    // From the events, only what the player typed. The rest are ids and engine numbers: a person's
+    // From the events, only what the player typed and why an action came to nothing (the engine's own words, or a
+    // press for an answer with an authored question). The rest are ids and engine numbers: a person's
     // id is often their real name (licensing it would leak a name before its introduction), and a
     // Tick's draw or minutes are not the world's numbers. Everything an event refers to reaches the
     // narrator by label elsewhere in the context.
-    ...ctx.events.flatMap(e => (e.kind === 'TurnReceived' ? [e.text] : [])),
+    ...ctx.events.flatMap(e => (e.kind === 'TurnReceived' ? [e.text] : e.kind === 'IntentRejected' ? [e.reason] : [])),
   ];
   return parts.join(' \n ').toLowerCase();
 }

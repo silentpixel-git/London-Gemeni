@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  Story, TurnRequest, type EventPayload, type LogEvent, type NarrationContext, type NarrationMode, type NarrationResult,
+  Story, TurnRequest, inCandidateSet, type EventPayload, type Selection, type LogEvent, type NarrationContext, type NarrationMode, type NarrationResult,
 } from '../packages/schema/index.js';
 import { loadStoryDir } from '../packages/schema/load.js';
 import {
@@ -207,7 +207,9 @@ async function prepareOnce(body: TurnBody, deps: TurnDeps): Promise<Prepared | R
     if (!exact && reply.kind === 'none' && reply.reason) console.info('api/turn select none:', reply.reason);
     // The selector's own words for a none never reach the narrator; a told answer is judged here (ADR-0005 §11).
     const chosen = exact ?? fromSelector(reply);
-    const selection = await settleAnswer(confineSelection(chosen, set, body.text), set, body.text, recentTexts, deps.ai);
+    const settled = await settleAnswer(confineSelection(chosen, set, body.text), set, body.text, recentTexts, deps.ai);
+    // settleAnswer may move an answer onto another subject; whatever it settles on must still be in the set.
+    const selection: Selection = inCandidateSet(settled, set) ? settled : { kind: 'none', reason: 'selection outside the candidate set' };
     events = resolveTurn(story, before, { text: body.text, selection }).events;
   }
 

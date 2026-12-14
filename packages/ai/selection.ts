@@ -59,9 +59,9 @@ function firstSubjectNamed(text: string, tells: CandidateSet['topics']): string 
   return undefined;
 }
 
-/** A selector's reply with its own words for a none dropped: they may echo a verdict, and they would reach the narrator. */
+/** A selector's reply with its own words for a none dropped (and any claim that they are the world's): they may echo a verdict, and they would reach the narrator. */
 export function fromSelector(sel: Selection): Selection {
-  return sel.kind === 'none' && sel.reason !== undefined ? { kind: 'none' } : sel;
+  return sel.kind === 'none' && (sel.reason !== undefined || sel.inWorld) ? { kind: 'none' } : sel;
 }
 
 /**
@@ -102,23 +102,31 @@ export async function settleAnswer(sel: Selection, set: CandidateSet, text: stri
   // line claims): "the old fellow is an actor" is an answer about the old fellow, and so is "the old fellow is a
   // veteran, wounded in India" when the selector heard the person's own war in it and chose a subject they can be asked.
   const tells = set.topics.filter(t => t.direction === 'tell' && (onAnswer ? t.person === chosen[0].person : !intent.person || t.person === intent.person));
-  const named = firstSubjectNamed(text, tells);
+  // Off an answer subject, the selector's own subject competes: the line is moved only when it names an answer
+  // subject before it ("the key was in the clock, the letter said so" stays about the key).
+  // Moving a line onto an answer subject also needs one of that subject's phrases whole ("the old fellow", not "old").
+  const whole = (fact: string) => tells.some(t => t.fact === fact && topicWords(t.phrase).every(w => topicWords(text).includes(w)));
+  const named = onAnswer ? firstSubjectNamed(text, tells) : (() => { const first = firstSubjectNamed(text, [...tells, ...chosen]); return first && first !== intent.topic && whole(first) ? first : undefined; })();
   if (!onAnswer && !named) return sel;
+  // A line moved off the selector's subject commits only on the judge's word that it answers this one ("I was a
+  // soldier myself" is about the speaker): otherwise it goes on as the selector chose it.
+  const moved = !onAnswer;
   const topic = named ?? intent.topic!;
   const offered = set.topics.filter(t => t.fact === topic && t.direction === 'tell' && (onAnswer ? t.person === chosen[0].person : !intent.person || t.person === intent.person));
   const person = offered[0].person;
   // Said to the narrator as an in-character miss, so the player knows the answer did not land and may give it again.
   const unjudged = (): Selection => ({ kind: 'none', reason: 'the answer did not carry; it may be given again' });
-  if (!ai.judge) return intent.agrees === undefined ? unjudged() : { ...intent, person, topic };
+  if (!ai.judge) return moved ? sel : intent.agrees === undefined ? unjudged() : { ...intent, person, topic };
   const question = offered[0].question;
   const verdict = await ai.judge({ text, recentTexts, subject: offered.map(t => t.phrase).join(', '), answer: offered[0].answer ?? '', ...(question ? { question } : {}) }).catch((err: unknown) => {
     console.warn('judge failed:', err instanceof Error ? err.message : err);
     return null;
   });
+  if (moved && verdict !== 'right' && verdict !== 'wrong') return sel;
   if (verdict === null) return unjudged();
   if (verdict === 'unanswered') {
     const who = set.persons.find(p => p.id === person)?.name ?? 'they';
-    return { kind: 'none', reason: `${who} presses for an answer${question ? `: ${question}` : '; that was not one yet'}` };
+    return { kind: 'none', reason: `${who} presses for an answer${question ? `: ${question}` : '; that was not one yet'}`, inWorld: true };
   }
   return { ...intent, person, topic, agrees: verdict === 'right' };
 }

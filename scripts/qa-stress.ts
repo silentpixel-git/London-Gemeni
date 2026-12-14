@@ -793,7 +793,7 @@ section('beats shown word for word, and hints');
     const bare = Story.parse({ ...story, rules: [...story.rules, { id: 'hush', trigger: { kind: 'tick' }, once: true, effects: [{ kind: 'grantFact', person: 'player', fact: story.facts[0].id, silent: true }] }] });
     check(validateStory(bare).issues.some(i => i.level === 'warn' && /silent grant/.test(i.message)), 'the validator warns on a silent grant that no shown Beat says');
   }
-  check(playerView(story, log).hint && JSON.stringify(hintFor(story, r.s)?.id) === '"ask_the_cook"', 'act 0: the general hint is on offer');
+  check(playerView(story, log).hint && JSON.stringify(hintFor(story, r.s, new Set())?.id) === '"ask_the_cook"', 'act 0: the general hint is on offer');
   const hinted: EventPayload[] = [...log, { kind: 'HintShown', hint: 'ask_the_cook' }];
   const fed = feedOf(story, hinted);
   check(isDeepStrictEqual(replay(story, hinted, 41), r.s) && fed.at(-1)?.kind === 'hint' && fed.length === 3, 'a HintShown changes nothing in the State and is a feed block of its own', JSON.stringify(fed.at(-1)));
@@ -811,6 +811,13 @@ section('beats shown word for word, and hints');
     check(validateStory(laddered).ok, 'a ladder listed last rung first validates', JSON.stringify(validateStory(laddered).issues.filter(i => i.level === 'fail')));
     const upsideDown = Story.parse({ ...laddered, hints: [...laddered.hints].reverse() });
     check(validateStory(upsideDown).issues.some(i => i.level === 'fail' && /must be listed after this hint/.test(i.message)), 'a rung listed after the rung it needs fails: it could never be reached');
+    const solved: State = { ...r.s, flags: { ...r.s.flags, ladder_solved: true as const } };
+    const conditioned = Story.parse({ ...laddered, hints: laddered.hints.map(h => (h.id === 'rung_1' ? { ...h, when: { act: [0], flagsNone: ['ladder_solved'] } } : h)) });
+    const all = new Set(['rung_1', 'rung_2', 'rung_3']);
+    check(hintFor(conditioned, r.s, all)?.id === 'rung_3' && !['rung_1', 'rung_2', 'rung_3'].includes(hintFor(conditioned, solved, all)?.id ?? ''),
+      'a rung holds only while the rung it follows does: solved on the first rung, the whole ladder goes', hintFor(conditioned, solved, all)?.id);
+    const shadowed = Story.parse({ ...laddered, hints: [laddered.hints[0], { id: 'always', text: 'z' }, ...laddered.hints.slice(1)] });
+    check(validateStory(shadowed).issues.some(i => i.level === 'fail' && /never shown: "always"/.test(i.message)), 'a hint listed after one that always holds wherever it does fails: it is never shown');
     const dangling = Story.parse({ ...story, hints: [{ id: 'lost', after: 'nowhere', text: 'x' }, ...story.hints] });
     check(validateStory(dangling).issues.some(i => i.level === 'fail' && /no hint "nowhere"/.test(i.message)), 'a rung after a hint that does not exist fails');
     const onlyRungs = Story.parse({ ...story, hints: [{ id: 'r2', after: 'r1', text: 'x' }, { id: 'r1', when: { location: ['jetty'] }, text: 'y' }] });
@@ -823,11 +830,12 @@ section('beats shown word for word, and hints');
     const leaky = validateStory(withQ('How was it that the keeper drowned?'));
     check(leaky.issues.some(i => i.level === 'fail' && /gives the answer away/.test(i.message) && /drowned/.test(i.message)), 'a question carrying a word of the answer that the topics do not hold fails', JSON.stringify(leaky.issues.filter(i => /question/.test(i.at))));
     check(!validateStory(withQ('What do you make of it?')).issues.some(i => /question/.test(i.at)), 'a question in the subject\'s own words passes');
+    check(validateStory(withQ('Did the keeper drown?')).issues.some(i => i.level === 'fail' && /gives the answer away/.test(i.message)), 'a near word gives the answer away too ("drown" for "drowned")');
   }
 
   toAct1(r);
-  const atHatch = hintFor(story, { ...r.s, location: 'tower_stair' })?.id;
-  check(atHatch === 'hatch_trick' && hintFor(story, r.s)?.id === 'ask_the_cook', 'at the swollen hatch the specific hint comes before the general one', atHatch);
+  const atHatch = hintFor(story, { ...r.s, location: 'tower_stair' }, new Set())?.id;
+  check(atHatch === 'hatch_trick' && hintFor(story, r.s, new Set())?.id === 'ask_the_cook', 'at the swollen hatch the specific hint comes before the general one', atHatch);
   const before = r.log.length;
   for (let i = 0; i < 40 && !fired(r.log.slice(before), 'orrin_ducks_into_loft'); i++) r.idle(15, 0.999);
   const all: EventPayload[] = [...r.log.slice(0, before), ...r.log.slice(before).flatMap((e): EventPayload[] => e.kind === 'TickResolved' ? [said, e] : [e]), said];
@@ -855,7 +863,7 @@ section('beats shown word for word, and hints');
 
   const late = new Run('hint_late', 42);
   toAct2(late);
-  check(late.s.act === 2 && hintFor(story, late.s)?.id === 'light_the_lamp' && playerView(story, late.log).hint, 'act 2 has its own hint');
+  check(late.s.act === 2 && hintFor(story, late.s, new Set())?.id === 'light_the_lamp' && playerView(story, late.log).hint, 'act 2 has its own hint');
   const hintless = validateStory(variant(raw => { raw.hints = raw.hints.filter((h: { id: string }) => h.id !== 'light_the_lamp'); }));
   check(hintless.ok && hintless.issues.some(i => i.at === 'hints' && i.message.startsWith('act 2 has no hint')), 'an act with no hint that always holds is warned on', JSON.stringify(hintless.issues.filter(i => i.at === 'hints')));
   const early = validateStory(variant(raw => { raw.hints.push({ id: 'names_ines', text: 'Ines Tarrow knows more than she says.' }); }));

@@ -17,7 +17,8 @@ export const EventPayload = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('InvestigationStarted'), story: Id, seed: z.number().int() }),
   z.object({ kind: z.literal('TurnReceived'), text: z.string() }),
   z.object({ kind: z.literal('IntentSelected'), verb: Verb, target: Id.optional(), secondary: Id.optional(), person: Id.optional(), topic: Id.optional(), telling: z.boolean().optional(), agrees: z.boolean().optional(), exit: Id.optional(), facts: z.array(Id).optional() }),
-  z.object({ kind: z.literal('IntentRejected'), reason: z.string() }),
+  /** `inWorld`: the reason is said in the world (from a none Selection that says so), so even the fallback prose says it. */
+  z.object({ kind: z.literal('IntentRejected'), reason: z.string(), inWorld: z.literal(true).optional() }),
   z.object({ kind: z.literal('FlavourRequested'), subject: z.string() }),
   z.object({ kind: z.literal('Moved'), from: Id, to: Id, exit: Id }),
   z.object({ kind: z.literal('MoveBlocked'), exit: Id, reason: z.enum(['locked', 'closed']), lock: Lock.nullable() }),

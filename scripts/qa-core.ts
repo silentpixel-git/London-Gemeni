@@ -523,6 +523,18 @@ section('settling a told answer');
   const answerNamed = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', telling: true }, set, 'the letter was written by the gardener, with the study key', [], judging('right'));
   check(answerNamed.kind === 'intent' && answerNamed.topic === 'letter_confession' && answerNamed.agrees === true,
     'a telling line that names a subject the player answers on is an answer on it, even when the selector chose a subject the person can be asked', JSON.stringify(answerNamed));
+  const keyFirst = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', telling: true }, set, 'I am certain the study key was hidden in the clock, the letter said as much', [], judging('wrong'));
+  check(keyFirst.kind === 'intent' && keyFirst.topic === 'key_in_clock' && keyFirst.agrees === undefined,
+    'a line about a subject they can be asked that mentions an answer subject only after it stays where it is: the answer is not spent', JSON.stringify(keyFirst));
+  const onKey = { kind: 'intent' as const, verb: 'ask' as const, person: 'housekeeper', topic: 'key_in_clock', telling: true };
+  const offSubject = await settleAnswer(onKey, set, 'the letter and the study key, I found them both', [], judging(null));
+  const notAnAnswer = await settleAnswer(onKey, set, 'the letter and the study key, I found them both', [], judging('unanswered'));
+  check(JSON.stringify(offSubject) === JSON.stringify(onKey) && JSON.stringify(notAnAnswer) === JSON.stringify(onKey),
+    'a line moved onto an answer subject that the judge does not rule right or wrong goes on as the selector chose it: no miss, no press, no answer spent');
+  const cabRank = { ...set, topics: [...set.topics, { person: 'housekeeper', fact: 'master_was_afraid', phrase: 'the cab rank', direction: 'tell' as const, answer: 'He was afraid.' }] };
+  const oneWord = await settleAnswer(onKey, cabRank, 'the cab was late, and the study key was in the clock', [], judging('wrong'));
+  const wholePhrase = await settleAnswer(onKey, cabRank, 'the cab rank is empty, and the study key was in the clock', [], judging('wrong'));
+  check(oneWord.kind === 'intent' && oneWord.topic === 'key_in_clock' && wholePhrase.kind === 'intent' && wholePhrase.topic === 'master_was_afraid', 'a line is moved onto an answer subject only by one of its phrases whole, never one word of it', JSON.stringify(oneWord));
   const toldNothing = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', telling: true }, set, 'I am sure the study key was in the clock', [], judging('throw'));
   check(toldNothing.kind === 'intent' && toldNothing.topic === 'key_in_clock' && toldNothing.agrees === undefined, 'a telling line about a subject they can be asked, naming no answer, is left as it is and never judged');
   const plainAsk = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock' }, set, 'ask her about the key', [], judging('throw'));
@@ -547,6 +559,10 @@ section('settling a told answer');
   const after = resolveTurn(asking, before, { text: 'let me tell you about the letter', selection: pressed }).state;
   check(!after.knows.housekeeper?.letter_confession && candidates(asking, after).topics.some(t => t.fact === 'letter_confession' && t.direction === 'tell'),
     'a non-answer is nobody\'s first answer: nothing is disclosed and the subject is still the player\'s to answer');
+  const pressEvents = resolveTurn(asking, before, { text: 'let me tell you about the letter', selection: pressed }).events;
+  check(pressEvents.some(e => e.kind === 'IntentRejected' && e.inWorld === true)
+    && fallbackProse(asking, buildNarrationContext(asking, after, pressEvents, 'compact')).includes('Who wrote the letter?'),
+    'the press for an answer is said in the world: even the fallback prose puts the question');
 }
 
 // ── An Object used on itself is no use ───────────────────────────────────────

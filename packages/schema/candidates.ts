@@ -53,7 +53,8 @@ export const Selection = z.discriminatedUnion('kind', [
   /** The player described something plausible that is not in the set: narrate Flavour only. */
   z.object({ kind: z.literal('flavour'), subject: z.string().min(1) }).strict(),
   /** Nothing in the set fits and nothing can be described. */
-  z.object({ kind: z.literal('none'), reason: z.string().optional() }).strict(),
+  /** `inWorld`: the reason is something said in the world (the endpoint's press for an answer), not the seam's account of a miss. */
+  z.object({ kind: z.literal('none'), reason: z.string().optional(), inWorld: z.literal(true).optional() }).strict(),
 ]);
 export type Selection = z.infer<typeof Selection>;
 
