@@ -23,7 +23,15 @@ export interface JudgeInput {
   subject: string;
   /** The right answer (Fact.answer ?? statement). */
   answer: string;
+  /** The question the answer answers (Fact.question), when the Story gives one. */
+  question?: string;
 }
+
+/**
+ * A judge's ruling on a told line: it answers and agrees, it answers and does not, or it names the subject without
+ * answering (a description, "tell him about the old fellow"). Null when it cannot say, or the line is about another subject.
+ */
+export type Judgement = 'right' | 'wrong' | 'unanswered';
 
 export interface Ai {
   /** Pick a verb and targets from the Candidate Set, or answer flavour/none. Never invents an id. */
@@ -31,10 +39,10 @@ export interface Ai {
   /** Stream prose for a resolved turn; the final chunk carries the parsed result with Observations. */
   narrate(ctx: NarrationContext): AsyncIterable<NarrationChunk>;
   /**
-   * Whether a told answer agrees with the right answer; null when it cannot say. Called only on a turn that tells.
-   * Optional: without it the selector's own judgement stands (recorded fixtures carry one).
+   * Whether a told line answers, and agrees with the right answer; null when it cannot say. Called only on a turn
+   * that tells. Optional: without it the selector's own judgement stands (recorded fixtures carry one).
    */
-  judge?(input: JudgeInput): Promise<boolean | null>;
+  judge?(input: JudgeInput): Promise<Judgement | null>;
 }
 
 /** Gemini models per job (AI_SELECT_MODEL / AI_NARRATE_MODEL). The key is read from env and never stored here. */

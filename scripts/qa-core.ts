@@ -14,7 +14,7 @@ import { buildNarrationContext, candidates, fallbackProse, initialState, playerV
 import { suggestionsFor } from '../services/viewFormat';
 import { confineSelection, fromSelector, repairSelectionReply, settleAnswer } from '../packages/ai/selection';
 import { buildSelectPrompt } from '../packages/ai/prompts';
-import type { Ai } from '../packages/ai/types';
+import type { Ai, Judgement } from '../packages/ai/types';
 import { fixedRng } from '../packages/engine/rng';
 import { prove } from '../packages/engine/prover';
 
@@ -122,7 +122,12 @@ section('open / take / examine / drop');
   check(has(go('examine the key', { verb: 'examine', target: 'brass_key' }), e => e.kind === 'Examined'), 'examine → Examined');
   check(has(go('take the key', { verb: 'take', target: 'brass_key' }), e => e.kind === 'Taken') && where('brass_key').kind === 'inventory', 'take → carried');
   check(has(go('drop the key', { verb: 'drop', target: 'brass_key' }), e => e.kind === 'Dropped') && where('brass_key').kind === 'location', 'drop → lies here');
+  const miss = () => resolveTurn(story, s, { text: 'polish the key on the moon', selection: { kind: 'none' } });
+  const held = buildNarrationContext(story, s, miss().events, 'compact').objectsVisible;
+  check(held.find(o => o.id === 'brass_key')?.carried === undefined && held.find(o => o.id === 'hall_clock')?.carried === undefined, 'an object lying here is not marked carried');
   go('take key', { verb: 'take', target: 'brass_key' });
+  const inHand = buildNarrationContext(story, s, miss().events, 'compact').objectsVisible;
+  check(inHand.find(o => o.id === 'brass_key')?.carried === true, 'the narration context marks what the player carries, so a miss cannot put it out of reach', JSON.stringify(inHand));
   check(has(go('close the clock', { verb: 'close', target: 'hall_clock' }), e => e.kind === 'Closed'), 'close → Closed');
   check(has(go('examine the housekeeper', { verb: 'examine', target: 'housekeeper' }), e => e.kind === 'Examined' && e.object === 'housekeeper'), 'a present person can be examined');
 }
@@ -490,12 +495,12 @@ section('settling a told answer');
     'a statement that opens with a question word is still a statement');
   const vocative = confineSelection(told, set, 'Mrs Hale, was it the gardener');
   check(vocative.kind === 'intent' && vocative.topic === undefined, 'a question addressed by name is a question, whoever is named');
-  const judging = (verdict: boolean | null | 'throw'): Ai => ({
+  const judging = (verdict: Judgement | null | 'throw'): Ai => ({
     select: async () => ({ kind: 'none' }), narrate: async function* () { /* unused */ },
     judge: async () => { if (verdict === 'throw') throw new Error('down'); return verdict; },
   });
-  const right = await settleAnswer(told, set, 'the gardener wrote it', [], judging(true));
-  const wrong = await settleAnswer({ ...told, agrees: true }, set, 'the cook wrote it', [], judging(false));
+  const right = await settleAnswer(told, set, 'the gardener wrote it', [], judging('right'));
+  const wrong = await settleAnswer({ ...told, agrees: true }, set, 'the cook wrote it', [], judging('wrong'));
   const failed = await settleAnswer(told, set, 'the gardener wrote it', [], judging('throw'));
   const unknown = await settleAnswer(told, set, 'the gardener wrote it', [], judging(null));
   const noJudge = await settleAnswer(told, set, 'the gardener wrote it', [], { select: async () => ({ kind: 'none' }), narrate: async function* () { /* unused */ } });
@@ -511,13 +516,37 @@ section('settling a told answer');
     { person: 'housekeeper', fact: 'master_was_afraid', phrase: 'the master', direction: 'tell' as const, answer: 'He was afraid.' }] };
   const asked: string[] = [];
   const recordingJudge: Ai = { select: async () => ({ kind: 'none' }), narrate: async function* () { /* unused */ },
-    judge: async input => { asked.push(input.answer); return false; } };
+    judge: async input => { asked.push(input.answer); return 'wrong'; } };
   const swapped = await settleAnswer({ ...told }, twoSubjects, 'the master wrote it', [], recordingJudge);
   check(swapped.kind === 'intent' && swapped.topic === 'master_was_afraid' && asked[0] === 'He was afraid.',
     'an answer about the subject the line names is judged on that subject, even when the selector chose the other one');
+  const answerNamed = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', telling: true }, set, 'the letter was written by the gardener, with the study key', [], judging('right'));
+  check(answerNamed.kind === 'intent' && answerNamed.topic === 'letter_confession' && answerNamed.agrees === true,
+    'a telling line that names a subject the player answers on is an answer on it, even when the selector chose a subject the person can be asked', JSON.stringify(answerNamed));
+  const toldNothing = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', telling: true }, set, 'I am sure the study key was in the clock', [], judging('throw'));
+  check(toldNothing.kind === 'intent' && toldNothing.topic === 'key_in_clock' && toldNothing.agrees === undefined, 'a telling line about a subject they can be asked, naming no answer, is left as it is and never judged');
   const plainAsk = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock' }, set, 'ask her about the key', [], judging('throw'));
   check(plainAsk.kind === 'intent' && plainAsk.topic === 'key_in_clock', 'an ordinary ask is never sent to the judge');
   check(JSON.stringify(fromSelector({ kind: 'none', reason: 'he is not a cab driver' })) === '{"kind":"none"}', 'a none reason written by the selector never reaches the narrator');
+
+  // A line that names the subject without answering commits nothing: the person presses for an answer, in the Fact's
+  // question when it has one (docs/puzzle-contract.md).
+  const asking = Story.parse({ ...knows, facts: knows.facts.map(f => (f.id === 'letter_confession' ? { ...f, question: 'Who wrote the letter?' } : f)) });
+  const askingSet = candidates(asking, startInvestigation(asking, 42).state);
+  const questions: Array<string | undefined> = [];
+  const unanswering: Ai = { select: async () => ({ kind: 'none' }), narrate: async function* () { /* unused */ },
+    judge: async input => { questions.push(input.question); return 'unanswered'; } };
+  const pressed = await settleAnswer(told, askingSet, 'let me tell you about the letter', [], unanswering);
+  const pressedPlain = await settleAnswer(told, set, 'let me tell you about the letter', [], judging('unanswered'));
+  const hale = askingSet.persons.find(p => p.id === 'housekeeper')!.name;
+  check(pressed.kind === 'none' && pressed.reason === `${hale} presses for an answer: Who wrote the letter?` && questions[0] === 'Who wrote the letter?',
+    'a line that does not answer is a miss in which the person presses for an answer with the Fact\'s question; the judge is given the question', JSON.stringify(pressed));
+  check(pressedPlain.kind === 'none' && /presses for an answer/.test(pressedPlain.reason ?? ''), 'without a question, the person still presses for an answer');
+  check(!buildSelectPrompt({ text: 'x', candidates: askingSet, recentTexts: [] }).user.includes('Who wrote the letter?'), 'the question is for the judge alone, like the answer');
+  const before = startInvestigation(asking, 42).state;
+  const after = resolveTurn(asking, before, { text: 'let me tell you about the letter', selection: pressed }).state;
+  check(!after.knows.housekeeper?.letter_confession && candidates(asking, after).topics.some(t => t.fact === 'letter_confession' && t.direction === 'tell'),
+    'a non-answer is nobody\'s first answer: nothing is disclosed and the subject is still the player\'s to answer');
 }
 
 // ── An Object used on itself is no use ───────────────────────────────────────

@@ -71,7 +71,7 @@ A change a Rule makes when it fires: set a flag, reveal or hide an Object, lock 
 An authored line or set of lines the narrator must carry into prose this turn. A Beat is a constraint on the narration, not the narration itself. The exception is a Beat shown word for word (`as`: a world event, the narrator's thought, or a `scene`, a passage of the story read as prose): finished text the player reads as written, which the narrator must not repeat or contradict.
 
 **Hint**:
-An authored nudge in the narrator's inner voice that the player asks for. The Story lists them with conditions; the first that holds is shown. Asking is not a turn: no time passes and nothing changes.
+An authored nudge in the narrator's inner voice that the player asks for. The Story lists them with conditions; the first that holds is shown. Asking is not a turn: no time passes and nothing changes. A hint with `after` is a rung of a ladder: it holds only once the hint it names has been shown.
 
 ### Memory
 

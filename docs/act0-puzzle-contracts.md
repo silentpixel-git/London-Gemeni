@@ -255,15 +255,18 @@ These replace `clergyman_left` and `clergyman_through_glass`. Every step needs `
 - **D. A wrong extra with a right core** ("a retired officer").
   - Recommended: **right**. The verdict's "a sergeant" corrects it in passing.
 
-## Engine work this needs (before the data)
+## Engine work (done 2026-12-14)
 
-1. **The three-way judge:**
+1. **The three-way judge.**
    - `Fact.question`;
-   - the judge returns `answers`;
-   - a non-answer is a `none` whose reason asks the question in character;
-   - the first-answer rule unaffected.
+   - the judge rules right, wrong or no answer;
+   - a non-answer is a `none` in which the person presses for an answer with the question;
+   - the first-answer rule is unaffected (a non-answer commits nothing).
+   - A telling line that names an answer subject is judged on it, even when the selector heard another subject
+     in it.
 2. **The hint ladder:** `Hint.after`, read from the log's `HintShown` rows by the server.
 3. **`scripts/eval-whitechapel.ts`:** the judge eval and the blind solver, run live.
-4. **Not part of the contract, but seen in the same run:** when nothing matched "examine boots with
-   opera glass", the narrator said the glass was "upon the mantelpiece… out of reach" while it was in
-   Watson's hand. A rejection must not invent the state of things the context lists.
+4. **The narration context marks carried objects** (`objectsVisible[].carried`), and the narrator is told a
+   miss never moves them. This is the "out of reach" opera glass.
+
+The approved decisions A–D stand as recommended.

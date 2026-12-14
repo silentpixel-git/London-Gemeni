@@ -798,6 +798,33 @@ section('beats shown word for word, and hints');
   const fed = feedOf(story, hinted);
   check(isDeepStrictEqual(replay(story, hinted, 41), r.s) && fed.at(-1)?.kind === 'hint' && fed.length === 3, 'a HintShown changes nothing in the State and is a feed block of its own', JSON.stringify(fed.at(-1)));
 
+  {
+    // A hint ladder: each rung holds only once the rung before it has been shown, listed last rung first.
+    const laddered = Story.parse({ ...story, hints: [
+      { id: 'rung_3', after: 'rung_2', when: { act: [0] }, text: 'The cook keeps the log of the light; ask her for it.' },
+      { id: 'rung_2', after: 'rung_1', when: { act: [0] }, text: 'The cook has been here longest of anyone.' },
+      { id: 'rung_1', when: { act: [0] }, text: 'Someone on this rock knows more than the log says.' },
+      ...story.hints] });
+    const climb = (shown: string[]) => hintFor(laddered, r.s, new Set(shown))?.id;
+    check(climb([]) === 'rung_1' && climb(['rung_1']) === 'rung_2' && climb(['rung_1', 'rung_2']) === 'rung_3' && climb(['rung_1', 'rung_2', 'rung_3']) === 'rung_3',
+      'a hint ladder climbs one rung per hint shown, and stays on its last rung', JSON.stringify([climb([]), climb(['rung_1']), climb(['rung_1', 'rung_2'])]));
+    check(validateStory(laddered).ok, 'a ladder listed last rung first validates', JSON.stringify(validateStory(laddered).issues.filter(i => i.level === 'fail')));
+    const upsideDown = Story.parse({ ...laddered, hints: [...laddered.hints].reverse() });
+    check(validateStory(upsideDown).issues.some(i => i.level === 'fail' && /must be listed after this hint/.test(i.message)), 'a rung listed after the rung it needs fails: it could never be reached');
+    const dangling = Story.parse({ ...story, hints: [{ id: 'lost', after: 'nowhere', text: 'x' }, ...story.hints] });
+    check(validateStory(dangling).issues.some(i => i.level === 'fail' && /no hint "nowhere"/.test(i.message)), 'a rung after a hint that does not exist fails');
+    const onlyRungs = Story.parse({ ...story, hints: [{ id: 'r2', after: 'r1', text: 'x' }, { id: 'r1', when: { location: ['jetty'] }, text: 'y' }] });
+    check(validateStory(onlyRungs).issues.some(i => i.level === 'warn' && /no hint that holds throughout/.test(i.message)), 'a rung is never the hint that holds throughout an act');
+  }
+  {
+    // A question that gives the answer away fails; one that keeps to the subject's words passes.
+    const answered = story.facts[0];
+    const withQ = (question: string) => Story.parse({ ...story, facts: story.facts.map(f => (f.id === answered.id ? { ...f, answer: 'The keeper drowned himself.', question } : f)) });
+    const leaky = validateStory(withQ('How was it that the keeper drowned?'));
+    check(leaky.issues.some(i => i.level === 'fail' && /gives the answer away/.test(i.message) && /drowned/.test(i.message)), 'a question carrying a word of the answer that the topics do not hold fails', JSON.stringify(leaky.issues.filter(i => /question/.test(i.at))));
+    check(!validateStory(withQ('What do you make of it?')).issues.some(i => /question/.test(i.at)), 'a question in the subject\'s own words passes');
+  }
+
   toAct1(r);
   const atHatch = hintFor(story, { ...r.s, location: 'tower_stair' })?.id;
   check(atHatch === 'hatch_trick' && hintFor(story, r.s)?.id === 'ask_the_cook', 'at the swollen hatch the specific hint comes before the general one', atHatch);

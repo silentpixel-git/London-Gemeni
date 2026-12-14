@@ -114,6 +114,13 @@ export const Fact = z.object({
    * (ADR-0005 §11), never narrated. Without it the statement is the answer.
    */
   answer: z.string().min(1).optional(),
+  /**
+   * For a Fact the player tells as their answer: the question the answer answers, as a line ("What is the old fellow,
+   * and what has he been?"). The judge uses it to tell a line that answers from one that only names the subject; a line
+   * that does not answer commits nothing, and the person puts this question again (docs/puzzle-contract.md). It must
+   * not give the answer away: the validator fails a word of the answer that is not in the Fact's topics.
+   */
+  question: z.string().min(1).optional(),
 }).strict();
 export type Fact = z.infer<typeof Fact>;
 
@@ -154,6 +161,11 @@ export type Ending = z.infer<typeof Ending>;
 export const Hint = z.object({
   id: Id,
   when: Conditions.optional(),
+  /**
+   * A rung of a hint ladder: this hint holds only once the hint named here has been shown. List the ladder from its
+   * last rung to its first, so the next rung up comes before the one the player has already seen.
+   */
+  after: Id.optional(),
   text: z.string().min(1),
 }).strict();
 export type Hint = z.infer<typeof Hint>;

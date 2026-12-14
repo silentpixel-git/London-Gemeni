@@ -38,7 +38,7 @@ export function candidates(story: Story, s: State): CandidateSet {
       const ledger = s.ledger[person];
       const heardFromPlayer = (ledger?.heard.includes(f.id) || ledger?.contrary?.includes(f.id)) ?? false;
       const direction = canTell(story, s, person, f.id) && !heardFromPlayer ? 'ask' : s.knows.player[f.id] && !s.knows[person]?.[f.id] ? 'tell' : null;
-      if (direction) for (const phrase of f.topics) topics.push({ person, fact: f.id, phrase, direction, ...(direction === 'tell' ? { answer: f.answer ?? f.statement } : {}) });
+      if (direction) for (const phrase of f.topics) topics.push({ person, fact: f.id, phrase, direction, ...(direction === 'tell' ? { answer: f.answer ?? f.statement, ...(f.question ? { question: f.question } : {}) } : {}) });
     }
   }
   const label = (id: Id) => {

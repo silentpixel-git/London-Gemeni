@@ -89,26 +89,38 @@ function isQuestion(text: string): boolean {
  * The endpoint's last step before the engine (ADR-0005 §11). A told answer on a topic offered only as "tell" is
  * judged by the AI's judge when it has one; an answer that cannot be judged (no judge and no judgement already on the
  * Selection, a failed judge, or a line the judge finds is about some other subject) commits nothing and is a miss that
- * says so, so the player knows to say it again.
+ * says so, so the player knows to say it again. A line the judge finds names the subject without answering ("tell him
+ * about the old fellow", a description) commits nothing either: the person presses for an answer, with the Fact's
+ * `question` when it has one (docs/puzzle-contract.md).
  */
 export async function settleAnswer(sel: Selection, set: CandidateSet, text: string, recentTexts: string[], ai: Ai): Promise<Selection> {
-  if (sel.kind !== 'intent' || sel.verb !== 'ask' || !sel.topic || !sel.telling) return sel;
+  if (sel.kind !== 'intent' || sel.verb !== 'ask' || !sel.telling) return sel;
   const intent = sel;
-  const chosen = set.topics.filter(t => t.fact === intent.topic && (!intent.person || t.person === intent.person));
-  if (!chosen.length || !chosen.every(t => t.direction === 'tell')) return sel;
-  const person = chosen[0].person;
+  const chosen = intent.topic ? set.topics.filter(t => t.fact === intent.topic && (!intent.person || t.person === intent.person)) : [];
+  const onAnswer = chosen.length > 0 && chosen.every(t => t.direction === 'tell');
   // The answer is about the first subject the line names, whichever the selector chose (it can be swayed by what the
-  // line claims): "the old fellow is an actor" is an answer about the old fellow.
-  const topic = firstSubjectNamed(text, set.topics.filter(t => t.direction === 'tell' && t.person === person)) ?? intent.topic;
-  const offered = set.topics.filter(t => t.fact === topic && t.person === person);
+  // line claims): "the old fellow is an actor" is an answer about the old fellow, and so is "the old fellow is a
+  // veteran, wounded in India" when the selector heard the person's own war in it and chose a subject they can be asked.
+  const tells = set.topics.filter(t => t.direction === 'tell' && (onAnswer ? t.person === chosen[0].person : !intent.person || t.person === intent.person));
+  const named = firstSubjectNamed(text, tells);
+  if (!onAnswer && !named) return sel;
+  const topic = named ?? intent.topic!;
+  const offered = set.topics.filter(t => t.fact === topic && t.direction === 'tell' && (onAnswer ? t.person === chosen[0].person : !intent.person || t.person === intent.person));
+  const person = offered[0].person;
   // Said to the narrator as an in-character miss, so the player knows the answer did not land and may give it again.
   const unjudged = (): Selection => ({ kind: 'none', reason: 'the answer did not carry; it may be given again' });
-  if (!ai.judge) return intent.agrees === undefined ? unjudged() : { ...intent, topic };
-  const verdict = await ai.judge({ text, recentTexts, subject: offered.map(t => t.phrase).join(', '), answer: offered[0].answer ?? '' }).catch((err: unknown) => {
+  if (!ai.judge) return intent.agrees === undefined ? unjudged() : { ...intent, person, topic };
+  const question = offered[0].question;
+  const verdict = await ai.judge({ text, recentTexts, subject: offered.map(t => t.phrase).join(', '), answer: offered[0].answer ?? '', ...(question ? { question } : {}) }).catch((err: unknown) => {
     console.warn('judge failed:', err instanceof Error ? err.message : err);
     return null;
   });
-  return verdict === null ? unjudged() : { ...intent, topic, agrees: verdict };
+  if (verdict === null) return unjudged();
+  if (verdict === 'unanswered') {
+    const who = set.persons.find(p => p.id === person)?.name ?? 'they';
+    return { kind: 'none', reason: `${who} presses for an answer${question ? `: ${question}` : '; that was not one yet'}` };
+  }
+  return { ...intent, person, topic, agrees: verdict === 'right' };
 }
 
 /** Whether free text carries a word of a tell topic's answer that is neither in the player's line nor in the topic's phrases. */

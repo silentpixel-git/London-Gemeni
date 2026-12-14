@@ -297,9 +297,17 @@ export function validateStory(raw: unknown): ValidationResult {
     }
   };
   for (const h of story.hints) checkConditions(h.when, `hints/${h.id}/when`);
+  // A ladder's rung comes before the rung it follows: the first hint that holds is shown, so a rung listed after the
+  // one it needs would never be reached while that one holds.
+  story.hints.forEach((h, i) => {
+    if (!h.after) return;
+    const j = story.hints.findIndex(x => x.id === h.after);
+    if (j < 0) fail(`hints/${h.id}/after`, `no hint "${h.after}"`);
+    else if (j <= i) fail(`hints/${h.id}/after`, `"${h.after}" must be listed after this hint: the ladder runs from its last rung to its first`);
+  });
   // The lightbulb shows whenever a Story has hints, so every act needs one that holds throughout it, or asking finds nothing.
   if (story.hints.length) for (const a of story.acts) {
-    const always = story.hints.some(h => !h.when || (Object.keys(h.when).every(k => k === 'act') && (!h.when.act || h.when.act.includes(a.id))));
+    const always = story.hints.some(h => !h.after && (!h.when || (Object.keys(h.when).every(k => k === 'act') && (!h.when.act || h.when.act.includes(a.id)))));
     if (!always) warn('hints', `act ${a.id} has no hint that holds throughout it (no when, or when.act alone): asking there can find nothing`);
   }
   // Shown word for word, hints and Beats with `as` never pass the narrator's gate: a real name there is not held back until the introduction.
@@ -369,6 +377,16 @@ export function validateStory(raw: unknown): ValidationResult {
   for (const f of story.facts) f.topics.forEach((phrase, i) => {
     if (topicWords(phrase).length === 0) fail(`facts/${f.id}/topics[${i}]`, `"${phrase}" has no word a question can share (only short or common words), so it can never be asked about`);
   });
+
+  // ── A question that does not give its answer away ───────────────────────────
+  // Put to the player again whenever a line does not answer, so a word of the answer the topics do not already hold
+  // would hand them the answer.
+  for (const f of story.facts) {
+    if (!f.question) continue;
+    const own = new Set(f.topics.flatMap(t => topicWords(t)));
+    const given = topicWords(f.question).filter(w => topicWords(f.answer ?? f.statement).includes(w) && !own.has(w));
+    if (given.length) fail(`facts/${f.id}/question`, `gives the answer away: ${[...new Set(given)].map(w => `"${w}"`).join(', ')} is in the answer and not in the topics`);
+  }
 
   // ── One pair, two Rules: using one item on the other fires both ─────────────
   for (const c of story.rules) {

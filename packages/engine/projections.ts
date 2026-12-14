@@ -3,7 +3,7 @@
 // CONTRACT (Phase 1): buildNarrationContext(story, s, turnEvents, mode)
 //   act/clock/location   from State and the Story
 //   personsPresent       label = introduced ? name : alias ?? name; beats = person.beats
-//   objectsVisible       visibleObjects(here) + inventory, by name
+//   objectsVisible       visibleObjects(here) + inventory, by name; carried marks the inventory
 //   personsNamed         persons a turnEvent names (person, suspect, from, to) who are not present, labelled as above
 //   events               turnEvents verbatim, less the BeatQueued shown word for word and silent grants (a silent
 //                        FactLearned/FactDisclosed, and the Spoke that carries a silently disclosed Fact)
@@ -46,7 +46,8 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
   const obj = (id: Id) => story.objects.find(o => o.id === id);
   const fact = (id: Id) => story.facts.find(f => f.id === id);
   const present = personsPresent(story, s);
-  const visible = [...visibleObjects(s, s.location), ...inventory(s)];
+  const carried = new Set(inventory(s));
+  const visible = [...visibleObjects(s, s.location), ...carried];
 
   // In the order things happen, which is the log's order: what the player's action met, then the Rule Beats it
   // set off where they fired (an advanceAct's transition before the new place), with an ending's Beats last, as
@@ -133,7 +134,7 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
     clock: { minutes: s.clock, period: currentPeriod(story, s), weather: story.weathers.find(w => w.id === act.weather)?.name ?? act.weather },
     location: { id: loc.id, name: loc.name, beats: loc.beats },
     personsPresent: present.map(id => ({ id, label: label(id), disposition: s.persons[id].disposition, beats: story.persons.find(x => x.id === id)!.beats })),
-    objectsVisible: visible.map(id => ({ id, name: obj(id)!.name })),
+    objectsVisible: visible.map(id => ({ id, name: obj(id)!.name, ...(carried.has(id) ? { carried: true } : {}) })),
     personsNamed: story.persons.filter(p => named.has(p.id)).map(p => ({ id: p.id, label: label(p.id) })),
     events: turnEvents.filter(e => !(e.kind === 'BeatQueued' && e.as) && !((e.kind === 'FactLearned' || e.kind === 'FactDisclosed') && e.silent)
       // "Spoke with a fact" asks the narrator to have it said aloud; a silent disclosure is said by what is shown.

@@ -120,10 +120,10 @@ Three layers, each transcribed from the contract.
 |---|---|---|
 | Question shown as written | `playBeat` with `as: "scene"` | — |
 | Cues shown as written | `playBeat` with `as` in an action Rule | — |
-| A three-way judge | `ai.judge` returns `onSubject`, `agrees`; a content-free line can pass as agreeing | `Fact.question`; the judge returns `answers`; a non-answer is a `none` Selection whose reason asks the question in character |
-| Hint ladder | `hintFor` returns the first hint whose conditions hold | `Hint.after`: holds only once that hint has been shown (the server reads shown hints from the log; State is unchanged) |
+| A three-way judge | `Fact.question`; the judge rules right, wrong or no answer; a non-answer is a `none` whose reason has the person press for an answer with the question (`settleAnswer`) | — |
+| Hint ladder | `Hint.after`: holds only once that hint has been shown (the server reads shown hints from the log; State is unchanged) | — |
 | Reasoning on a second question | a follow-up Fact the person learns with the verdict (Act 0's Heath road) | — |
-| Judge eval and blind solver | `scripts/smoke-gemini.ts` shows a live call works | `scripts/eval-<story>.ts` |
+| Judge eval and blind solver | `scripts/eval-whitechapel.ts` (live; copy it per Story) | — |
 
 ## Template
 

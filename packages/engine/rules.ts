@@ -96,9 +96,12 @@ function conditionsHold(story: Story, s: State, w: Conditions | undefined): bool
   return true;
 }
 
-/** The hint to show now: the first in authored order whose conditions hold, or null. */
-export function hintFor(story: Story, s: State): Hint | null {
-  return story.hints.find(h => conditionsHold(story, s, h.when)) ?? null;
+/**
+ * The hint to show now: the first in authored order whose conditions hold and, for a rung of a ladder, whose `after`
+ * is among the hints already shown (the log's HintShown rows; the State does not hold them), or null.
+ */
+export function hintFor(story: Story, s: State, shown: ReadonlySet<Id> = new Set()): Hint | null {
+  return story.hints.find(h => (!h.after || shown.has(h.after)) && conditionsHold(story, s, h.when)) ?? null;
 }
 
 function ruleEligible(story: Story, s: State, r: Rule, f: Firing): boolean {

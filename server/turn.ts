@@ -233,7 +233,8 @@ async function resume(id: string, deps: TurnDeps): Promise<Response> {
 }
 
 /**
- * A hint: the Story's first whose conditions hold, recorded as HintShown and answered in one `done` line.
+ * A hint: the Story's first whose conditions hold (a ladder's rung only once the rung before it has been shown),
+ * recorded as HintShown and answered in one `done` line.
  * Not a turn: no clock, no AI, nothing else changes. Refused while a turn is open, like any request that appends.
  */
 async function hint(id: string, deps: TurnDeps): Promise<Response> {
@@ -249,7 +250,8 @@ async function hint(id: string, deps: TurnDeps): Promise<Response> {
   }
   const prior = log.map(e => e.payload);
   const state = replay(story, prior);
-  const h = state.ended ? null : hintFor(story, state);
+  const shownHints = new Set(prior.flatMap(e => (e.kind === 'HintShown' ? [e.hint] : [])));
+  const h = state.ended ? null : hintFor(story, state, shownHints);
   if (!h) return fail(404, 'no hint now');
   const shown: EventPayload = { kind: 'HintShown', hint: h.id };
   const { rows } = number(story, state, [shown], (log.at(-1)?.seq ?? -1) + 1);

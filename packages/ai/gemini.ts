@@ -4,7 +4,7 @@ import { GoogleGenAI } from '@google/genai';
 import { NarrationResult, Selection, type NarrationContext } from '../schema/index.js';
 import { JudgeReply, buildJudgePrompt, buildNarratePrompt, buildSelectPrompt } from './prompts.js';
 import { confineObservations, confineSelection, repairSelectionReply } from './selection.js';
-import type { Ai, JudgeInput, NarrationChunk, PromptBundle, SelectInput } from './types.js';
+import type { Ai, JudgeInput, Judgement, NarrationChunk, PromptBundle, SelectInput } from './types.js';
 
 export function gemini(selectModel: string, narrateModel: string, judgeModel: string, apiKey: string): Ai {
   const client = new GoogleGenAI({ apiKey });
@@ -22,7 +22,7 @@ export function gemini(selectModel: string, narrateModel: string, judgeModel: st
   });
 
   return {
-    async judge(input: JudgeInput): Promise<boolean | null> {
+    async judge(input: JudgeInput): Promise<Judgement | null> {
       // One call, only on a turn that tells an answer. A small thinking budget: judging a claim against an answer is
       // a short decision, and the turn must stay inside the function's time.
       const req = request(judgeModel, buildJudgePrompt(input), {
@@ -31,7 +31,8 @@ export function gemini(selectModel: string, narrateModel: string, judgeModel: st
       const res = await client.models.generateContent(req);
       const parsed = JudgeReply.safeParse(parseJson(res.text ?? ''));
       // A line about some other subject is no answer on this one: unjudged, so it commits nothing.
-      return parsed.success && parsed.data.onSubject ? parsed.data.agrees : null;
+      if (!parsed.success || !parsed.data.onSubject) return null;
+      return !parsed.data.answers ? 'unanswered' : parsed.data.agrees ? 'right' : 'wrong';
     },
 
     async select(input: SelectInput): Promise<Selection> {
@@ -46,6 +47,7 @@ export function gemini(selectModel: string, narrateModel: string, judgeModel: st
         if (!res) continue;
         const parsed = Selection.safeParse(repairSelectionReply(parseJson(res.text ?? '')));
         if (parsed.success) return confineSelection(parsed.data, input.candidates, input.text);
+        console.warn('select reply unusable:', (res.text ?? '').slice(0, 300));
       }
       return { kind: 'none', reason: 'no usable reply' };
     },

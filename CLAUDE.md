@@ -45,6 +45,7 @@ There is no unit-test framework; correctness is `tsc` plus scripted `qa:*` harne
 | `qa:gate` | The invention gate (`packages/ai/gate.ts`) |
 | `qa:turn` | `server/turn.ts` in-process with the memory store and recorded AI: NDJSON order, seq, view and feed, resume, quiet Ticks, the fast path, one-turn-at-a-time. Recordings are keyed by a hash of the AI's input, so any engine, projection or schema change needs `npx tsx scripts/qa-turn.ts --author` and the rewritten recordings committed |
 | `qa:browser` | Phase 4 acceptance: the real app in Chromium plays Acts 0–I of the stress fixture through the real `handleTurn`; a second browser and a reload must render an identical feed and sidebar. Supabase and the AI are stood in for in-process. Needs Playwright + Chromium; not in `qa:all` |
+| `scripts/eval-whitechapel.ts` | A puzzle contract's live proof: each trap line through the real select → judge seam, and a blind solver that must answer right from what the player read, and must not with the key cues struck out. Needs `GEMINI_API_KEY`, as below |
 | `scripts/smoke-gemini.ts` | One live select and narrate against Gemini. Needs `GEMINI_API_KEY`; in a cloud session run it with `NODE_USE_ENV_PROXY=1` |
 
 ## Architecture
