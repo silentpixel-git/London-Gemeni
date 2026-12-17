@@ -35,7 +35,7 @@
   {
     "id": "clergyman_glass",
     "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["clergyman_read"] },
-    "text": "The clergyman stood across the street, outside the chemist's, too far off for the naked eye in that light. I thought of Holmes's opera glass."
+    "text": "The clergyman stood across the street, outside the chemist's, too far off for the naked eye in that light; it wanted Holmes's opera glass."
   },
   {
     "id": "parlour_trick",

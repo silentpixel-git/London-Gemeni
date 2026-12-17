@@ -358,6 +358,33 @@
     ]
   },
   {
+    "id": "soldier_examined_with_glass",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_soldier"
+      ]
+    },
+    "when": {
+      "hasItems": [
+        "opera_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "Through the glass, a faded campaign ribbon showed on the old fellow's coat, worn so long it had gone the colour of the cloth."
+        ]
+      }
+    ]
+  },
+  {
     "id": "clergyman_described",
     "trigger": {
       "kind": "action",
@@ -436,16 +463,73 @@
         "street_clergyman"
       ]
     },
-    "when": {
-      "flagsNone": [
-        "clergyman_read"
-      ]
-    },
     "once": true,
     "effects": [
       {
         "kind": "setFlag",
         "flag": "clergyman_seen_through_glass"
+      }
+    ]
+  },
+  {
+    "id": "clergyman_examined_glass_again",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "hasItems": [
+        "opera_glass"
+      ],
+      "flagsAll": [
+        "clergyman_seen_through_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "Through Holmes's opera glass I looked across the street at the clergyman.",
+          "The colour in his cheeks was laid on, not his own: along his hairline, beside the ear, it stopped at a line as even as a ruler's, where it had been wiped away in a hurry and not quite all of it.",
+          "And the book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_read_through_glass",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "read"
+      ],
+      "target": [
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "hasItems": [
+        "opera_glass"
+      ],
+      "flagsAll": [
+        "clergyman_seen_through_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "Even through the glass I could not make out the words, only the shape of them: a name in capitals, a few lines of speech, another name."
+        ]
       }
     ]
   },
@@ -464,9 +548,6 @@
     "when": {
       "hasItems": [
         "opera_glass"
-      ],
-      "flagsNone": [
-        "clergyman_read"
       ]
     },
     "once": true,

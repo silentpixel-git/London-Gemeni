@@ -285,6 +285,8 @@ section('the loss: no glass');
   check(lossShown.includes('You saw a black coat and stopped looking.') && /An actor, Watson/.test(lossShown) && !/this time/.test(lossShown),
     'the rebuke is a scene, shown as written: Holmes names the actor and sends him back to the glass');
   const after = r.probe('examine the clergyman', { verb: 'examine', target: 'street_clergyman' }).events;
+  const late = r.probe('look at the clergyman through the glass', { verb: 'use', target: 'opera_glass', secondary: 'street_clergyman' });
+  check(late.events.some(e => e.kind === 'BeatQueued' && e.rule === 'clergyman_through_glass'), 'a first look through the glass after the verdict still shows the paint and the play');
   check(fired(after, 'clergyman_described') && !fired(after, 'clergyman_examined_by_eye'), 'examined after the verdict: his description, and no thought of a glass Holmes has already put in his hand');
   fits('the clergyman verdict (lost)', r.s, t);
   r.examine('crowd');
@@ -380,6 +382,8 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
   const ribbon = r.go('look at the old fellow through the glass', { verb: 'use', target: 'opera_glass', secondary: 'street_soldier' });
   check(/faded campaign ribbon/.test(shownText(r, ribbon)), 'the glass on him shows the ribbon word for word (S7)');
   check(/faded campaign ribbon/.test(shownText(r, r.go('look at the old fellow through the glass', { verb: 'use', target: 'opera_glass', secondary: 'street_soldier' }))), '…every time');
+  const withGlass = r.examine('street_soldier');
+  check(fired(withGlass, 'soldier_described') && /faded campaign ribbon/.test(shownText(r, withGlass)), 'examined with the glass in hand: his description, then the ribbon');
   const wrong = r.tell('watson_reading_soldier', false);
   const wrongShown = shownText(r, wrong);
   check(fired(wrong, 'soldier_verdict_wrong') && /Heels together, chin up/.test(wrongShown) && /colour of the cloth/.test(wrongShown) && /An\s+old soldier/.test(wrongShown),
@@ -406,6 +410,10 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
   check(fired(g2, 'clergyman_glass_again') && /laid on, not his own/.test(shownText(c, g2)) && /printed as a play is printed/.test(shownText(c, g2)), '…every time');
   const cSteps = ladder(c, cShown, 3);
   check(JSON.stringify(cSteps) === JSON.stringify(['clergyman_seen', 'clergyman_paint', 'clergyman_paint']), 'after the glass the clergyman\'s hints climb from what it showed', JSON.stringify(cSteps));
+  const again = c.examine('street_clergyman');
+  check(fired(again, 'clergyman_described') && /laid on, not his own/.test(shownText(c, again)), 'examined again with the glass in hand: his description, and the paint again');
+  const book = c.go('read his book', { verb: 'read', target: 'street_clergyman' });
+  check(/a name in capitals/.test(shownText(c, book)) && !fired(book, 'clergyman_read_by_eye'), 'reading his book through the glass: only the shape of a play, never its words');
   const v = c.tell('watson_reading_clergyman', true);
   check(fired(v, 'clergyman_verdict_right') && v.some(e => e.kind === 'FactDisclosed' && e.fact === 'holmes_actor_reading' && e.silent === true), 'the right verdict grants the actor silently, the scene having said it');
   check(hintFor(story, c.s, cShown)?.id === 'verdict_given', 'both read: no puzzle hint, only the settled wager');

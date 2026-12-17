@@ -3,7 +3,7 @@
     "id": "clue_old_soldier",
     "name": "The Old Soldier",
     "fact": "holmes_soldier_grandchild",
-    "summary": "An old soldier, read correctly. Holmes filled in the rest: infantry, India long ago, the left thigh healed short; and he waits for a grandchild."
+    "summary": "An old soldier, read correctly. Holmes had him as infantry, India long ago, the left thigh healed short, and added that he waits for a grandchild."
   },
   {
     "id": "clue_old_soldier_missed",
@@ -21,7 +21,7 @@
     "id": "clue_actor_shown",
     "name": "The Actor",
     "fact": "actor_shown_through_glass",
-    "summary": "Not a curate: an actor in costume, getting his part by heart. I saw a black coat and stopped looking; Holmes sent me back to the glass."
+    "summary": "Not a curate: an actor in costume, getting his part by heart. I saw a black coat and stopped looking; Holmes made me look again."
   },
   {
     "id": "clue_what_asks_to_be_seen",

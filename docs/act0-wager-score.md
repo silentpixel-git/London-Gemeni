@@ -879,6 +879,33 @@ Data:
 
   `verdict_given` stays first; `parlour_trick` and `at_the_window` stay last.
 
+**After the `narrative-consistency-reviewer` pass (2026-12-17).** These fixes keep what the player was shown;
+none changes signed-off wording:
+- **A first look through the glass after a verdict** still shows the paint and the play: `glass_on_clergyman`
+  and `clergyman_examined_with_glass` no longer need `flagsNone [clergyman_read]`.
+- **Examining with the glass in hand shows what it showed, every time.** New `clergyman_examined_glass_again`
+  (the two glass lines) and `soldier_examined_with_glass` (the ribbon, after his description).
+- **Reading his book through the glass** gets a thought, never the narrator's invention: "Even through the
+  glass I could not make out the words, only the shape of them: a name in capitals, a few lines of speech,
+  another name." (`clergyman_read_through_glass`).
+- **`holmes_soldier_reading` is "as Holmes read him"**, not "as Watson read him and Holmes conceded": it is
+  Holmes's after a wrong answer too.
+- **Topics for the words the player was given:** "the ribbon" on `holmes_soldier_reading`; "the paint on his
+  face" and "the play in his hand" on `holmes_actor_reading`.
+- **Clues and Facts true on both routes:** "Holmes made me look again", not "sent me back to the glass";
+  `clue_old_soldier` no longer says Holmes "filled in the rest".
+- **`clergyman_glass` hint:** "…in that light; it wanted Holmes's opera glass", true whether or not Watson
+  holds it.
+
+Open for the owner (signed-off wording, not changed):
+- **"You saw a black coat and stopped looking"** is false for a player who looked through the glass and still
+  answered wrong. The reviewer's suggestion: "You saw a black coat, Watson, and believed it."
+- **"I should only have added that he is waiting for a grandchild"** follows Holmes's own list of infantry,
+  India and sergeant, so "only" reads oddly. Suggested: "And he is waiting for a grandchild."
+- **The glass clue's paint**: "as even as a ruler's" beside "wiped away in a hurry", and the cheeks still
+  "laid on" while Holmes speaks only of the hairline. Reconcilable; flagged.
+- **The gait**: "the knee hardly bending" against "healed short". A historian or surgeon check.
+
 ## 9. Risks the golden can't see (for the playtest)
 
 - **The glass is invisible on the very first turn.** If the player's first line is about the glass

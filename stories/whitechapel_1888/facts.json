@@ -207,12 +207,13 @@
   },
   {
     "id": "holmes_soldier_reading",
-    "statement": "The old fellow by the cab rank, as Watson read him and Holmes conceded: about sixty, an infantryman by his stance, Indian service long ago, an old fracture of the left thigh set in a hurry and healed short, a sergeant long out of the army and still standing like one.",
+    "statement": "The old fellow by the cab rank, as Holmes read him: about sixty, an infantryman by his stance, Indian service long ago, an old fracture of the left thigh set in a hurry and healed short, a sergeant long out of the army and still standing like one.",
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [
       "the old soldier",
-      "his leg"
+      "his leg",
+      "the ribbon"
     ],
     "voices": {
       "holmes": "Infantry; India, and long ago; the left thigh healed short; a sergeant."
@@ -253,7 +254,9 @@
       "the clergyman in costume",
       "the actor",
       "greasepaint",
-      "his part"
+      "his part",
+      "the paint on his face",
+      "the play in his hand"
     ],
     "voices": {
       "holmes": "An actor, Watson, in his costume: greasepaint not quite wiped from the hairline, and a part he is still getting by heart."
@@ -273,7 +276,7 @@
   },
   {
     "id": "actor_shown_through_glass",
-    "statement": "Watson misread the clergyman; Holmes sent him back to the glass, and he saw the greasepaint and the play. A point to Holmes.",
+    "statement": "Watson misread the clergyman; Holmes made him look again, and he saw the greasepaint and the play. A point to Holmes.",
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [
