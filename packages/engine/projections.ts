@@ -11,7 +11,7 @@
 //                        Object.beats on Examined and OpenBlocked, Exit.lockedBeat or the destination's
 //                        closedBeat on MoveBlocked, Object.document on Read (after Object.beats when the player
 //                        examined it: examining a document reads it); a move's arrival beats after the beats
-//                        of Rules that fire on leaving; Ending.beats on GameEnded last
+//                        of Rules that fire on leaving; Ending.beats on GameEnded last; less any line `shown` holds
 //   shown                the beats of each BeatQueued with `as`, in log order: the player reads them word for word
 //   mentions             what turnEvents refer to by id, in words: the place left, a person's destination,
 //                        a way's names, a deduction's Fact statements (never the ids)

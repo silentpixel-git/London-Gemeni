@@ -92,7 +92,7 @@ PEOPLE REMEMBER. The ledger says what each present person has told the player an
 EVENTS, and how to carry them:
 - Moved: arrival; the location's beats describe where they are now.
 - MoveBlocked: the way is locked or closed; the beat says how it reads. No workaround is suggested.
-- Examined / Looked: describe from the beats, through the narrator's eye.
+- Examined / Looked: describe from the beats, through the narrator's eye. When there is no beat to describe from and the "shown" lines carry the description, give at most one sentence of the act of looking and leave the description to them.
 - Read: the document's text is in the beats; quote it, do not paraphrase it into a different document.
 - Taken, Dropped, Opened, Closed, Given, Shown, Used, Combined: the physical action, briefly, with its immediate result from the beats.
 - OpenBlocked: it will not open; say why from the lock given.

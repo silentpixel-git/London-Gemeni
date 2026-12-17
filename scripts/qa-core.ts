@@ -119,7 +119,13 @@ section('open / take / examine / drop');
   check(has(es, e => e.kind === 'Opened'), 'open → Opened');
   check(fired(es, 'open_clock_knowing'), 'action rule with flag condition fires');
   check(candidates(story, s).objects.some(o => o.id === 'brass_key' && o.where === 'here'), 'key inside the open clock is now offered as here');
-  check(has(go('examine the key', { verb: 'examine', target: 'brass_key' }), e => e.kind === 'Examined'), 'examine → Examined');
+  const examined = go('examine the key', { verb: 'examine', target: 'brass_key' });
+  check(has(examined, e => e.kind === 'Examined'), 'examine → Examined');
+  // A Rule that shows the Object's own description on examine: the narrator is not handed it to tell as well.
+  const keyBeats = story.objects.find(o => o.id === 'brass_key')!.beats;
+  const shownCtx = buildNarrationContext(story, s, [...examined, { kind: 'BeatQueued', rule: 'any', beats: keyBeats, as: 'scene' }], 'compact');
+  check(keyBeats.length > 0 && keyBeats.every(b => shownCtx.shown.includes(b) && !shownCtx.beats.includes(b)) && buildNarrationContext(story, s, examined, 'compact').beats.includes(keyBeats[0]),
+    'a line shown word for word is not also a beat to tell; examined without the scene, the description is the narrator\'s');
   check(has(go('take the key', { verb: 'take', target: 'brass_key' }), e => e.kind === 'Taken') && where('brass_key').kind === 'inventory', 'take → carried');
   check(has(go('drop the key', { verb: 'drop', target: 'brass_key' }), e => e.kind === 'Dropped') && where('brass_key').kind === 'location', 'drop → lies here');
   const miss = () => resolveTurn(story, s, { text: 'polish the key on the moon', selection: { kind: 'none' } });
