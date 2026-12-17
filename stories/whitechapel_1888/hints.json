@@ -5,24 +5,37 @@
     "text": "The wager was settled, and the light was going out of the street. I had a mind to look down at it once more before it was dark."
   },
   {
-    "id": "clergyman_through_glass",
+    "id": "clergyman_paint",
+    "after": "clergyman_seen",
     "when": { "act": [0], "flagsAll": ["wager_offered", "clergyman_seen_through_glass"], "flagsNone": ["clergyman_read"] },
-    "text": "I turned over what the glass had shown me: the even brown line at his hairline, and a book that was no prayer-book. It remained to tell Holmes what it meant."
+    "text": "Paint that no curate ever wore, and a book printed as a play is printed, got by heart on a street corner. It remained only to tell Holmes what the clergyman was."
   },
   {
-    "id": "clergyman_left",
-    "when": { "act": [0], "flagsAll": ["wager_offered", "soldier_read"], "flagsNone": ["clergyman_read"] },
-    "text": "The clergyman still stood across the street, outside the chemist's, too far off for the naked eye in that light. I thought of Holmes's opera glass."
+    "id": "clergyman_seen",
+    "when": { "act": [0], "flagsAll": ["wager_offered", "clergyman_seen_through_glass"], "flagsNone": ["clergyman_read"] },
+    "text": "I turned over what the glass had shown me: colour laid on his cheeks and wiped from the hairline in a hurry, and a book that was no prayer-book."
   },
   {
-    "id": "soldier_left",
-    "when": { "act": [0], "flagsAll": ["wager_offered", "clergyman_read"], "flagsNone": ["soldier_read"] },
-    "text": "That left the old fellow by the cab rank, just under the window. I had not yet given Holmes my reading of him."
-  },
-  {
-    "id": "two_figures",
+    "id": "soldier_peshawar",
+    "after": "soldier_bearing",
     "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["soldier_read"] },
-    "text": "Holmes had pointed out two figures. The old fellow by the cab rank, just under the window, was the nearer of them."
+    "text": "I had seen that bearing on a thousand parade grounds, and that leg in the base hospital at Peshawar. It remained only to tell Holmes what the old fellow had been."
+  },
+  {
+    "id": "soldier_bearing",
+    "after": "soldier_look",
+    "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["soldier_read"] },
+    "text": "I thought of the way the old fellow stood: heels together, chin up, as though someone might yet inspect him. And that leg."
+  },
+  {
+    "id": "soldier_look",
+    "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["soldier_read"] },
+    "text": "Holmes had pointed out two figures. The old fellow by the cab rank, just under the window, was the nearer of them; I had only to look at him properly."
+  },
+  {
+    "id": "clergyman_glass",
+    "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["clergyman_read"] },
+    "text": "The clergyman stood across the street, outside the chemist's, too far off for the naked eye in that light. I thought of Holmes's opera glass."
   },
   {
     "id": "parlour_trick",

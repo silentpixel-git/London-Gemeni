@@ -143,7 +143,7 @@ const contracts: Contract[] = [
       ['tell holmes the clergyman is a shabby man reading a book', 'press'],
       ['tell holmes about the clergyman', 'press'],
     ],
-    keyCues: [/hairline/i, /prayer-book|coloured wrapper|uneven lengths/i],
+    keyCues: [/hairline|laid on/i, /prayer-book|coloured wrapper|printed as a play/i],
   },
 ];
 

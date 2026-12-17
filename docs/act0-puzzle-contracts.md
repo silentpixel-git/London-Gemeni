@@ -1,7 +1,9 @@
 # Act 0 puzzle contracts: the two readings
 
-**Draft for the owner's sign-off** (2026-12-13). The format is `docs/puzzle-contract.md`.
-No data is written until this is signed off. "Today" means the data at `59164f5`.
+**Signed off** by the owner on 2026-12-14, with decisions A–D as recommended; the sharper glass
+clue (C5, C6 below) was chosen on 2026-12-16. In data since then: the deltas are
+`docs/act0-wager-score.md` §8g. The format is `docs/puzzle-contract.md`. "Today" means the data at
+`59164f5`.
 
 Both puzzles gate the wager:
 - `soldier_right` + `clergyman_right` → `wager_won` → `coda_won`;
@@ -137,7 +139,8 @@ These replace `two_figures` and `soldier_left`. Every step needs `wager_offered`
   - no hint holds once he is read.
 - **Judge eval:** the trap table, three runs each.
 - **Blind solver:** the feed of talk → (the wager) → examine the old fellow, plus the question, must
-  be judged right. With S1 and S7 both removed, it must not be.
+  be judged right. With S1, S5 and S7 removed, it must not be. (S1 and S7 alone were not enough in
+  the live eval: the old-leather skin of S5 still read as a soldier's.)
 
 ---
 
@@ -174,9 +177,9 @@ noticing that he is not one.
 | C1 | "a long black coat and a white tie; the coat shiny at the seams, the cuffs turned, a good hat gone to the bad" | the trap (a poor curate) and a costume | `street_clergyman` description | examine | shown (proposed) |
 | C2 | "He holds a small book open, his lips moving, and now and then looks up over the heads of the crowd as a man repeating something to himself" | learning lines | same | examine | shown (proposed) |
 | C3 | "His face is half-lost under the brim of his hat in the failing light" | the gate: look closer | same | examine | shown (proposed) |
-| C4 | "To the naked eye, from there, there was nothing more to be made of him." | the gate | `clergyman_examined_by_eye` | examine without the glass | proposed `as: "thought"`, adding "I thought of Holmes's opera glass on the mantel." |
-| C5 | "Along his hairline, beside the ear, there was a faint brownish line upon the skin, too even to be dirt" | actor (greasepaint) | `clergyman_through_glass` | the glass on him, or examining him with it in hand | shown (proposed; carried today) |
-| C6 | "the book was no prayer-book but a thin paper volume in a coloured wrapper, its lines set out in short, uneven lengths" | actor (a script) | same | same | shown (proposed) |
+| C4 | "To the naked eye, from there, there was nothing more to be made of him." | the gate | `clergyman_examined_by_eye` | examine without the glass | proposed `as: "thought"`, adding "I thought of Holmes's opera glass." |
+| C5 | "The colour in his cheeks was laid on, not his own: along his hairline, beside the ear, it stopped at a line as even as a ruler's, where it had been wiped away in a hurry and not quite all of it" | actor (greasepaint) | `clergyman_through_glass` | the glass on him, or examining him with it in hand | shown (proposed; carried today) |
+| C6 | "And the book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name" | actor (a script) | same | same | shown (proposed) |
 | C7 | Holmes "set it on the mantel" (the demonstration) | the glass is there to take | `demonstration` | turn 1 | carried |
 
 - **Actor:** C5 and C6, both shown, both behind the glass. C2 supports them by eye.
@@ -223,10 +226,10 @@ These replace `clergyman_left` and `clergyman_through_glass`. Every step needs `
 `flagsNone [clergyman_read]`.
 1. "The clergyman stood across the street, outside the chemist's, too far off for the naked eye in
    that light. I thought of Holmes's opera glass."
-2. Also needs `clergyman_seen_through_glass`: "I turned over what the glass had shown me: the even
-   brown line at his hairline, and a book that was no prayer-book."
-3. "A line of paint at the hair that no curate ever wore, and a book he was getting by heart. A
-   curate does not learn his prayers from a paper wrapper."
+2. Also needs `clergyman_seen_through_glass`: "I turned over what the glass had shown me: colour laid
+   on his cheeks and wiped from the hairline in a hurry, and a book that was no prayer-book."
+3. "Paint that no curate ever wore, and a book printed as a play is printed, got by heart on a street
+   corner. It remained only to tell Holmes what the clergyman was."
 
 ### Proof
 

@@ -121,10 +121,11 @@
     "effects": [
       {
         "kind": "playBeat",
+        "as": "scene",
         "beats": [
-          "I gave Holmes my reading of the old fellow, and said I knew that walk: I had watched it learned in the base hospital at Peshawar.",
-          "Holmes was silent a moment. \"Admirable,\" he said. He conceded it, and the leg better than he could have seen it himself.",
-          "Then he added the one thing I had missed. \"One to you, Watson.\""
+          "I gave Holmes my reading of the old fellow.",
+          "\"Admirable,\" said Holmes. \"Heels together and chin up: the drill-yard never leaves a man. A skin that has had a hotter sun than ours, and long ago; the ribbon has gone the colour of the coat. And that leg is an old fracture of the thigh, set in a hurry and healed short. Infantry, I should say, and India, and a sergeant by the way he still stands.\"",
+          "He watched the man a moment longer. \"I should only have added that he is waiting for a grandchild. One to you, Watson.\""
         ]
       },
       {
@@ -136,7 +137,8 @@
         "kind": "grantFact",
         "person": "player",
         "fact": "holmes_soldier_grandchild",
-        "from": "holmes"
+        "from": "holmes",
+        "silent": true
       },
       {
         "kind": "setFlag",
@@ -166,9 +168,10 @@
     "effects": [
       {
         "kind": "playBeat",
+        "as": "scene",
         "beats": [
           "I gave Holmes my reading of the old fellow.",
-          "Holmes shook his head, and pointed me back to the way the man stood and the way he carried his left leg.",
+          "Holmes shook his head. \"Look at him again, Watson. Heels together, chin up, and a ribbon on his coat gone the colour of the cloth. That left leg was broken in the service and set in a hurry. An old soldier: infantry, India, long ago.\"",
           "\"One to me.\""
         ]
       },
@@ -181,7 +184,8 @@
         "kind": "grantFact",
         "person": "player",
         "fact": "soldier_put_right",
-        "from": "holmes"
+        "from": "holmes",
+        "silent": true
       },
       {
         "kind": "setFlag",
@@ -207,23 +211,26 @@
     "effects": [
       {
         "kind": "playBeat",
+        "as": "scene",
         "beats": [
           "I gave Holmes my reading of the clergyman.",
-          "Holmes looked at me for so long that I began to fear some fresh error; then he confirmed it, and sat down rather heavily in his chair.",
-          "\"I begin to think I shall have to find another occupation.\""
+          "Holmes looked at me for so long that I began to fear some fresh error. \"Greasepaint at the hairline, not quite wiped away,\" he said at last, \"and a part in a paper wrapper, got by heart on a street corner. An actor, and you had him before I said a word.\"",
+          "He sat down rather heavily in his chair. \"I begin to think I shall have to find another occupation.\""
         ]
       },
       {
         "kind": "grantFact",
         "person": "player",
         "fact": "holmes_actor_reading",
-        "from": "holmes"
+        "from": "holmes",
+        "silent": true
       },
       {
         "kind": "grantFact",
         "person": "player",
         "fact": "actor_found_through_glass",
-        "from": "holmes"
+        "from": "holmes",
+        "silent": true
       },
       {
         "kind": "setFlag",
@@ -291,11 +298,12 @@
     "effects": [
       {
         "kind": "playBeat",
+        "as": "scene",
         "beats": [
           "I gave Holmes my reading of the clergyman.",
-          "\"Ah,\" said Holmes, very gently. \"Look again — through the glass this time. Not at his coat. At the line of his hair beside the ear, and at the book.\"",
-          "I looked, and saw the greasepaint and the thin script. Holmes took the glass back to the mantel.",
-          "\"You saw a black coat and stopped looking. One to me.\""
+          "\"Ah,\" said Holmes, very gently. \"Look again, through the glass. Not at his coat: at the line of his hair beside the ear, and at the book.\"",
+          "I looked, and saw the paint wiped from his hairline and the play in his hand. Holmes took the glass back to the mantel.",
+          "\"An actor, Watson, in his costume, getting his part by heart. You saw a black coat and stopped looking. One to me.\""
         ]
       },
       {
@@ -310,17 +318,104 @@
         "kind": "grantFact",
         "person": "player",
         "fact": "holmes_actor_reading",
-        "from": "holmes"
+        "from": "holmes",
+        "silent": true
       },
       {
         "kind": "grantFact",
         "person": "player",
         "fact": "actor_shown_through_glass",
-        "from": "holmes"
+        "from": "holmes",
+        "silent": true
       },
       {
         "kind": "setFlag",
         "flag": "clergyman_read"
+      }
+    ]
+  },
+  {
+    "id": "soldier_described",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_soldier"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "The old fellow at the kerb by the cab rank, just under the window: about sixty, in a decent coat too heavy for August; heels together, chin up; a stick in his right hand that he leans on more than he would wish.",
+          "When he moves to let a perambulator by, the left leg swings stiff from the hip, the knee hardly bending. His skin has gone to old leather under some hotter sun than ours, long ago, and his eyes go along the crowd low down, never at the faces."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_described",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_clergyman"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "The clergyman across the street outside the chemist's: a long black coat and a white tie; the coat shiny at the seams, the cuffs turned, a good hat gone to the bad.",
+          "He holds a small book open, his lips moving, and now and then looks up over the heads of the crowd as a man repeating something to himself. His face is half-lost under the brim of his hat in the failing light."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_glass_again",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "use",
+        "combine"
+      ],
+      "target": [
+        "opera_glass",
+        "street_clergyman"
+      ],
+      "secondary": [
+        "opera_glass",
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "clergyman_seen_through_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "giveItem",
+        "object": "opera_glass"
+      },
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "Through Holmes's opera glass I looked across the street at the clergyman.",
+          "The colour in his cheeks was laid on, not his own: along his hairline, beside the ear, it stopped at a line as even as a ruler's, where it had been wiped away in a hurry and not quite all of it.",
+          "And the book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name."
+        ]
       }
     ]
   },
@@ -396,9 +491,11 @@
       },
       {
         "kind": "playBeat",
+        "as": "scene",
         "beats": [
           "Through Holmes's opera glass I looked across the street at the clergyman.",
-          "Along his hairline, beside the ear, there was a faint brownish line upon the skin, too even to be dirt; and the book was no prayer-book but a thin paper volume in a coloured wrapper, its lines set out in short, uneven lengths."
+          "The colour in his cheeks was laid on, not his own: along his hairline, beside the ear, it stopped at a line as even as a ruler's, where it had been wiped away in a hurry and not quite all of it.",
+          "And the book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name."
         ]
       }
     ]
@@ -442,15 +539,17 @@
     },
     "when": {
       "flagsNone": [
-        "clergyman_seen_through_glass"
+        "clergyman_seen_through_glass",
+        "clergyman_read"
       ]
     },
     "once": false,
     "effects": [
       {
         "kind": "playBeat",
+        "as": "thought",
         "beats": [
-          "To the naked eye, from there, there was nothing more to be made of him."
+          "To the naked eye, from there, there was nothing more to be made of him. I thought of Holmes's opera glass."
         ]
       }
     ]
@@ -472,7 +571,7 @@
         "street_soldier"
       ]
     },
-    "once": true,
+    "once": false,
     "effects": [
       {
         "kind": "giveItem",
@@ -480,6 +579,7 @@
       },
       {
         "kind": "playBeat",
+        "as": "scene",
         "beats": [
           "Through the glass, a faded campaign ribbon showed on the old fellow's coat, worn so long it had gone the colour of the cloth."
         ]
@@ -644,7 +744,7 @@
         "beats": [
           "When he had done, I called it a very good parlour trick. Holmes turned from the window with a look I had learned, in seven years, to distrust.",
           "\"Very well,\" he said. \"A wager. Two people in the street below.\" He pointed them out: the old fellow on the kerb by the cab rank, just under the window, and the clergyman across the street outside the chemist's, his face half-lost under the brim of his hat.",
-          "\"Read them both correctly, and I give you my word that I shall not touch the violin before midnight. Fail, and you shall read my monograph upon the ashes of the various tobaccos, all hundred and forty varieties of it, and you shall not skip the plates. Tell me when you have one of them; I shall hold you to your first answer. Take your time. I have nothing whatever else to do.\""
+          "\"Tell me what each of them is, and what he has been. Read them both correctly, and I give you my word that I shall not touch the violin before midnight. Fail, and you shall read my monograph upon the ashes of the various tobaccos, all hundred and forty varieties of it, and you shall not skip the plates. Tell me when you have one of them; I shall hold you to your first answer. Take your time. I have nothing whatever else to do.\""
         ]
       },
       {

@@ -189,7 +189,8 @@
       "the soldier",
       "the man by the cab rank"
     ],
-    "answer": "An old soldier, an army veteran: an infantryman, Indian service long ago, lame in the left leg, probably a sergeant."
+    "answer": "A former soldier: an old army man, long out of the service.",
+    "question": "What is the old fellow by the cab rank, and what has he been?"
   },
   {
     "id": "watson_reading_clergyman",
@@ -201,7 +202,8 @@
       "the curate",
       "the man outside the chemist's"
     ],
-    "answer": "An actor in costume, not a real clergyman: a player learning his lines between performances."
+    "answer": "Not a clergyman at all: an actor in costume.",
+    "question": "What is the clergyman across the street, and what has he been about?"
   },
   {
     "id": "holmes_soldier_reading",
@@ -218,14 +220,16 @@
   },
   {
     "id": "holmes_soldier_grandchild",
-    "statement": "The old soldier is waiting for a grandchild: he watches the crowd at the height of a child's head, not a man's.",
+    "statement": "The old soldier is waiting for a grandchild: his eyes go along the crowd low down, never at the faces, and he has put on his best coat, in August, for somebody.",
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [
-      "the grandchild"
+      "the grandchild",
+      "where his eyes go",
+      "his best coat"
     ],
     "voices": {
-      "holmes": "I should only have added that he is waiting for a grandchild."
+      "holmes": "Look where his eyes go, Watson: low along the crowd, never at the faces. He is not looking for a man. And he has put on his best coat, in August, for somebody."
     }
   },
   {
@@ -242,18 +246,17 @@
   },
   {
     "id": "holmes_actor_reading",
-    "statement": "The clergyman is an actor in costume between the matinée and the evening performance at a West End house, in a melodrama with a clergyman in it: greasepaint at the hairline, new lines in a thin script, and he is not wanted until the second act.",
+    "statement": "The clergyman across the street is an actor in costume: greasepaint not quite wiped from the hairline, and a part in a paper wrapper that he is still getting by heart.",
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [
       "the clergyman in costume",
       "the actor",
       "greasepaint",
-      "the theatre",
-      "the second act"
+      "his part"
     ],
     "voices": {
-      "holmes": "An actor, Watson, between the matinée and the evening performance at one of the West End houses: a melodrama with a clergyman in it, and he is not wanted until the second act."
+      "holmes": "An actor, Watson, in his costume: greasepaint not quite wiped from the hairline, and a part he is still getting by heart."
     }
   },
   {
@@ -270,7 +273,7 @@
   },
   {
     "id": "actor_shown_through_glass",
-    "statement": "Watson read a poor country curate; Holmes put the glass in his hand, and he saw the greasepaint. A point to Holmes.",
+    "statement": "Watson misread the clergyman; Holmes sent him back to the glass, and he saw the greasepaint and the play. A point to Holmes.",
     "knownBy": [],
     "visibleFromAct": 0,
     "topics": [

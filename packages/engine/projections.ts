@@ -87,6 +87,9 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
   }
   arrive();
   beats.push(...ending);
+  // A line shown word for word is never also the narrator's to tell: an Object's description that a Rule shows on
+  // examine is not handed over a second time by the Examined event.
+  const toTell = beats.filter(b => !shown.includes(b));
 
   // What the turn's Events refer to by id, in words: the narrator may say these, never the ids.
   const placeName = (id: Id | null) => (id ? story.locations.find(l => l.id === id)?.name : undefined);
@@ -139,7 +142,7 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
     events: turnEvents.filter(e => !(e.kind === 'BeatQueued' && e.as) && !((e.kind === 'FactLearned' || e.kind === 'FactDisclosed') && e.silent)
       // "Spoke with a fact" asks the narrator to have it said aloud; a silent disclosure is said by what is shown.
       && !(e.kind === 'Spoke' && e.fact && turnEvents.some(d => d.kind === 'FactDisclosed' && d.silent && d.fact === e.fact && d.from === e.person))),
-    beats,
+    beats: toTell,
     shown,
     mentions,
     facts,

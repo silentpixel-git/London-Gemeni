@@ -812,6 +812,73 @@ After the `narrative-consistency-reviewer` pass (owner: "apply all six rewrites"
 - **The forfeit thought returns to** "The violin silent until midnight was a prize worth having. The
   forfeit did not bear thinking about."
 
+## 8g. The puzzle contracts in data (owner sign-off 2026-12-14; data asked for 2026-12-16)
+
+The two readings now follow `docs/act0-puzzle-contracts.md`, signed off with decisions A–D as
+recommended, and the sharper glass clue chosen on 2026-12-16. Every row below is a delta on the data
+at `09bc8f2`.
+
+Seam (story-agnostic):
+- **A line shown word for word is never also the narrator's to tell.** `buildNarrationContext` drops
+  from `beats` any line that `shown` holds. This is what lets an examine Rule show an Object's own
+  description: the `Examined` event no longer hands the narrator the same paragraph to retell.
+
+Data:
+- **The question.** `wager`'s last speech opens "Tell me what each of them is, and what he has
+  been." `watson_reading_soldier.question` is "What is the old fellow by the cab rank, and what has he
+  been?"; `watson_reading_clergyman.question` is "What is the clergyman across the street, and what
+  has he been about?"
+- **The answer cores.**
+  - Soldier: "A former soldier: an old army man, long out of the service."
+  - Clergyman: "Not a clergyman at all: an actor in costume."
+- **Examine shows the description, every time** (decision C). New `soldier_described` and
+  `clergyman_described` (`examine`, `once: false`) play the figure's own two beats `as: "scene"`.
+  - **Deviation from the contract:** the Objects keep their full beats rather than shrinking to one
+    line. The Candidate Set describes an Object by its beats, and the selector resolves "his leg",
+    "the stick" or "the book" from them. The seam row above keeps the narrator from retelling them.
+  - The golden checks each scene's beats equal its Object's, so the two cannot drift.
+- **By eye.** `clergyman_examined_by_eye` becomes a thought: "To the naked eye, from there, there was
+  nothing more to be made of him. I thought of Holmes's opera glass." It also needs `flagsNone
+  [clergyman_read]`: after a wrong verdict Holmes has already shown him.
+- **The glass Beats are scenes.**
+  - `glass_on_soldier` shows the ribbon, and now `once: false`.
+  - `clergyman_through_glass` shows the sharper clue: "The colour in his cheeks was laid on, not his
+    own: along his hairline, beside the ear, it stopped at a line as even as a ruler's, where it had
+    been wiped away in a hurry and not quite all of it." and "And the book was no prayer-book but a
+    thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few
+    lines of speech, another name."
+  - New `clergyman_glass_again` (use/combine the glass and him, `flagsAll
+    [clergyman_seen_through_glass]`, `once: false`, listed before `glass_on_clergyman`) shows the
+    same two lines. A second look through the glass is never left to the narrator.
+- **The verdicts are scenes**, worded as the contract has them. Their grants to the player are
+  `silent`, because the scene says them.
+  - `soldier_verdict_right` no longer says Watson knew the walk from Peshawar; that line moves to
+    the last hint.
+  - `clergyman_verdict_wrong` says "Look again, through the glass" (not "this time": he may already
+    have looked) and Holmes now names the actor, which the silent grant of `holmes_actor_reading`
+    needs.
+- **Holmes's theatre extras are trimmed** (decision B). `holmes_actor_reading` keeps the actor, the
+  costume, the greasepaint and the part; the matinée, the West End and the second act go, with the
+  topics "the theatre" and "the second act". The two Actor Clue summaries lose "between
+  performances".
+- **The grandchild's reasoning.** `holmes_soldier_grandchild` is granted silently by the verdict
+  scene, so its voice is free to carry the reasoning a second question gets: "Look where his eyes go,
+  Watson…". Topics: "the grandchild", "where his eyes go", "his best coat". ("His eyes" and "his
+  coat" alone would also name the clergyman's.)
+- **The hint ladders** (`Hint.after`) replace `two_figures`, `soldier_left`, `clergyman_left` and
+  the old `clergyman_through_glass` hint:
+
+  | Order | Hint | Holds when |
+  |---|---|---|
+  | 2 | `clergyman_paint` | after `clergyman_seen` |
+  | 3 | `clergyman_seen` | the glass on him, clergyman unread |
+  | 4 | `soldier_peshawar` | after `soldier_bearing` |
+  | 5 | `soldier_bearing` | after `soldier_look` |
+  | 6 | `soldier_look` | the wager, soldier unread |
+  | 7 | `clergyman_glass` | the wager, clergyman unread (so only once the soldier is read) |
+
+  `verdict_given` stays first; `parlour_trick` and `at_the_window` stay last.
+
 ## 9. Risks the golden can't see (for the playtest)
 
 - **The glass is invisible on the very first turn.** If the player's first line is about the glass
