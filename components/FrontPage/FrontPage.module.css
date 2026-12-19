@@ -1,0 +1,132 @@
+
+@font-face {
+  font-family: "Cover Playfair";
+  src: url("/front-page/playfair.ttf") format("truetype");
+  font-weight: 300 900;
+  font-display: swap;
+}
+.page {
+  font: 1rem/1.5 var(--book);
+  background: var(--ink);
+  color: var(--paper);
+  color-scheme: dark;
+  --ink: #080b0e;
+  --paper: #f6ecdd;
+  --gold: #e4c792;
+  --book: Georgia, 'Times New Roman', serif;
+  scrollbar-color: #8e7962 var(--ink);
+}
+.page ::selection { background: #802b24; color: var(--paper) }
+.page :focus-visible { outline: 2px solid var(--gold); outline-offset: 5px }
+.page {
+  position: relative; isolation: isolate;
+  display: grid; align-items: center; min-height: 100svh;
+  padding: 5.5rem 0 4rem;
+}
+/* The painting and effects share one crop, including in portrait. */
+.street { position: absolute; z-index: -1; inset: 0; container-type: size; overflow: hidden }
+.plate {
+  position: absolute; width: max(100cqw, 100cqh * 1672 / 941);
+  aspect-ratio: 1672/941; top: 22%; left: 72%; transform: translate(-72%,-22%);
+}
+.plate img { display: block; width: 100%; height: auto }
+.page canvas {
+  pointer-events: none; position: absolute; right: 0; top: 0;
+  width: calc(100% * 1072 / 1672); height: 100%;
+}
+.street::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(#04070ad9, transparent 14%, transparent 82%, #04070a77),
+    linear-gradient(90deg, #030506ca, #040608a6 35%, transparent 64%);
+}
+.page header {
+  position: absolute; top: clamp(12px, 3vh, 38px); left: 4%; right: 4%;
+  display: flex; align-items: center; justify-content: space-between;
+  text-shadow: 0 1px 4px #030609;
+}
+.date, .controls, .controls button { display: flex; align-items: center }
+.date { gap: 13px; color: var(--gold); font-size: 1.125rem; font-style: italic }
+.page svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round }
+.date svg { width: 36px; stroke-width: 1.4 }
+.controls { gap: clamp(12px, 2vw, 32px) }
+.controls button {
+  justify-content: center; gap: 9px; min-width: 44px; min-height: 44px; padding: 0;
+  background: transparent; border: 0; cursor: pointer; font: inherit;
+  text-shadow: inherit; color: inherit;
+}
+.controls button:hover { color: var(--gold) }
+.controls button:disabled { cursor: wait }
+.error { position: absolute; right: 0; top: 100%; background: var(--ink); font-size: 1rem }
+.cover { width: min(45vw, 69svh, 44rem); margin-left: 6%; text-align: center }
+.page h1 { margin: 0; font: italic clamp(1.9rem, min(3vw, 4.8svh), 3rem)/1.15 Baskerville, var(--book); color: var(--gold) }
+.title { display: block; container-type: inline-size; margin: auto auto .56em }
+.title span {
+  display: block; font: 720 25cqw/.76 "Cover Playfair", var(--book);
+  font-variation-settings: "wdth" 90, "opsz" 112;
+  text-transform: uppercase; letter-spacing: -.025em; color: #f5e4c5;
+}
+.title span + span { color: #c72c27; font-size: 27.8cqw }
+.page p {
+  margin: clamp(22px, 3.8svh, 44px) auto; max-width: 45ch;
+  font-size: clamp(1.0625rem, 1.5vw, 1.375rem); line-height: 1.55;
+  text-wrap: balance; text-shadow: 0 2px 6px #050607;
+}
+.play {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; cursor: pointer; font-family: inherit;
+  min-height: 56px; padding: 12px 46px; background: #96221d;
+  color: #fff5e2; font-size: 1.3125rem; line-height: 1.25;
+  text-decoration: none; transition: background-color .18s;
+}
+.play:hover { background: #b32c24 }
+.play:active { background: #771b17 }
+@media (min-aspect-ratio: 21/10) {
+  .plate { width: 210cqh; left: auto; right: 0; transform: translateY(-22%); mask-image: linear-gradient(to right, transparent, black 18%) }
+  .cover { margin-left: max(6%, (100vw - 185svh) / 2) }
+}
+@media (max-width: 960px) {
+  .cover { margin-left: 4%; width: 49% }
+  .street::after { background: linear-gradient(#020508ce,transparent 19%), linear-gradient(90deg,#04070ae0,#04070ac4 42%,transparent 65%) }
+}
+@media (1/1 < aspect-ratio <= 7/5) {
+  .cover { margin-left: 3%; width: 43% }
+  .street::after { background: linear-gradient(#04070ad9, transparent 15%), linear-gradient(90deg, #030506ca, #040608bd 41%, transparent 55%) }
+}
+@media (max-aspect-ratio: 1/1) {
+  .page { padding: 46svh 0 4svh }
+  .street { bottom: auto; height: 52svh }
+  .plate { left: 92%; top: 0; transform: translateX(-92%) }
+  .street::after { background: linear-gradient(#020509d9, transparent 16%, transparent 79%, var(--ink) 100%) }
+  .cover { width: min(88%, 50svh, 34rem); margin: 0 auto }
+  .page h1 { font-size: clamp(1.625rem, 3.6svh, 2.75rem) }
+  .page p { margin: clamp(15px, 2.4svh, 27px) auto; font-size: clamp(1rem, 2.1svh, 1.25rem) }
+}
+@media (max-width: 960px), (max-height: 500px) {
+  .page header { top: 6px; left: 5%; right: 3% }
+  .date { font-size: 1rem; gap: 9px }
+  .date svg { width: 28px }
+  .controls { gap: 4px }
+  .page button span { display: none }
+  .page button svg { width: 22px }
+  .play { min-height: 48px; font-size: 1.1875rem; padding: 10px 36px }
+}
+@media (max-height: 670px) and (max-aspect-ratio: 1/1) {
+  .page { padding: 41svh 0 2svh }
+  .street { height: 46svh }
+  .plate { left: 98%; transform: translateX(-98%) }
+  .cover { width: min(91%, 23rem) }
+  .title { width: min(100%, 47svh) }
+  .page p { line-height: 1.4; margin: 14px auto }
+}
+@media (max-height: 610px) and (aspect-ratio > 1/1) {
+  .page { padding: 50px 0 8px }
+  .cover { margin-left: 3% }
+  .page h1 { font-size: clamp(1.25rem, 5.7svh, 1.8rem) }
+  .title { width: min(100%, 63svh); margin-bottom: 8px }
+  .page p { font-size: 1rem; line-height: 1.35; margin: 12px auto }
+  .page header { top: 4px }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  .title { width: min(100%, 56svh) }
+  .page p { margin: 8px auto }
+}

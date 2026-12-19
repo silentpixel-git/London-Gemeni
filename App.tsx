@@ -15,6 +15,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from
 import { cssEase, EASE_IN_OUT } from './components/motionTokens';
 import { SupabaseProvider, useSupabase } from './components/SupabaseProvider';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FrontPage } from './components/FrontPage/FrontPage';
 import { Notification } from './components/Notification';
 import { Sidebar, DESK_QUERY } from './components/Sidebar';
 import { AccountMenu } from './components/AccountMenu';
@@ -317,12 +318,30 @@ const AppContent: React.FC = () => {
 
 // ── Root wrapper ─────────────────────────────────────────────────────────────
 
-const App: React.FC = () => (
-  <ErrorBoundary>
-    <SupabaseProvider>
-      <AppContent />
-    </SupabaseProvider>
-  </ErrorBoundary>
-);
+// Read the return URL before Supabase consumes sign-in credentials.
+const isAuthReturn = new URLSearchParams(window.location.hash.slice(1)).has('access_token')
+  || new URLSearchParams(window.location.search).has('code');
+
+const App: React.FC = () => {
+  const [playing, setPlaying] = useState(isAuthReturn || window.history.state?.playing === true);
+
+  const play = () => {
+    // A reload during this visit returns to the investigation, not the cover.
+    window.history.replaceState({ ...window.history.state, playing: true }, '');
+    setPlaying(true);
+  };
+
+  return (
+    <ErrorBoundary>
+      {playing ? (
+        <SupabaseProvider>
+          <AppContent />
+        </SupabaseProvider>
+      ) : (
+        <FrontPage onPlay={play} />
+      )}
+    </ErrorBoundary>
+  );
+};
 
 export default App;
