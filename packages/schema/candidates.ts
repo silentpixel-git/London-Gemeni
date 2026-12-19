@@ -88,6 +88,8 @@ export const VERB_FIELDS: Record<Verb, readonly IntentField[]> = {
  *     nothing is a stray word and the look stays a look;
  *   - examine with an object as secondary ("look at the ship through the telescope"): using that
  *     object on the target (a read keeps reading; its secondary is a stray word);
+ *   - move naming an object here, not an exit ("go to the window"): going up to a thing is looking at it, so
+ *     examine it;
  *   - facts on any verb but deduce: dropped, a stray the selector added;
  *   - a value that is exactly one candidate's name rather than its id ("bar" for the
  *     exit named "bar"): that candidate's id;
@@ -138,6 +140,8 @@ export function trimSelection(sel: Selection, set: CandidateSet): Selection {
       return { kind: 'none', reason: 'that does nothing to the way' };
     }
   }
+  const to = sel.exit ?? sel.target;
+  if (sel.verb === 'move' && to && !exitOf(to) && set.objects.some(o => o.id === to)) return { kind: 'intent', verb: 'examine', target: to };
   // facts belong to a deduction alone; on any other verb they are a stray the selector added, never a reason to refuse.
   if (sel.verb !== 'deduce' && sel.facts !== undefined) { const { facts: _f, ...rest } = sel; sel = rest; }
   const reads: readonly string[] = VERB_FIELDS[sel.verb];

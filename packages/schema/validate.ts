@@ -137,9 +137,11 @@ export function validateStory(raw: unknown): ValidationResult {
     if (o.container?.lock) needLock(o.container.lock, `${at}/container`);
     if (o.container && o.container.state === 'locked' && !o.container.lock) fail(`${at}/container`, 'locked container has no lock');
     if (o.container && o.container.state !== 'locked' && o.container.lock) warn(`${at}/container`, 'container has a lock but is not locked');
-    // Scenery is never listed, so nothing the player must find or use may be scenery.
+    // Scenery is never listed, so nothing the player must find or use may be scenery. A thing revealed along with a line
+    // the same Rule shows is told by that line, and an unlocked container with nothing in it hides nothing.
     if (o.scenery) {
-      const why = [o.item && 'an item', o.hidden && 'hidden until revealed', o.document && 'a document', o.fact && 'a Fact', o.container && 'a container',
+      const why = [o.item && 'an item', o.hidden && !story.rules.some(r => r.effects.some(e => e.kind === 'revealObject' && e.object === o.id) && r.effects.some(e => e.kind === 'playBeat' && e.as)) && 'hidden until revealed', o.document && 'a document', o.fact && 'a Fact',
+        o.container && (o.container.lock || story.objects.some(x => x.placement.kind === 'container' && x.placement.container === o.id)) && 'a container',
         keyObjects.has(o.id) && 'a key'].filter(Boolean);
       if (why.length) warn(at, `is scenery but also ${why.join(', ')}: the player is never shown it`);
     }

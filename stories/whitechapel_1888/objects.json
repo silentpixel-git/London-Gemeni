@@ -69,6 +69,45 @@
     ]
   },
   {
+    "id": "street_caller",
+    "name": "the man at our door",
+    "aliases": [
+      "man at the door",
+      "caller"
+    ],
+    "item": false,
+    "hidden": true,
+    "placement": {
+      "kind": "location",
+      "location": "baker_street"
+    },
+    "beats": [
+      "The man at our door: a good coat, dusty to the knee; a collar dark with sweat, though the evening had begun to cool. He looked up at our windows, and then at the bell."
+    ]
+  },
+  {
+    "id": "street_door",
+    "name": "the street door",
+    "aliases": [
+      "door",
+      "door bell",
+      "bell"
+    ],
+    "item": false,
+    "scenery": true,
+    "hidden": true,
+    "placement": {
+      "kind": "location",
+      "location": "baker_street"
+    },
+    "container": {
+      "state": "closed"
+    },
+    "beats": [
+      "The street door, at the foot of the stairs."
+    ]
+  },
+  {
     "id": "opera_glass",
     "name": "Holmes's opera glass",
     "aliases": [

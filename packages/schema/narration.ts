@@ -33,6 +33,8 @@ export const NarrationContext = z.object({
   beats: z.array(z.string()),
   /** Lines the player reads word for word after the prose this turn (a world event, the narrator's thought): not to be repeated or contradicted. */
   shown: z.array(z.string()),
+  /** Authored notices (a bell, a knock) the player read in the last few turns: they have happened. */
+  lately: z.array(z.string()).optional(),
   /**
    * What this turn's Events refer to, in words and never by id: the place just left, where someone
    * went, a way whose lock changed, the Facts a deduction names. The ids stay out of the narrator's

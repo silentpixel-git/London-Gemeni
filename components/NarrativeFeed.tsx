@@ -31,6 +31,8 @@ interface NarrativeFeedProps {
   narrator: string | null;
   /** Puts a command in the input without sending it (a marked thing, a name, a chip). */
   onPrefill: (text: string) => void;
+  /** Told when the latest prose starts typing in and when it is all out. */
+  onTyping: (typing: boolean) => void;
 }
 
 const bare = (name: string) => name.replace(/^(the|a|an)\s+/i, '');
@@ -162,6 +164,7 @@ export function NarrativeFeed({
   dockRef,
   narrator,
   onPrefill,
+  onTyping,
 }: NarrativeFeedProps) {
   const examine = (name: string) => onPrefill(`examine ${name}`);
   const reducedMotion = useReducedMotion();
@@ -194,7 +197,8 @@ export function NarrativeFeed({
   return (
   <div
     ref={scrollRef}
-    className="flex-1 overflow-y-auto px-4 desk:px-16"
+    // relative: the sr-only labels below are absolute, and unanchored they stretch the page behind the feed
+    className="relative flex-1 overflow-y-auto px-4 desk:px-16"
   >
     {/* Title lockup */}
     <div className="max-w-[684px] mx-auto pt-8 desk:pt-14 mb-12 flex flex-col gap-1.5" data-flip>
@@ -299,7 +303,7 @@ export function NarrativeFeed({
             <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={ownMoment ? 'mt-12 desk:mt-14' : continues ? 'mt-[1.2em]' : undefined}>
               <SceneHeader location={scene.location} clock={scene.clock} act={scene.act} first={index === 0} />
               {latest
-                ? <TypewriterBlock text={text} onProgress={follow} marks={marks} onMark={examine} after={here} />
+                ? <TypewriterBlock text={text} onProgress={follow} onTyping={onTyping} marks={marks} onMark={examine} after={here} />
                 : <><StoryRenderer text={text} marks={marks} onMark={examine} />{here}</>}
             </motion.div>
           );

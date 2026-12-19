@@ -1,109 +1,5 @@
 [
   {
-    "id": "evening_ends_on_action",
-    "trigger": {
-      "kind": "action",
-      "verb": [
-        "examine",
-        "read",
-        "take",
-        "drop",
-        "open",
-        "close",
-        "use",
-        "combine",
-        "show",
-        "give",
-        "talk",
-        "move"
-      ]
-    },
-    "when": {
-      "flagsAll": [
-        "closing_heard"
-      ]
-    },
-    "once": true,
-    "effects": [
-      {
-        "kind": "setFlag",
-        "flag": "evening_over"
-      }
-    ]
-  },
-  {
-    "id": "evening_ends_on_tick",
-    "trigger": {
-      "kind": "tick"
-    },
-    "when": {
-      "flagsAll": [
-        "closing_heard"
-      ],
-      "flagsNone": [
-        "evening_over"
-      ]
-    },
-    "once": true,
-    "weight": 1,
-    "effects": [
-      {
-        "kind": "setFlag",
-        "flag": "evening_over"
-      }
-    ]
-  },
-  {
-    "id": "closing",
-    "trigger": {
-      "kind": "action",
-      "verb": [
-        "examine",
-        "take",
-        "drop",
-        "open",
-        "close",
-        "use",
-        "combine",
-        "show",
-        "give",
-        "talk",
-        "move"
-      ]
-    },
-    "when": {
-      "flagsAll": [
-        "soldier_read",
-        "clergyman_read"
-      ],
-      "personsPresent": [
-        "holmes"
-      ]
-    },
-    "once": true,
-    "effects": [
-      {
-        "kind": "playBeat",
-        "beats": [
-          "The light was going, and Holmes had gone back to the window.",
-          "\"You did very well, Watson. Better than you know.\"",
-          "He asked me to describe any one of the some hundreds who had passed under the window since I began, one he had not pointed out. I could not: not one face.",
-          "\"Nor could I. Nor could any constable on any beat in London. We see what asks to be seen. A man who asks nothing of anybody, who dresses as the street dresses and walks as the street walks, might pass under this window every evening for a year and never once be looked at.\""
-        ]
-      },
-      {
-        "kind": "grantFact",
-        "person": "player",
-        "fact": "holmes_invisible_in_a_crowd",
-        "from": "holmes"
-      },
-      {
-        "kind": "setFlag",
-        "flag": "closing_heard"
-      }
-    ]
-  },
-  {
     "id": "soldier_verdict_right",
     "trigger": {
       "kind": "disclosed",
@@ -354,6 +250,10 @@
           "The old fellow at the kerb by the cab rank, just under the window: about sixty, in a decent coat too heavy for August; heels together, chin up; a stick in his right hand that he leans on more than he would wish.",
           "When he moves to let a perambulator by, the left leg swings stiff from the hip and comes down a little short, the knee hardly bending. His skin has gone to old leather under some hotter sun than ours, long ago, and his eyes go along the crowd low down, never at the faces."
         ]
+      },
+      {
+        "kind": "setFlag",
+        "flag": "soldier_looked_at"
       }
     ]
   },
@@ -381,6 +281,10 @@
         "beats": [
           "Through the glass, a faded campaign ribbon showed on the old fellow's coat, worn so long it had gone the colour of the cloth."
         ]
+      },
+      {
+        "kind": "setFlag",
+        "flag": "soldier_seen_through_glass"
       }
     ]
   },
@@ -412,7 +316,38 @@
         "kind": "playBeat",
         "as": "thought",
         "beats": [
-          "I had seen that bearing on a hundred parade grounds, and the ribbon settled it. He must be an old army man. I had better tell Holmes."
+          "I had served in Afghanistan beside men who wore their ribbons until they faded so. He was an old soldier, beyond a doubt. I had better tell Holmes."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "soldier_concluded_by_eye",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_soldier"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "wager_offered"
+      ],
+      "flagsNone": [
+        "soldier_read",
+        "soldier_seen_through_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "I had seen that bearing on a hundred parade grounds, and that leg in the base hospital at Peshawar, when I came back from Afghanistan. He must be an old soldier. I had better tell Holmes."
         ]
       }
     ]
@@ -793,6 +728,14 @@
         "beats": [
           "Through the glass, a faded campaign ribbon showed on the old fellow's coat, worn so long it had gone the colour of the cloth."
         ]
+      },
+      {
+        "kind": "setFlag",
+        "flag": "soldier_looked_at"
+      },
+      {
+        "kind": "setFlag",
+        "flag": "soldier_seen_through_glass"
       }
     ]
   },
@@ -827,7 +770,7 @@
         "kind": "playBeat",
         "as": "thought",
         "beats": [
-          "I had seen that bearing on a hundred parade grounds, and the ribbon settled it. He must be an old army man. I had better tell Holmes."
+          "I had served in Afghanistan beside men who wore their ribbons until they faded so. He was an old soldier, beyond a doubt. I had better tell Holmes."
         ]
       }
     ]
@@ -913,7 +856,7 @@
         "holmes"
       ],
       "flagsNone": [
-        "evening_over"
+        "bell_rung"
       ]
     },
     "once": false,
@@ -1219,39 +1162,110 @@
     ]
   },
   {
-    "id": "coda_won",
+    "id": "caller_described",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_caller"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "The man at our door: a good coat, dusty to the knee; a collar dark with sweat, though the evening had begun to cool. He looked up at our windows, and then at the bell."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "glass_on_caller",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "use",
+        "combine"
+      ],
+      "target": [
+        "opera_glass",
+        "street_caller"
+      ],
+      "secondary": [
+        "opera_glass",
+        "street_caller"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "giveItem",
+        "object": "opera_glass"
+      },
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "Through the glass I could see the hat going round in his hands, an inch at a time, by the brim."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "caller_seen_won",
     "trigger": {
       "kind": "flag",
-      "flag": "evening_over"
+      "flag": "caller_seen"
     },
     "when": {
       "flagsAll": [
         "wager_won"
+      ],
+      "personsPresent": [
+        "holmes"
       ]
     },
     "once": true,
     "effects": [
       {
         "kind": "playBeat",
+        "as": "scene",
         "beats": [
-          "Holmes took up the violin from its case, looked at it, and put it down again; and he kept his word until midnight, with the windows open on the street below."
+          "Holmes took up the violin from its case, looked at it, and put it down again.",
+          "\"And there,\" he said from the window, \"is a man who does not belong to the holiday at all.\"",
+          "I went and stood beside him. A heavy man of fifty or so, well dressed and wretchedly carried, was on the pavement below with his hat in his hand.",
+          "\"He has walked a very great distance today, and none of it for pleasure. He has passed our door three times since I have been standing here. Twice he has put his hand to the bell and taken it away again.\""
         ]
       },
       {
-        "kind": "endGame",
-        "ending": "prologue_end"
+        "kind": "revealObject",
+        "object": "street_caller"
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_caller_reading",
+        "from": "holmes",
+        "silent": true
       }
     ]
   },
   {
-    "id": "coda_lost",
+    "id": "caller_seen_lost",
     "trigger": {
       "kind": "flag",
-      "flag": "evening_over"
+      "flag": "caller_seen"
     },
     "when": {
       "flagsNone": [
         "wager_won"
+      ],
+      "personsPresent": [
+        "holmes"
       ]
     },
     "once": true,
@@ -1262,13 +1276,423 @@
       },
       {
         "kind": "playBeat",
+        "as": "scene",
         "beats": [
-          "Holmes took down his monograph on a hundred and forty tobaccos and laid it in my lap with great tenderness, and I read it, plates and all, with the windows open on the street, until it was quiet. It was the first time I had got past the first page."
+          "Holmes took down his monograph and laid it in my lap with great tenderness. I had got as far as the title when he spoke again.",
+          "\"And there,\" he said from the window, \"is a man who does not belong to the holiday at all.\"",
+          "I went and stood beside him. A heavy man of fifty or so, well dressed and wretchedly carried, was on the pavement below with his hat in his hand.",
+          "\"He has walked a very great distance today, and none of it for pleasure. He has passed our door three times since I have been standing here. Twice he has put his hand to the bell and taken it away again.\""
+        ]
+      },
+      {
+        "kind": "revealObject",
+        "object": "street_caller"
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_caller_reading",
+        "from": "holmes",
+        "silent": true
+      }
+    ]
+  },
+  {
+    "id": "door_bell",
+    "trigger": {
+      "kind": "flag",
+      "flag": "bell_rung"
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "notice",
+        "beats": [
+          "**The door bell** is ringing."
+        ]
+      },
+      {
+        "kind": "revealObject",
+        "object": "street_door"
+      }
+    ]
+  },
+  {
+    "id": "holmes_at_last",
+    "trigger": {
+      "kind": "flag",
+      "flag": "caller_shown_in"
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "\"At last,\" said Holmes."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hudson_is_first",
+    "trigger": {
+      "kind": "flag",
+      "flag": "caller_shown_in"
+    },
+    "when": {
+      "flagsAll": [
+        "door_tried"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "I was on my feet, but Mrs. Hudson was before me. I had got no further than the landing when I heard her open the street door below."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "caller_shown_in",
+    "trigger": {
+      "kind": "flag",
+      "flag": "caller_shown_in"
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "hideObject",
+        "object": "street_caller"
+      },
+      {
+        "kind": "summonPerson",
+        "person": "kemp"
+      },
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "Mrs. Hudson brought him up, and looked at his boots, and then at his face, and said nothing about the boots.",
+          "\"A gentleman to see you, Mr. Holmes,\" she said. \"He tells me it is a family matter, and that it will not wait.\"",
+          "Holmes had to offer him the basket chair twice before he would take it, and then he sat on the edge of it, gripping the brim of his hat until the knuckles whitened.",
+          "\"My name is Kemp,\" he said. \"Mr. Holmes, my daughter is gone.\"",
+          "Holmes drew up his chair. The holiday was still coming in at both windows, the barrel-organs and the laughing, and not one of us got up to shut it out.",
+          "It was, I believe, the last evening of that summer on which it did not occur to me to close them."
         ]
       },
       {
         "kind": "endGame",
         "ending": "prologue_end"
+      }
+    ]
+  },
+  {
+    "id": "door_tried",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "open",
+        "use"
+      ],
+      "target": [
+        "street_door"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "bell_rung"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "door_tried"
+      }
+    ]
+  },
+  {
+    "id": "shown_in_on_action",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "read",
+        "take",
+        "drop",
+        "open",
+        "close",
+        "use",
+        "combine",
+        "show",
+        "give",
+        "talk",
+        "move"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "bell_rung"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "caller_shown_in"
+      }
+    ]
+  },
+  {
+    "id": "shown_in_on_tick",
+    "trigger": {
+      "kind": "tick"
+    },
+    "when": {
+      "flagsAll": [
+        "bell_rung"
+      ],
+      "flagsNone": [
+        "caller_shown_in"
+      ]
+    },
+    "once": true,
+    "weight": 1,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "caller_shown_in"
+      }
+    ]
+  },
+  {
+    "id": "bell_on_action",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "read",
+        "take",
+        "drop",
+        "open",
+        "close",
+        "use",
+        "combine",
+        "show",
+        "give",
+        "talk",
+        "ask",
+        "deduce",
+        "move"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "caller_seen"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "bell_rung"
+      }
+    ]
+  },
+  {
+    "id": "bell_on_tick",
+    "trigger": {
+      "kind": "tick"
+    },
+    "when": {
+      "flagsAll": [
+        "caller_seen"
+      ],
+      "flagsNone": [
+        "bell_rung"
+      ]
+    },
+    "once": true,
+    "weight": 1,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "bell_rung"
+      }
+    ]
+  },
+  {
+    "id": "caller_on_action",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "read",
+        "take",
+        "drop",
+        "open",
+        "close",
+        "use",
+        "combine",
+        "show",
+        "give",
+        "talk",
+        "ask",
+        "deduce",
+        "move"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "closing_heard"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "caller_seen"
+      }
+    ]
+  },
+  {
+    "id": "caller_on_tick",
+    "trigger": {
+      "kind": "tick"
+    },
+    "when": {
+      "flagsAll": [
+        "closing_heard"
+      ],
+      "flagsNone": [
+        "caller_seen"
+      ]
+    },
+    "once": true,
+    "weight": 1,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "caller_seen"
+      }
+    ]
+  },
+  {
+    "id": "closing_on_action",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "take",
+        "drop",
+        "open",
+        "close",
+        "use",
+        "combine",
+        "show",
+        "give",
+        "talk",
+        "move"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "soldier_read",
+        "clergyman_read"
+      ],
+      "personsPresent": [
+        "holmes"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "closing_due"
+      }
+    ]
+  },
+  {
+    "id": "closing_won",
+    "trigger": {
+      "kind": "flag",
+      "flag": "closing_due"
+    },
+    "when": {
+      "flagsAll": [
+        "wager_won"
+      ],
+      "personsPresent": [
+        "holmes"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "The light was going, and Holmes had gone back to the window.",
+          "\"You did very well, Watson. Better than you know.\"",
+          "He asked me to describe any one of the some hundreds who had passed under the window since I began, one he had not pointed out. I could not: not one face.",
+          "\"Nor could I. Nor could any constable on any beat in London. We see what asks to be seen. A man who asks nothing of anybody, who dresses as the street dresses and walks as the street walks, might pass under this window every evening for a year and never once be looked at.\""
+        ]
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_invisible_in_a_crowd",
+        "from": "holmes",
+        "silent": true
+      },
+      {
+        "kind": "setFlag",
+        "flag": "closing_heard"
+      }
+    ]
+  },
+  {
+    "id": "closing_lost",
+    "trigger": {
+      "kind": "flag",
+      "flag": "closing_due"
+    },
+    "when": {
+      "flagsNone": [
+        "wager_won"
+      ],
+      "personsPresent": [
+        "holmes"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "The light was going, and Holmes had gone back to the window.",
+          "\"You lost, Watson, but you looked. It is more than most men do.\"",
+          "He asked me to describe any one of the some hundreds who had passed under the window since I began, one he had not pointed out. I could not: not one face.",
+          "\"Nor could I. Nor could any constable on any beat in London. We see what asks to be seen. A man who asks nothing of anybody, who dresses as the street dresses and walks as the street walks, might pass under this window every evening for a year and never once be looked at.\""
+        ]
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_invisible_in_a_crowd",
+        "from": "holmes",
+        "silent": true
+      },
+      {
+        "kind": "setFlag",
+        "flag": "closing_heard"
       }
     ]
   }

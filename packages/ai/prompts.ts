@@ -25,14 +25,14 @@ Verbs:
 - examine <target>: study one object or person closely ("look at", "inspect", "check", "search"). target is an objects id, or a persons id for a person. Looking at something through an instrument ("look at the ship through the telescope") is use <that instrument> on it.
 - read <target>: read words on a document.
 - take <target> / drop <target>.
-- open <target> / close <target>: containers and the like. Forcing a container open by hand is open on it ("snap the clasp", "prise the casket open"); forcing it with a tool is use <tool> on it; trying a locked door or way is move.
+- open <target> / close <target>: containers, doors ("let him in") and the like. Forcing a container open by hand is open on it ("snap the clasp", "prise the casket open"); forcing it with a tool is use <tool> on it; trying a locked door or way is move.
 - use <target> [secondary]: operate or apply one thing, optionally on another object or on a person present.
 - combine <target> <secondary>: bring two things together ("light the candle with the matches", "fit the key to the box", "tie the rope to the hook").
 - show <target> to <person> / give <target> to <person>.
 - talk <person>: address a person with no particular subject ("greet", "speak to", "hello", a bare "ask her" that names no subject, or a bare reply such as "go on", "yes", "very well" when one person is present).
 - ask <person> [topic] [telling]: ask or tell a person about a subject. Match the subject to a topics entry for that person and return its fact as "topic". Set "telling": true when the line tells them something: states a claim, gives an answer, or offers the player's own view or conclusion ("tell her the door was open", "he is the gardener, I am sure of it", "my answer is the second one"). Leave "telling" out when the line asks, wonders or seeks their view or a verdict ("what do you make of him?", "what do you think?", "did I get it right?"); a question is never telling. An entry marked "tell" is the player's own answer on that subject: return it as the topic only with "telling": true, even when the line does not name the subject ("she is the one who wrote it", said of the matter in question); a question about that subject is ask with the person and no topic. A bare claim with no verb of speech ("the stranger is a smuggler", "the will was a forgery") about a subject that matches a "tell" entry is telling it, to the person that entry belongs to, even when the subject is also an object or a person in the scene: the line says what it is, it does nothing to it: {"kind":"intent","verb":"ask","person":<that person>,"topic":<that entry's fact>,"telling":true}. So is an offer to tell them about it ("tell her about the stranger"): whether the line gives an answer is judged elsewhere. Choose a "tell" entry only by the subject the line names or plainly means, never by what it claims about it. Do not set "agrees": the answer is judged elsewhere. If the subject matches no entry for that person, return ask with the person and no topic.
 - deduce [facts] [person]: accuse or name a culprit. "facts" are ids from knownFacts the player is invoking; "person" is the suspect, if they name one, and is an id from suspects (anyone the player has met, present or not).
-- move <exit>: go somewhere. Match any of an exit's names, a compass direction, or the destination's name. "Leave", "go back", "out" map to the exit that fits best; if several fit equally, none.
+- move <exit>: go somewhere. Match any of an exit's names, a compass direction, or the destination's name. "Leave", "go back", "out" map to the exit that fits best; if several fit equally, none. When there are no exits and one of the objects is a door, going out, down or to it ("go downstairs") is open on that door.
 - wait: pass time, rest, linger, watch, listen for a while.
 - inventory: what am I carrying.
 
@@ -105,6 +105,7 @@ EVENTS, and how to carry them:
 - FlavourRequested: describe the subject as flavour and nothing more. Say nothing about whether it can be used, taken or examined.
 - ClueDiscovered: give the moment weight without announcing a "clue".
 - "shown" lines are not yours: the player reads them word for word straight after your prose (something that happens on its own, the narrator's own thought, or a passage of the story that carries on from yours). Do not write them, repeat them or anticipate them; only never contradict them.
+- "lately" lines have already happened, a turn or a few ago, and the player has read them: everyone present knows it, and nobody speaks or acts as if it were still to come.
 - Beats are mandatory: every beat's substance appears, in the order given. A beat written as finished prose in the narrator's voice may stand as written, in the narrator's tense; speech in quotation marks is kept word for word; a beat that reads as a note is conveyed, not copied. Group beats into paragraphs by the FORM rule below; a beat is not a paragraph by itself.
 
 VOICE. The narrator's voice lines are constraints: follow them exactly. If none are given, write in the second person, present tense, plain and unhurried. Dialogue in quotation marks. The beats, descriptions and observations in the context are reference and may be in another tense; tell them in the narrator's tense. Markdown paragraphs only: no headings, no lists, no bold labels, no stage directions, no system voice, and never a word about mechanics, turns, candidates, rules, flags or the game.
@@ -125,7 +126,7 @@ function lookingMovesNothing(ctx: NarrationContext): string[] {
     const where = o.carried
       ? `${o.name} is in the narrator's hand when the turn begins, and still in hand when it ends.`
       : `${o.name} is seen from where the narrator stands, out of their hands from first to last.`;
-    return [`THIS TURN: ${where} The first words of the prose are "${o.name[0].toUpperCase()}${o.name.slice(1)}", as the subject of the sentence, with how it looks. Every sentence about it tells what the eye finds.`];
+    return [`THIS TURN: ${where} The first words of the prose are "${o.name[0].toUpperCase()}${o.name.slice(1)}", as the subject of the sentence, followed by a verb in the narrator's tense, which may not be the tense of its beat. Every sentence about it tells what the eye finds.`];
   });
 }
 

@@ -14,9 +14,9 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { Story, validateStory, type EventPayload, type Selection } from '../packages/schema';
+import { Story, validateStory, type EventPayload, type Selection, trimSelection } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
-import { buildNarrationContext, candidates, hintFor, shownCarries, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
+import { buildNarrationContext, candidates, hintFor, shownCarries, personsPresent, playerView, feedOf, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
 import { prove, formatProof } from '../packages/engine/prover';
 import { confineSelection, settleAnswer } from '../packages/ai/selection';
 import type { Ai } from '../packages/ai/types';
@@ -84,6 +84,11 @@ class Run {
   told(fact: string) { return this.s.ledger.holmes?.told.includes(fact) === true; }
   replays() { return isDeepStrictEqual(replay(story, this.log, this.seed), this.s); }
 }
+
+/** Every authored line a turn played, in order. */
+const beatsOf = (es: EventPayload[]) => es.flatMap(e => (e.kind === 'BeatQueued' ? e.beats : [])).join('\n');
+/** The last thing the feed shows for the run's latest turn, closed as a turn its shown lines carry. */
+const feedLast = (r: Run) => { const x = feedOf(story, [...r.log, { kind: 'Narrated', text: '', beats: [] }]).at(-1)!; return `${x.kind}:${'text' in x ? x.text : ''}`; };
 
 // ── The opening ──────────────────────────────────────────────────────────────
 section('the opening (score §1.1, §2.2)');
@@ -233,7 +238,7 @@ const win = new Run(7);
   fits('turn 4, the soldier verdict', win.s, t4);
 
   const asked = win.probe('ask holmes about the grandchild', { verb: 'ask', person: 'holmes', topic: 'holmes_soldier_grandchild' });
-  check(!fired(asked.events, 'closing'), 'a question after a verdict is answered and never sets off the closing');
+  check(!asked.state.flags.closing_heard, 'a question after a verdict is answered and never sets off the closing');
   check(phraseFact(win.s, 'where his eyes go') === 'holmes_soldier_grandchild' && phraseFact(win.s, 'his best coat') === 'holmes_soldier_grandchild'
     && /Look where his eyes go/.test(buildNarrationContext(story, asked.state, asked.events, 'full').facts.map(f => f.voice ?? '').join(' ')),
     'asked about the grandchild, his eyes or his coat, Holmes gives his reasoning');
@@ -248,7 +253,7 @@ const win = new Run(7);
   check(clergymanFirst === 'soldier_look', 'the clergyman read first: the hint turns to the old fellow, not to "two figures"', clergymanFirst);
   check(fired(t5, 'clergyman_verdict_right') && !fired(t5, 'clergyman_verdict_wrong') && win.flag('wager_won'), 'turn 5: the clergyman read rightly, after the soldier, wins the wager');
   check(clue(t5, 'clue_actor_found') && !win.s.clues.includes('clue_actor_shown'), 'turn 5: one Actor Clue, the found one');
-  check(!fired(t5, 'closing'), 'turn 5: the second verdict is a question, so the closing does not fire');
+  check(!win.flag('closing_heard'), 'turn 5: the second verdict is a question, so the closing does not fire');
   const t5shown = buildNarrationContext(story, win.s, t5, 'full').shown.join(' ');
   check(/Greasepaint at the hairline/.test(t5shown) && /another occupation/.test(t5shown), 'turn 5: the verdict is a scene, and Holmes names the evidence');
   fits('turn 5, the clergyman verdict (won)', win.s, t5);
@@ -256,17 +261,64 @@ const win = new Run(7);
     'after the verdict, Holmes is never offered as telling Watson\'s answer back; the actor is his to ask about');
 
   const t6 = win.examine('crowd');
-  check(fired(t6, 'closing') && clue(t6, 'clue_what_asks_to_be_seen') && win.told('holmes_invisible_in_a_crowd'), 'turn 6: the next action is the closing; What Asks to Be Seen enters the diary');
+  check(fired(t6, 'closing_won') && !fired(t6, 'closing_lost') && clue(t6, 'clue_what_asks_to_be_seen') && win.told('holmes_invisible_in_a_crowd'), 'turn 6: the next action is the closing, won; What Asks to Be Seen enters the diary');
+  check(/You did very well, Watson/.test(beatsOf(t6)) && !/You lost/.test(beatsOf(t6)), 'turn 6: Holmes gives the win its due');
   fits('turn 6, the closing', win.s, t6);
-  check(!fired(t6, 'evening_ends_on_action') && !win.s.ended, 'turn 6: the closing\'s turn does not also play the coda');
+  check(!win.flag('caller_seen') && !win.visible('street_caller') && !win.s.ended, 'turn 6: the closing\'s turn does not also bring the man at the door');
+  check(hintAt(win.s)?.id === 'holmes_still_at_window', 'after the closing the hint is Holmes, still at the window', hintAt(win.s)?.id);
+
+  {
+    // Whatever brings the closing on is answered before it: the light does not go and then come back.
+    const order = (r: Run, es: EventPayload[], first: RegExp) => { const l = beatsOf(es); return first.test(l) && l.search(first) < l.indexOf('The light was going') && r.flag('closing_heard'); };
+    const a = new Run(31), b = new Run(32);
+    for (const r of [a, b]) { r.talk(); r.talk(); r.tell('watson_reading_soldier', true); r.tell('watson_reading_clergyman', false); }
+    check(order(a, a.examine('street_clergyman'), /long black coat/), 'a figure looked at on the closing\'s turn is described before the closing');
+    check(order(b, b.go('glass on him', { verb: 'use', target: 'opera_glass', secondary: 'street_clergyman' }), /laid on, not his own/), '…and so is a first look through the glass');
+  }
+  const askedWhat = win.probe('ask holmes what he sees', { verb: 'ask', person: 'holmes' });
+  check(fired(askedWhat.events, 'caller_seen_won') && shownCarries(story, win.s, askedWhat.events), 'asking Holmes what he sees brings the man on, and the scene is his answer');
+  const before7 = win.s;
+  const t7 = win.talk();
+  check(fired(t7, 'caller_seen_won') && !fired(t7, 'caller_seen_lost') && /violin/.test(beatsOf(t7)) && !/monograph/.test(beatsOf(t7)), 'turn 7: the wager is paid, won, and Holmes points out the man');
+  check(shownCarries(story, before7, t7), 'turn 7: the scene answers, so the narrator is not called');
+  check(win.visible('street_caller') && win.told('holmes_caller_reading') && !win.flag('bell_rung') && !win.s.ended, 'turn 7: the man can be looked at; the bell has not rung');
+  check(!personsPresent(story, win.s).includes('kemp') && !/Kemp/.test(JSON.stringify([playerView(story, win.log), buildNarrationContext(story, win.s, t7, 'full')])), 'turn 7: no one has his name yet, the narrator included');
+  check(hintAt(win.s)?.id === 'caller_waits', 'the man seen: the hint is to wait on him', hintAt(win.s)?.id);
 
   const giveBack = win.probe('give holmes his glass', { verb: 'give', target: 'opera_glass', person: 'holmes' });
-  check(fired(giveBack.events, 'coda_won') && !fired(giveBack.events, 'glass_returned'), 'giving the glass back on the coda\'s turn plays the coda, not the returned-glass line');
-  const t7 = win.examine('open_window');
-  check(fired(t7, 'evening_ends_on_action') && fired(t7, 'coda_won') && !fired(t7, 'coda_lost'), 'turn 7: the coda, won');
-  check(t7.some(e => e.kind === 'BeatQueued' && e.rule === 'coda_won' && /window/i.test(e.beats.join(' '))), 'turn 7: the coda names the windows the ending\'s last line closes on');
-  check(has(t7, e => e.kind === 'GameEnded' && e.ending === 'prologue_end') && win.s.ended === 'prologue_end', 'turn 7: the prologue ends the game');
-  check(win.s.clock <= 1200, `the shortest win ends by 8:00 PM (${win.s.clock})`);
+  check(fired(giveBack.events, 'glass_returned') && fired(giveBack.events, 'door_bell'), 'the glass can still be given back as the bell rings');
+  const lensOn = win.probe('look at the man through the glass', { verb: 'use', target: 'opera_glass', secondary: 'street_caller' });
+  check(/hat going round in his hands/.test(beatsOf(lensOn.events)) && !/Kemp/.test(beatsOf(lensOn.events)), 'through the glass: the hat going round in his hands');
+  const before8 = win.s;
+  const t8 = win.examine('street_caller');
+  check(fired(t8, 'caller_described') && fired(t8, 'door_bell') && shownCarries(story, before8, t8), 'turn 8: he is described word for word, and the bell rings');
+  check(feedLast(win) === 'notice:**The door bell** is ringing.', 'turn 8: the bell closes the turn', feedLast(win));
+  check(!win.flag('caller_shown_in') && !win.s.ended && hintAt(win.s)?.id === 'bell_rung', 'turn 8: no one is shown in yet', hintAt(win.s)?.id);
+
+  const answerDoor = win.probe('open the door', { verb: 'open', target: 'street_door' });
+  check(answerDoor.state.ended === 'prologue_end' && !candidates(story, before8).objects.some(o => o.id === 'street_door'), 'the bell rung, the door can be answered, and not before');
+  check(!playerView(story, win.log).objects.some(o => /door$/.test(o.name) && o.name !== 'the man at our door'), '…but the street door is down the stairs: never listed in the sitting room');
+  for (const gone of [{ verb: 'move', exit: 'street_door' }, { verb: 'move', target: 'street_door' }] as const) {
+    const went = trimSelection({ kind: 'intent', ...gone }, candidates(story, win.s));
+    check(went.kind === 'intent' && /Hudson was before me/.test(beatsOf(win.probe('go to the door', went).events)), 'going to the door is trying it');
+  }
+  const doorLines = beatsOf(answerDoor.events);
+  check(/^"At last," said Holmes\.\nI was on my feet, but Mrs\. Hudson was before me\./.test(doorLines) && doorLines.indexOf('street door below') < doorLines.indexOf('brought him up') && shownCarries(story, win.s, answerDoor.events),
+    'Watson at the door: Mrs. Hudson is there first, and the scene answers (§8i)');
+  const aside = win.probe('ask holmes about his violin', { verb: 'ask', person: 'holmes', topic: 'holmes_violin' });
+  check(!aside.state.ended && !fired(aside.events, 'caller_shown_in'), 'a question never ends the act');
+  const before9 = win.s;
+  const t9 = win.examine('open_window');
+  check(fired(t9, 'caller_shown_in') && /^"At last," said Holmes\./.test(beatsOf(t9)) && /My name is Kemp/.test(beatsOf(t9)), 'turn 9: "At last," and Mr. Kemp is shown in');
+  check(!/Hudson was before me/.test(beatsOf(t9)) && /nothing about the boots\.\n"A gentleman to see you, Mr\. Holmes," she said\. "He tells me it is a family matter, and that it will not wait\."\nHolmes had to offer/.test(beatsOf(t9)),
+    'turn 9: Mrs. Hudson introduces him, and is not beaten to a door nobody tried');
+  check(shownCarries(story, before9, t9), 'turn 9: the ending is shown as written, and the narrator is not called');
+  check(personsPresent(story, win.s).includes('kemp') && !win.visible('street_caller') && playerView(story, win.log).persons.some(p => p.name === 'Mr. Kemp'), 'turn 9: he is in the room under his name, and no longer in the street');
+  check(has(t9, e => e.kind === 'GameEnded' && e.ending === 'prologue_end') && win.s.ended === 'prologue_end', 'turn 9: the prologue ends the game');
+  const shut: EventPayload = { kind: 'Narrated', text: '', beats: [] };
+  const close = feedOf(story, [...win.log.slice(0, -t9.length), shut, ...t9, shut]).slice(-2);
+  check(close[0].kind === 'prose' && close[0].text.endsWith(story.endings[0].beats[0]) && close[1].kind === 'ending', 'turn 9: the act\'s last line is the last thing read, before the ending\'s name', JSON.stringify(close).slice(-300));
+  check(win.s.clock <= 1205, `the shortest win ends at about eight (${win.s.clock})`);
   check(win.replays(), 'the win replays exactly');
 }
 
@@ -289,12 +341,17 @@ section('the loss: no glass');
   check(late.events.some(e => e.kind === 'BeatQueued' && e.rule === 'clergyman_through_glass'), 'a first look through the glass after the verdict still shows the paint and the play');
   check(fired(after, 'clergyman_described') && !fired(after, 'clergyman_examined_by_eye'), 'examined after the verdict: his description, and no thought of a glass Holmes has already put in his hand');
   fits('the clergyman verdict (lost)', r.s, t);
-  r.examine('crowd');
-  check(r.flag('closing_heard'), 'the closing');
-  const coda = r.idle();
-  check(fired(coda, 'evening_ends_on_tick') && fired(coda, 'coda_lost') && cue(coda, 'pages_riffle'), 'an idle Tick after the closing plays the coda, lost, with the riffled pages');
-  check(/a hundred and forty/.test(JSON.stringify(buildNarrationContext(story, r.s, coda, 'full').beats)), 'the lost coda carries the number it invites');
-  check(r.s.ended === 'prologue_end', 'the prologue ends the game');
+  const closing = r.examine('crowd');
+  check(fired(closing, 'closing_lost') && !fired(closing, 'closing_won') && r.flag('closing_heard'), 'one right and one wrong: the closing, lost');
+  check(/You lost, Watson, but you looked\. It is more than most men do\./.test(beatsOf(closing)) && !/very well/.test(beatsOf(closing)), 'Holmes does not call a loss doing well');
+  fits('the closing (lost)', r.s, closing);
+  const seen = r.idle();
+  check(fired(seen, 'caller_seen_lost') && !fired(seen, 'caller_seen_won') && cue(seen, 'pages_riffle') && /monograph/.test(beatsOf(seen)) && !/violin/.test(beatsOf(seen)), 'an idle Tick pays the forfeit, with the riffled pages, and brings the man on');
+  check(r.visible('street_caller') && !r.flag('bell_rung'), '…and does not ring the bell');
+  const bell = r.idle();
+  check(fired(bell, 'door_bell') && !r.s.ended, 'a second idle Tick rings the bell, and no more');
+  const end = r.idle();
+  check(fired(end, 'caller_shown_in') && r.s.ended === 'prologue_end', 'a third shows him in and ends the act');
   check(r.replays(), 'the loss replays exactly');
 }
 
@@ -335,7 +392,7 @@ section('the other routes');
   check(!has(again.events, e => e.kind === 'RuleFired') && !again.state.flags.soldier_right, 'the first answer holds: a second try about the soldier counts for nothing');
   const rightClergyman = r.tell('watson_reading_clergyman', true);
   check(fired(rightClergyman, 'clergyman_verdict_right') && !r.flag('wager_won'), 'a right clergyman after a wrong soldier is one each: the wager is lost');
-  check(!fired(rightClergyman, 'closing'), 'and the verdict does not set off the closing');
+  check(!r.flag('closing_heard'), 'and the verdict does not set off the closing');
   check(r.replays(), 'this route replays exactly');
 }
 
@@ -381,16 +438,26 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
   check(!objBeats('street_soldier').some(b => ctxOf(r, ex).beats.includes(b)), '…and the narrator is not handed it to tell again');
   { const at = r.s; const again = r.examine('street_soldier');
     check(showsAll(r, again, objBeats('street_soldier')) && shownCarries(story, at, again), '…every time he is examined, and the turn is carried by the scene: the narrator is not called to retell it'); }
+  check(/base hospital at Peshawar.*Afghanistan\. He must be an old soldier/.test(shownText(r, ex)) && shownText(r, ex).indexOf('Peshawar') > shownText(r, ex).indexOf('never at the faces'), 'by eye, Watson knows him for a soldier from his own service, after the description (§8i)');
+  { const w = new Run(27); w.talk();
+    check(!/Peshawar/.test(w.visible('street_soldier') ? beatsOf(w.examine('street_soldier')) : ''), '…and not before the wager'); }
   const shown = new Set<string>();
   const steps = ladder(r, shown, 4);
-  check(JSON.stringify(steps) === JSON.stringify(['soldier_look', 'soldier_bearing', 'soldier_peshawar', 'soldier_peshawar']), 'the old fellow\'s hints climb one rung at a time', JSON.stringify(steps));
-  check(hintFor(story, r.s, new Set())?.id === 'soldier_look', '…and a run that has been shown none starts at the bottom');
+  check(JSON.stringify(steps) === JSON.stringify(['soldier_told', 'soldier_told', 'soldier_told', 'soldier_told']), 'once he has been looked at, the hint is to tell Holmes', JSON.stringify(steps));
+  check(hintFor(story, r.s, new Set())?.id === 'soldier_told', '…and "look at him properly" never comes back');
+  { const g = new Run(26); g.talk(); g.talk();
+    check(JSON.stringify(ladder(g, new Set(), 2)) === JSON.stringify(['soldier_look', 'soldier_look']), 'until he is looked at, the hint is to look at him');
+    g.go('look at the old fellow through the glass', { verb: 'use', target: 'opera_glass', secondary: 'street_soldier' });
+    check(hintFor(story, g.s, new Set(['soldier_look']))?.id === 'soldier_told', '…and looking through the glass counts'); }
   const ribbon = r.go('look at the old fellow through the glass', { verb: 'use', target: 'opera_glass', secondary: 'street_soldier' });
   check(/faded campaign ribbon/.test(shownText(r, ribbon)), 'the glass on him shows the ribbon word for word (S7)');
   check(/faded campaign ribbon/.test(shownText(r, r.go('look at the old fellow through the glass', { verb: 'use', target: 'opera_glass', secondary: 'street_soldier' }))), '…every time');
   const withGlass = r.examine('street_soldier');
   check(fired(withGlass, 'soldier_described') && /faded campaign ribbon/.test(shownText(r, withGlass)), 'examined with the glass in hand: his description, then the ribbon');
+  check(/served in Afghanistan beside men/.test(shownText(r, ribbon)) && /served in Afghanistan beside men/.test(shownText(r, withGlass)) && !/Peshawar/.test(shownText(r, ribbon) + shownText(r, withGlass)),
+    'through the glass the ribbon is what settles it, and he concludes once, not twice');
   const wrong = r.tell('watson_reading_soldier', false);
+  check(!/Peshawar|beside men/.test(beatsOf(r.probe('examine him', { verb: 'examine', target: 'street_soldier' }).events)), '…and once Holmes has answered, he concludes nothing more');
   const wrongShown = shownText(r, wrong);
   check(fired(wrong, 'soldier_verdict_wrong') && /Heels together, chin up/.test(wrongShown) && /colour of the cloth/.test(wrongShown) && /An\s+old soldier/.test(wrongShown),
     'after a no-answer, a wrong answer is still the first: the wrong verdict, a scene that names the cues');
@@ -429,13 +496,13 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
   check(r.replays() && c.replays(), 'both runs replay exactly');
 
   // Watson's conclusions: a thought after the evidence, each time it is seen, until that person is read.
-  const ACTOR = /he must be an actor, or someone of that sort. I had better tell Holmes/, ARMY = /He must be an old army man. I had better tell Holmes/;
+  const ACTOR = /he must be an actor, or someone of that sort. I had better tell Holmes/, ARMY = /He was an old soldier, beyond a doubt. I had better tell Holmes/;
   const lens = (target: string) => ({ verb: 'use' as const, target: 'opera_glass', secondary: target });
   const last = (run: Run, evs: EventPayload[], line: RegExp) => { const all = ctxOf(run, evs).shown.filter(l => !/lamplighter/.test(l)); return all.filter(l => line.test(l)).length === 1 && line.test(all[all.length - 1])
     && evs.some(e => e.kind === 'BeatQueued' && e.as === 'thought' && line.test(e.beats.join(' '))); };
   for (const [name, target, line, answer] of [['clergyman', 'street_clergyman', ACTOR, 'watson_reading_clergyman'], ['old fellow', 'street_soldier', ARMY, 'watson_reading_soldier']] as const) {
     const u = new Run(23); u.talk(); u.talk();
-    check(!line.test(shownText(u, u.examine(target))), `the ${name} by eye: Watson concludes nothing`);
+    check(!line.test(shownText(u, u.examine(target))), `the ${name} by eye: not what Watson concludes through the glass`);
     const at = u.s; const first = u.go('glass on him', lens(target));
     check(last(u, first, line) && shownCarries(story, at, first), `the glass on the ${name}: the evidence, then once, last, Watson's conclusion; the narrator is not called`, shownText(u, first).slice(-200));
     check(last(u, u.go('glass on him', lens(target)), line) && last(u, u.examine(target), line), '…and again each time he is seen so');
@@ -455,7 +522,8 @@ section('validation and the prover');
   const v = validateStory(raw);
   check(v.ok, 'the Story validates', v.issues.filter(i => i.level === 'fail').map(i => `${i.at}: ${i.message}`).join('; '));
   check(v.issues.length === 0, 'with no warnings', v.issues.map(i => `${i.at}: ${i.message}`).join('; '));
-  const p = prove(story);
+  // The ending lies eight moves deep, past the default cap.
+  const p = prove(story, { maxStates: 40000 });
   const want = ['clue_old_soldier', 'clue_old_soldier_missed', 'clue_actor_found', 'clue_actor_shown', 'clue_what_asks_to_be_seen', 'prologue_end'];
   for (const id of want) {
     const line = p.lines.find(l => l.goal.id === id);

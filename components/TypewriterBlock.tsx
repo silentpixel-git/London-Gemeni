@@ -6,6 +6,8 @@ interface TypewriterBlockProps {
   text: string;
   /** Called after each reveal step, once the new text is laid out (the feed follows the caret with it). */
   onProgress?: () => void;
+  /** Told when the text starts typing in and when it is all out. */
+  onTyping?: (typing: boolean) => void;
   marks?: Mark[];
   onMark?: (name: string) => void;
   /** Shown once the whole text is out (a scene's who-is-here line). */
@@ -19,6 +21,7 @@ const prefersReducedMotion = () =>
 export const TypewriterBlock: React.FC<TypewriterBlockProps> = ({
   text = "",
   onProgress,
+  onTyping,
   marks,
   onMark,
   after,
@@ -61,6 +64,13 @@ export const TypewriterBlock: React.FC<TypewriterBlockProps> = ({
       setDisplayedText('');
     }
   }, [text, displayedText]);
+
+  // Before paint, so nothing that waits for the text is drawn ahead of it. A block no longer typed is all out.
+  const typingIn = displayedText !== text;
+  useLayoutEffect(() => {
+    onTyping?.(typingIn);
+    return () => onTyping?.(false);
+  }, [typingIn, onTyping]);
 
   const handleSkip = () => {
     if (!window.getSelection()?.isCollapsed) return; // don't kill text selection

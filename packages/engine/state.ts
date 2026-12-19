@@ -51,6 +51,8 @@ export interface State {
   turnText: string;
   /** Queued beats this turn, consumed by the narration context. Cleared on TurnReceived/TickResolved. */
   beats: Array<{ beats: string[]; as?: BeatShown }>;
+  /** The authored notices so far (a bell, a knock), with the turn each was shown on. */
+  lately: Array<{ turn: number; text: string }>;
   /** Who this turn involved (Spoke, Shown, Given, FactDisclosed): only they hear its prose. Cleared like `beats`. */
   involved: Id[];
 }
@@ -94,6 +96,7 @@ export function initialState(story: Story, seed: number): State {
     ended: null,
     turnText: '',
     beats: [],
+    lately: [],
     involved: [],
   };
   return withMet(story, s);
@@ -177,7 +180,10 @@ export function apply(story: Story, s: State, e: EventPayload): State {
       // FactLearned right after this Event, so here they only leave the queue (ADR-0005).
       return withMet(story, { ...s, act: act.id, location: act.anchorLocation, clock: act.startClockMinutes, persons, pendingGrants: [] });
     }
-    case 'BeatQueued': return { ...s, beats: [...s.beats, { beats: e.beats, ...(e.as ? { as: e.as } : {}) }] };
+    case 'BeatQueued': return {
+      ...s, beats: [...s.beats, { beats: e.beats, ...(e.as ? { as: e.as } : {}) }],
+      ...(e.as === 'notice' ? { lately: [...s.lately, ...e.beats.map(text => ({ turn: s.turn, text }))] } : {}),
+    };
     case 'Narrated': {
       // A turn its shown lines carried: what was heard is the scene. A quiet Tick's closing row: nothing was said.
       const text = e.text.trim() ? e.text : s.beats.flatMap(b => (b.as === 'scene' ? b.beats : [])).join('\n\n');
