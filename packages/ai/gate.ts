@@ -107,7 +107,7 @@ export function gateNarration(ctx: NarrationContext, result: NarrationResult, un
 
 /** Words of six or more in a row that a sentence shares with a shown line are an echo of it. */
 const ECHO_RUN = 6;
-const wordsOf = (text: string) => text.toLowerCase().replace(/[’']/g, '').match(/[a-z]+/g) ?? [];
+const wordsOf = (text: string): string[] => text.toLowerCase().replace(/[’']/g, '').match(/[a-z]+/g) ?? [];
 const runsOf = (text: string) => { const w = wordsOf(text); return w.slice(0, Math.max(0, w.length - ECHO_RUN + 1)).map((_, i) => w.slice(i, i + ECHO_RUN).join(' ')); };
 const ABBREVIATION = /\b(mr|mrs|ms|dr|st|mme|messrs|rev|capt|col|gen|lt|sgt|no|vol|ch|p|pp|viz|cf|etc)\.$/i;
 
@@ -219,6 +219,51 @@ function sentencesOf(para: string): string[] {
   }
   if (start < para.length) out.push(para.slice(start));
   return out;
+}
+
+/** Events that put a thing somewhere: a turn with one of these may say so. */
+const MOVES = new Set<string>(['Taken', 'Dropped', 'Given', 'ObjectPlaced']);
+
+/** Whether the narrator ("I", "you", "we") picks up or puts down the thing called `noun`, or, when it is not `carried`, has it in hand. */
+function handles(sentence: string, noun: string, carried: boolean): boolean {
+  const said = sentence.replace(/["“][^"”]*["”]?/g, ' ');
+  const it = `(?:it|(?:[\\w’'-]+ ){0,4}${noun.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\b`;
+  const acts = [
+    `(?:pick|took|take|taking|lift)(?:ed|ing)? up ${it}`,
+    `(?:pick|took|take|taking)(?:ed|ing)? ${it} (?:up|from|off|in(?:to)? my|in(?:to)? your)\\b`,
+    `lift(?:ed|ing)? ${it}`,
+    `reach(?:ed|ing)? (?:out )?for ${it}`,
+    `(?:set|setting|put|putting|lay|laid|laying|place|placed|placing|lower|lowered|lowering) ${it} (?:back|aside|upon|on|down(?! to))\\b`,
+    `(?:set|setting|put|putting|laid|laying) down ${it}`,
+    ...(carried ? [] : [`(?:turn|weigh|held|hold)(?:ed|ing)? ${it}[^.;]{0,30}\\b(?:hands?|fingers|palm)`]),
+  ];
+  // The narrator is who does it: nobody else is named between, and it is not something left undone.
+  const gap = "((?:(?!\\b(?:he|she|they|not|never|without)\\b|n['’]t\\b|\\b[A-Z][a-z])[^.;])*?)";
+  return new RegExp(`\\b(?:I|[Yy]ou|[Ww]e)\\b${gap}\\b(?:${acts.join('|')})`).test(said);
+}
+
+/**
+ * The prose of a turn that examines something, without the sentences in which the narrator picks the thing up or
+ * puts it down: the engine moved nothing, so the inventory would contradict them. The prompt says so and is not
+ * always heeded. Null when such a sentence cannot simply go, being all there is or carrying the description the
+ * beats require; the caller narrates again. A thing some Event did move, or a beat itself handles, is not judged.
+ */
+export function withoutHandling(prose: string, ctx: NarrationContext): string | null {
+  const still = ctx.events.flatMap(e => {
+    const o = e.kind === 'Examined' ? ctx.objectsVisible.find(x => x.id === e.object) : undefined;
+    if (!o || ctx.events.some(m => MOVES.has(m.kind) && 'object' in m && m.object === o.id)) return [];
+    return [{ noun: o.name.split(' ').at(-1)!, carried: !!o.carried }];
+  });
+  const wrong = (sentence: string) => still.some(o => handles(sentence, o.noun, o.carried));
+  if (ctx.beats.some(wrong)) return prose;
+  const paras = prose.split(/\n\s*\n/).map(sentencesOf);
+  const dropped = paras.flat().filter(wrong);
+  if (!dropped.length) return prose;
+  const kept = paras.map(p => p.filter(s => !wrong(s)).join(' ').trim()).filter(Boolean).join('\n\n');
+  const told = new Set(wordsOf(ctx.beats.join(' ')).filter(w => w.length > 3));
+  const left = new Set(wordsOf(kept));
+  const lost = new Set(wordsOf(dropped.join(' ')).filter(w => told.has(w) && !left.has(w)));
+  return kept && lost.size < 3 ? kept : null;
 }
 
 /**
