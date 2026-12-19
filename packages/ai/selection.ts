@@ -6,6 +6,9 @@
 import type { Ai } from './types.js';
 import { Verb, inCandidateSet, sharesTopicWord, topicWords, trimSelection, type CandidateSet, type NarrationContext, type NarrationResult, type Selection } from '../schema/index.js';
 
+/** Between who presses for an answer and the question they put: withQuestion (gate.ts) reads it back. */
+export const PRESSES = ' presses for an answer: ';
+
 /**
  * The Selection without stray words (trimSelection), or none when it names something the set
  * does not hold. Given the player's line, an ask keeps its topic only when the line shares a word
@@ -126,7 +129,7 @@ export async function settleAnswer(sel: Selection, set: CandidateSet, text: stri
   if (verdict === null) return unjudged();
   if (verdict === 'unanswered') {
     const who = set.persons.find(p => p.id === person)?.name ?? 'they';
-    return { kind: 'none', reason: `${who} presses for an answer${question ? `: ${question}` : '; that was not one yet'}`, inWorld: true };
+    return { kind: 'none', reason: question ? `${who}${PRESSES}${question}` : `${who} presses for an answer; that was not one yet`, inWorld: true };
   }
   return { ...intent, person, topic, agrees: verdict === 'right' };
 }

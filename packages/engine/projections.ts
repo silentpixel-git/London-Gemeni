@@ -157,7 +157,9 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
 
 /**
  * Whether what a turn shows word for word carries all of it, so the narrator would only retell it: something was
- * examined, each thing examined has its whole description among the shown lines, and nothing else happened that
+ * examined, each thing examined has its whole description among the shown lines (or something was used or
+ * taken, or the player told someone something, and a "scene" answers it: the scene, or the notice of a thing taken,
+ * tells the act as well), and nothing else happened that
  * is the narrator's to tell (no beat to tell, no Fact said, no move, no miss). Bookkeeping (a Rule fired, a flag, a
  * cue, the clock) is not news, and nor is a placement that leaves a thing where `before` had it (a Rule giving
  * the player what they already hold). Nor may anyone come or go on their schedule meanwhile. The server does not
@@ -169,13 +171,20 @@ export function shownCarries(story: Story, before: State, turnEvents: EventPaylo
     const beats = story.objects.find(o => o.id === id)?.beats ?? story.persons.find(p => p.id === id)?.beats ?? [];
     return beats.length > 0 && beats.every(b => shown.includes(b));
   };
-  let examined = false;
+  const scene = turnEvents.some(e => e.kind === 'BeatQueued' && e.as === 'scene');
+  const answered = scene && turnEvents.some(e => e.kind === 'Used' || e.kind === 'Combined' || e.kind === 'Taken' || (e.kind === 'FactDisclosed' && e.from === 'player' && !e.silent));
+  let examined = answered;
   for (const e of turnEvents) {
     switch (e.kind) {
       case 'TurnReceived': case 'IntentSelected': case 'RuleFired': case 'FlagSet': case 'CuePlayed': case 'ClockAdvanced': continue;
       case 'BeatQueued': if (e.as) continue; return false;
+      case 'Used': case 'Combined': case 'Taken': case 'ClueDiscovered': case 'DispositionChanged': if (!answered) return false; continue;
+      case 'Spoke': if (!answered || e.greeting) return false; continue;
+      case 'FactDisclosed': if (!answered || (e.to === 'player' && !e.silent)) return false; continue;
+      case 'FactLearned': if (!answered || (e.person === 'player' && !e.silent)) return false; continue;
       case 'Examined': if (!described(e.object)) return false; examined = true; continue;
       case 'ObjectPlaced': {
+        if (answered) continue;
         const was = before.objects[e.object];
         if (was && JSON.stringify(was.placement) === JSON.stringify(e.placement) && (e.hidden === undefined || e.hidden === was.hidden)) continue;
         return false;

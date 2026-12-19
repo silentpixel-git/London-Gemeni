@@ -124,7 +124,7 @@ function parseJson(text: string): unknown {
  * The decoded value of the top-level "prose" string in partial JSON, as far as
  * it has arrived. Stops before an incomplete escape so a later call extends it.
  */
-function proseSoFar(json: string): string {
+export function proseSoFar(json: string): string {
   const key = /"prose"\s*:\s*"/.exec(json);
   if (!key) return '';
   let out = '';
@@ -145,14 +145,15 @@ function proseSoFar(json: string): string {
     out += ({ n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' } as Record<string, string>)[n] ?? n;
     i += 2;
   }
-  return plainProse(out);
+  return plainProse(out.replace(/\\+(u[0-9a-f]{0,3})?$/i, ''));
 }
 
 /**
  * Prose has no use for a backslash. The model sometimes copies a context string's JSON escapes into its own
- * JSON, escaping a quotation mark twice, and the decoded prose then shows \" to the player. Dropping every
+ * JSON, escaping a quotation mark twice, and the decoded prose then shows \" or \u201c to the player. A code becomes
+ * its character; dropping every other
  * backslash also holds when a stream chunk ends between the backslash and its quotation mark.
  */
-function plainProse(text: string): string {
-  return text.replace(/\\/g, '');
+export function plainProse(text: string): string {
+  return text.replace(/\\+u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))).replace(/\\/g, '');
 }

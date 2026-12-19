@@ -385,6 +385,39 @@
     ]
   },
   {
+    "id": "soldier_concluded_examined",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_soldier"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "wager_offered"
+      ],
+      "flagsNone": [
+        "soldier_read"
+      ],
+      "hasItems": [
+        "opera_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "I had seen that bearing on a hundred parade grounds, and the ribbon settled it. He must be an old army man. I had better tell Holmes."
+        ]
+      }
+    ]
+  },
+  {
     "id": "clergyman_described",
     "trigger": {
       "kind": "action",
@@ -447,6 +480,43 @@
     ]
   },
   {
+    "id": "clergyman_concluded_again",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "use",
+        "combine"
+      ],
+      "target": [
+        "opera_glass",
+        "street_clergyman"
+      ],
+      "secondary": [
+        "opera_glass",
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "wager_offered",
+        "clergyman_seen_through_glass"
+      ],
+      "flagsNone": [
+        "clergyman_read"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "Paint at the hairline, and a part to be got by heart. This was no clergyman: he must be an actor, or someone of that sort. I had better tell Holmes."
+        ]
+      }
+    ]
+  },
+  {
     "id": "glass_on_clergyman",
     "trigger": {
       "kind": "action",
@@ -499,6 +569,40 @@
           "Through Holmes's opera glass I looked across the street at the clergyman.",
           "His face had been wiped in a hurry and not quite clean: along his hairline, beside the ear, the cloth had missed a line of colour, laid on, not his own, and too even to be dirt.",
           "And the book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_concluded_examined",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "wager_offered",
+        "clergyman_seen_through_glass"
+      ],
+      "flagsNone": [
+        "clergyman_read"
+      ],
+      "hasItems": [
+        "opera_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "Paint at the hairline, and a part to be got by heart. This was no clergyman: he must be an actor, or someone of that sort. I had better tell Holmes."
         ]
       }
     ]
@@ -577,6 +681,31 @@
           "Through Holmes's opera glass I looked across the street at the clergyman.",
           "His face had been wiped in a hurry and not quite clean: along his hairline, beside the ear, the cloth had missed a line of colour, laid on, not his own, and too even to be dirt.",
           "And the book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_concluded",
+    "trigger": {
+      "kind": "flag",
+      "flag": "clergyman_seen_through_glass"
+    },
+    "when": {
+      "flagsAll": [
+        "wager_offered"
+      ],
+      "flagsNone": [
+        "clergyman_read"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "Paint at the hairline, and a part to be got by heart. This was no clergyman: he must be an actor, or someone of that sort. I had better tell Holmes."
         ]
       }
     ]
@@ -663,6 +792,42 @@
         "as": "scene",
         "beats": [
           "Through the glass, a faded campaign ribbon showed on the old fellow's coat, worn so long it had gone the colour of the cloth."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "soldier_concluded",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "use",
+        "combine"
+      ],
+      "target": [
+        "opera_glass",
+        "street_soldier"
+      ],
+      "secondary": [
+        "opera_glass",
+        "street_soldier"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "wager_offered"
+      ],
+      "flagsNone": [
+        "soldier_read"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "I had seen that bearing on a hundred parade grounds, and the ribbon settled it. He must be an old army man. I had better tell Holmes."
         ]
       }
     ]
