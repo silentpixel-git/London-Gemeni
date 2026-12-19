@@ -16,7 +16,8 @@ import { cssEase, EASE_IN_OUT } from './components/motionTokens';
 import { SupabaseProvider, useSupabase } from './components/SupabaseProvider';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Notification } from './components/Notification';
-import { Sidebar } from './components/Sidebar';
+import { Sidebar, DESK_QUERY } from './components/Sidebar';
+import { AccountMenu } from './components/AccountMenu';
 import { Header } from './components/Header';
 import { NarrativeFeed } from './components/NarrativeFeed';
 import { CommandInput } from './components/CommandInput';
@@ -29,12 +30,6 @@ import { useInvestigation } from './hooks/useInvestigation';
 import { useAppearance } from './hooks/gameState/useAppearance';
 import { suggestionsFor } from './services/viewFormat';
 import { useAudio } from './hooks/useAudio';
-
-// The `desk` breakpoint (tailwind.config.js) — the width at or above which the
-// Sidebar docks beside the game instead of sliding over it as a drawer, as in
-// the prototype. Matching the CSS query rather than reading innerWidth keeps
-// this in step with the `desk:` classes on the Sidebar itself.
-const DESK_QUERY = '(min-width: 901px)';
 
 const sumTotals = (t: Record<DiaryTab, number>) => t.evidence + t.persons + t.documents;
 
@@ -69,6 +64,9 @@ const AppContent: React.FC = () => {
 
   const inv = useInvestigation({ userId: isAuthReady ? user?.id ?? null : null });
   const view = inv.view;
+  // Nothing to show yet, but something is coming: signing in, resuming the last investigation, or opening a new
+  // one. Auth ready without a user means there is no backend to wait for.
+  const isGameLoading = !view && (!isAuthReady || (!!user && !inv.isReady) || inv.isBusy);
   const appearance = useAppearance({ user, userProfile, clock: view?.clock });
 
   // Ambient bed from what the player can see; one-shots from the latest turn's cues.
@@ -238,6 +236,20 @@ const AppContent: React.FC = () => {
         onClose={() => { if (!window.matchMedia(DESK_QUERY).matches) setIsSidebarOpen(false); }}
         onPrefill={prefillCommand}
         view={view}
+        isLoading={isGameLoading}
+      />
+
+      <AccountMenu
+        isSidebarOpen={isSidebarOpen}
+        // A signed-in player's name arrives with the profile, after the session.
+        isLoading={!isAuthReady || (!!user && !isGuest && !userProfile && !isNewUser)}
+        appearance={appearance}
+        user={isGuest ? null : user}
+        userProfile={userProfile}
+        onOpenInvestigations={openInvestigations}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onOpenEditProfile={handleOpenEditProfile}
+        onLogout={logout}
       />
 
       <div className="flex-1 flex flex-col h-full relative w-full min-w-0">
@@ -245,19 +257,13 @@ const AppContent: React.FC = () => {
           isSidebarOpen={isSidebarOpen}
           onToggleSidebar={toggleSidebar}
           engineOk={inv.engineOk}
-          appearance={appearance}
-          user={isGuest ? null : user}
-          userProfile={userProfile}
-          onOpenInvestigations={openInvestigations}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
-          onOpenEditProfile={handleOpenEditProfile}
-          onLogout={logout}
           onOpenDiary={openDiary}
           diaryUnreadCount={diaryUnreadCount}
         />
 
         <NarrativeFeed
           history={history}
+          isLoading={isGameLoading}
           scrollRef={scrollRef}
           dockRef={dockRef}
           narrator={view?.narrator ?? null}
