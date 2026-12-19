@@ -318,6 +318,28 @@ check('gate rejects twice: falls back to the Beats then the engine line, no Obse
   always.done?.narrated.text === `${fallbackBeats.join(' ')} You look around.` && fallbackBeats.length > 0 && always.done?.observations.length === 0,
   always.done?.narrated.text);
 
+// ── Looking moves nothing ───────────────────────────────────────────────────
+{
+  const examine = async (...replies: string[]) => {
+    let asked = 0;
+    const narrator: TurnDeps['ai'] = { select: async () => ({ kind: 'intent', verb: 'examine', target: 'mat' }), narrate: async function* () {
+      yield { kind: 'done' as const, result: { prose: replies[Math.min(asked++, replies.length - 1)], observations: [] } };
+    } };
+    const s = memoryStore();
+    const st = await post({ start: { storyId: 'toy', name: 'QA looking' } }, { store: s, ai: { ...narrator, narrate: async function* () { yield { kind: 'done' as const, result: { prose: 'You arrive.', observations: [] } }; } } });
+    const r = await post({ investigationId: st.turn?.investigationId, text: 'examine mat' }, { store: s, ai: narrator });
+    return { text: r.done?.narrated.text as string, asked };
+  };
+  const GOOD = 'The doormat was coir, frayed at one corner, with nothing underneath but dust.';
+  const BAD = 'I picked up the doormat, coir, frayed at one corner, with nothing underneath but dust.';
+  const dropped = await examine(`${GOOD} I picked it up and shook it.`);
+  check('looking: a sentence that picks the thing up is dropped, with no second call', dropped.text === GOOD && dropped.asked === 1, JSON.stringify(dropped));
+  const retried = await examine(BAD, GOOD);
+  check('looking: when that sentence carries the description, the narrator is asked once more', retried.text === GOOD && retried.asked === 2, JSON.stringify(retried));
+  const twice = await examine(BAD);
+  check('looking: wrong twice, the fallback prose still gives the description', twice.asked === 2 && twice.text.startsWith('Coir, frayed at one corner') && !/picked/.test(twice.text), JSON.stringify(twice));
+}
+
 // ── A quiet Tick ────────────────────────────────────────────────────────────
 
 {

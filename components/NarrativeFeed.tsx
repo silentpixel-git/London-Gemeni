@@ -5,7 +5,8 @@
  * Renders the title lockup and the feed: the player's lines, the narrated
  * prose under its scene and act headers (a scene entry closes on who is
  * here and what lies here), the world's events and the narrator's thoughts
- * shown word for word, hints, and an ending, each a feed block.
+ * shown word for word, hints, and an ending, each a feed block; and a turn's
+ * notices (a thing picked up, a person come or gone, a lock opened).
  */
 
 import React, { useRef } from 'react';
@@ -84,6 +85,19 @@ function Thought({ text, label }: { text: string; label?: string }) {
   );
 }
 
+type Notice = Extract<FeedItem, { kind: 'notice' }>;
+
+/** What happened, a short line each, its key words in the accent. */
+const Notices = ({ items }: { items: Notice[] }) => (
+  <div className="grid gap-[0.45em] font-sans text-[17px] leading-[1.55] text-lb-primary">
+    {items.map((n, i) => (
+      <p key={i} className="m-0">
+        {curlQuotes(n.text).split('**').map((part, j) => j % 2 ? <b key={j} className="font-bold text-lb-accent-ink">{part}</b> : part)}
+      </p>
+    ))}
+  </div>
+);
+
 type Scene = { location?: string; clock?: number; act?: { id: number; name: string; dateLabel: string } };
 
 /**
@@ -161,13 +175,20 @@ export function NarrativeFeed({
   history.forEach((item, i) => {
     if (item.kind !== 'prose' || !item.here) return;
     let j = i;
-    const follows = (x: FeedItem) => (x.kind === 'world' || x.kind === 'thought' || (x.kind === 'prose' && x.shown)) && !x.alone;
+    const follows = (x: FeedItem) => (x.kind === 'world' || x.kind === 'thought' || x.kind === 'notice' || (x.kind === 'prose' && x.shown)) && !x.alone;
     while (j + 1 < history.length && follows(history[j + 1])) j++;
     hereAt.set(j, item.here);
   });
   const hereLine = (i: number) => {
     const h = hereAt.get(i);
     return h ? <HereLine persons={h.persons} objects={h.objects} onPrefill={onPrefill} /> : null;
+  };
+
+  // A turn's notices belong to the block they follow: below prose still typing in, they wait for its last word.
+  const noticesAfter = (i: number): Notice[] => {
+    const run: Notice[] = [];
+    for (let x = history[i + 1]; x?.kind === 'notice' && !x.alone; x = history[i + 1 + run.length]) run.push(x);
+    return run;
   };
 
   return (
@@ -235,11 +256,38 @@ export function NarrativeFeed({
             );
           }
 
+          if (item.kind === 'notice') {
+            const prev = history[index - 1];
+            let head = index - 1;
+            while (history[head]?.kind === 'notice') head--;
+            if (!item.alone && history[head]?.kind === 'prose') return null; // drawn with that prose
+            const gap = prev?.kind === 'player' ? '' : prev?.kind === 'notice' ? 'mt-[0.45em]' : item.alone ? 'mt-12 desk:mt-14' : 'mt-[1.2em]';
+            return (
+              <motion.div key={index} initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DUR_PANEL, ease: EASE_OUT }} className={`${gap} text-[18px]`}>
+                <Notices items={[item]} />
+                {hereLine(index)}
+              </motion.div>
+            );
+          }
+
           const text = item.kind === 'ending' ? `**${item.name}**` : item.text;
           const scene: Scene = item.kind === 'prose' ? item : {};
           if (!text && !scene.act && !scene.location) return null;
           const marks = item.kind === 'prose' ? item.marks : undefined;
-          const here = hereLine(index);
+          const notices = item.kind === 'prose' ? noticesAfter(index) : [];
+          const latest = index + notices.length === history.length - 1;
+          const here = (
+            <>
+              {notices.length > 0 && (
+                <motion.div initial={!latest ? false : reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: DUR_PANEL, ease: EASE_OUT }} className="mt-[1.2em]">
+                  <Notices items={notices} />
+                </motion.div>
+              )}
+              {hereLine(index + notices.length)}
+            </>
+          );
           // Prose that answers no line of the player's (the world moving on its own, a closed turn's coda) is its own
           // moment: a turn's gap above it, as a player's line has.
           // A passage of the story shown after the narrator's prose carries on the same turn: a paragraph's gap. Straight
@@ -250,7 +298,7 @@ export function NarrativeFeed({
           return (
             <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={ownMoment ? 'mt-12 desk:mt-14' : continues ? 'mt-[1.2em]' : undefined}>
               <SceneHeader location={scene.location} clock={scene.clock} act={scene.act} first={index === 0} />
-              {index === history.length - 1
+              {latest
                 ? <TypewriterBlock text={text} onProgress={follow} marks={marks} onMark={examine} after={here} />
                 : <><StoryRenderer text={text} marks={marks} onMark={examine} />{here}</>}
             </motion.div>

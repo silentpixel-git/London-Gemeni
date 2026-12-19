@@ -8,7 +8,7 @@ import { Story } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
 import { buildNarrationContext, initialState, resolveTurn, tick } from '../packages/engine';
 import { fixedRng } from '../packages/engine/rng';
-import { gateNarration, ParagraphStream, paragraphed, withoutShown } from '../packages/ai/gate';
+import { gateNarration, ParagraphStream, paragraphed, withoutHandling, withoutShown } from '../packages/ai/gate';
 
 const raw = loadStoryDir(join('packages', 'schema', 'fixtures', 'toy')) as Record<string, unknown>;
 raw.narrator = { name: 'Inspector Marsh', aliases: ['the inspector'], voice: ['first person, past tense'] };
@@ -93,6 +93,39 @@ check(!verdict('It had been ten days since the light failed.').ok, 'a spelled nu
     'a line the narrator was given to say (a beat, a Fact\'s voice) is not an echo, even when a thought repeats it');
   const spaced = 'One line.\nAnother line.';
   check(withoutShown(spaced, [L]) === spaced, 'nothing echoes: the prose is returned exactly, spacing and all');
+}
+
+// ── Looking moves nothing ────────────────────────────────────────────────────
+// Sentences the live narrator wrote over an examined thing (Act 0's opera glass).
+{
+  const DESC = "Holmes's opera glass: a small French glass with good lenses, its brass worn bright with use.";
+  const look = (carried: boolean, events: typeof ctx.events = []) => ({ ...ctx, beats: [DESC], facts: [],
+    objectsVisible: [{ id: 'opera_glass', name: "Holmes's opera glass", ...(carried ? { carried: true } : {}) }],
+    events: [{ kind: 'Examined' as const, object: 'opera_glass' }, ...events] });
+  const FINE = "Holmes's opera glass lay upon the table, a small French glass with good lenses, its brass worn bright with use.";
+  for (const bad of [
+    'I picked it up, noting the fine polish of the metal and the slight scuff upon the leather barrel.',
+    'I took it up to satisfy myself upon the grain and mounting of the metal.',
+    'I picked it from the table where it lay, noting the quality of the glass.',
+    'I lifted it to study the two figures he had set before me.',
+    'I reached for the glass.',
+    'I turned it over in my hands, noting the steady weight.',
+  ]) check(withoutHandling(`${FINE} ${bad} Holmes waited.`, look(false)) === `${FINE} Holmes waited.`, `not held, the sentence that handles it goes: "${bad.slice(0, 34)}..."`, JSON.stringify(withoutHandling(`${FINE} ${bad} Holmes waited.`, look(false))));
+  check(withoutHandling(`${FINE} I turned it over in my hand.`, look(true)) === `${FINE} I turned it over in my hand.`, 'held, it may be turned in the hand');
+  check(withoutHandling(`${FINE} I laid it down upon the table.`, look(true)) === FINE, 'held, it is not put down');
+  check(withoutHandling("I picked up Holmes's opera glass, a small French glass with good lenses, its brass worn bright with use.", look(true)) === null,
+    'the whole reply is the mistake: nothing can be kept');
+  check(withoutHandling("I picked up Holmes's opera glass, a small French glass with good lenses, its brass worn bright with use. Holmes waited.", look(false)) === null,
+    'a sentence that also carries the description is never dropped in silence');
+  for (const fine of [
+    'I turned it over in my mind.', 'I took it for a Paris make.', 'I put it down to long use.', 'I did not pick it up.', 'I took up my pipe.',
+    'Holmes picked it up and set it down again.', '"I picked it up in Paris," said Holmes.',
+  ]) check(withoutHandling(`${FINE} ${fine}`, look(false)) === `${FINE} ${fine}`, `left alone: ${fine}`, JSON.stringify(withoutHandling(`${FINE} ${fine}`, look(false))));
+  const taken = look(true, [{ kind: 'Taken', object: 'opera_glass' }]);
+  check(withoutHandling(`${FINE} I picked it up.`, taken) === `${FINE} I picked it up.`, 'a turn that does move it may say so');
+  const authored = { ...look(false), beats: [DESC, 'I picked it up and put it to my eye.'] };
+  check(withoutHandling(`${FINE} I picked it up and put it to my eye.`, authored) === `${FINE} I picked it up and put it to my eye.`, 'a beat that handles it is the Story\'s to say');
+  check(withoutHandling('I picked it up.', { ...look(false), events: [] }) === 'I picked it up.', 'only a turn that examines something is judged');
 }
 
 // ── Paragraphs ───────────────────────────────────────────────────────────────

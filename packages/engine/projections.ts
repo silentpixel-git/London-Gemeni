@@ -189,6 +189,9 @@ export function shownCarries(story: Story, before: State, turnEvents: EventPaylo
   return after.location === before.location && personsPresent(story, after).join() === personsPresent(story, before).join();
 }
 
+/** A thing's name with its article, unless it has one or is a proper name. */
+export const withThe = (n: string) => /^(the|a|an)\s/i.test(n) || /^\p{Lu}/u.test(n) ? n : `the ${n}`;
+
 /**
  * The prose a turn falls back to when narration cannot be had: its authored
  * Beats first, then one plain second-person line per Event of substance. Only
@@ -197,7 +200,7 @@ export function shownCarries(story: Story, before: State, turnEvents: EventPaylo
  * it would pass the invention gate. A quiet Tick has no such Event: empty.
  */
 export function fallbackProse(story: Story, ctx: NarrationContext): string {
-  const obj = (id: Id) => { const n = story.objects.find(o => o.id === id)?.name ?? 'thing'; return /^(the|a|an)\s/i.test(n) || /^\p{Lu}/u.test(n) ? n : `the ${n}`; };
+  const obj = (id: Id) => withThe(story.objects.find(o => o.id === id)?.name ?? 'thing');
   const label = (id: Id) => [...ctx.personsPresent, ...ctx.personsNamed].find(p => p.id === id)?.label;
   const who = (id: Id) => label(id) ?? 'someone';
   /** An examine target or a use secondary may be a person. */

@@ -8,10 +8,12 @@
 // Looked, or an act that put the player somewhere new) and the act heading
 // whenever an act begins. Beats shown word for word follow the prose, in log
 // order, a world event with the clock it happened at; they stand even when the
-// prose is empty (a quiet Tick that only rang a bell). A HintShown is a block
-// of its own, outside any turn.
+// prose is empty (a quiet Tick that only rang a bell). Notices close the turn:
+// what happened, one short line each, read off the same Events (noticesOf).
+// A HintShown is a block of its own, outside any turn.
 import type { BeatShown, Diary, EventPayload, FeedItem, Id, PlayerView, Story } from '../schema/index.js';
-import { apply, currentAct, currentPeriod, initialState, inventory, personsPresent, visibleObjects, type State } from './state.js';
+import { withThe } from './projections.js';
+import { apply, currentAct, currentPeriod, exitLock, initialState, inventory, lockOpen, personsPresent, visibleObjects, type State } from './state.js';
 
 export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
   const feed: FeedItem[] = [];
@@ -19,11 +21,14 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
   let group: EventPayload[] = [];
   let groupFrom = s.location;
   let shown: Array<{ as: BeatShown; text: string; at?: number }> = [];
+  let notices: Array<{ text: string; presence?: true }> = [];
   /** The clock as each Rule fired: a clock Rule fires once the clock has run past its time, before its own Effects. */
   const firedAt: Record<Id, number> = {};
   for (const e of events) {
     if (group.length === 0) groupFrom = s.location;
+    const before = s;
     s = apply(story, s, e);
+    notices.push(...noticesOf(story, before, s, e));
     if (e.kind === 'ObservationRecorded') continue;
     if (e.kind === 'HintShown') {
       const h = story.hints.find(x => x.id === e.hint);
@@ -31,7 +36,7 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
       continue;
     }
     if (e.kind === 'RuleFired') firedAt[e.rule] = s.clock;
-    if (e.kind === 'BeatQueued' && e.as) {
+    if (e.kind === 'BeatQueued' && e.as && e.as !== 'notice') {
       // A clock Rule's event happened at its authored time, which the clock had passed when it fired (a Tick is
       // shorter than a day). Anything else is stamped with the turn's closing clock, the time its heading shows.
       const t = story.rules.find(r => r.id === e.rule)?.trigger;
@@ -69,11 +74,42 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
       return x.as === 'world' ? { kind: 'world', text: x.text, clock: x.at ?? s.clock, ...lone } : { kind: 'thought', text: x.text, ...lone };
     }));
     shown = [];
+    // Where the player has only just arrived, the scene says who is here.
+    const arrived = has('InvestigationStarted') || has('Moved') || has('ActEntered');
+    feed.push(...notices.filter(n => !(arrived && n.presence)).map((n): FeedItem => ({ kind: 'notice', text: n.text, ...(alone ? { alone: true } : {}) })));
+    notices = [];
     const ended = group.find(g => g.kind === 'GameEnded');
     if (ended?.kind === 'GameEnded') feed.push({ kind: 'ending', name: story.endings.find(x => x.id === ended.ending)!.name });
     group = [];
   }
   return feed;
+}
+
+/** What an Event says happened, where the player can tell: something taken, someone come or gone, a lock opened here. */
+function noticesOf(story: Story, before: State, after: State, e: EventPayload): Array<{ text: string; presence?: true }> {
+  const lead = (words: string, rest: string) => ({ text: `**${words.charAt(0).toUpperCase()}${words.slice(1)}** ${rest}` });
+  switch (e.kind) {
+    case 'BeatQueued': return e.as === 'notice' ? e.beats.map(text => ({ text })) : [];
+    // A Rule may put it in hand (giveItem), and may give what is already there.
+    case 'Taken': case 'ObjectPlaced': {
+      const held = (s: State) => s.objects[e.object].placement.kind === 'inventory';
+      return held(after) && !held(before) ? [lead('You picked up:', objectOf(story, e.object).name)] : [];
+    }
+    case 'Opened': return before.objects[e.object].container?.state === 'locked' ? [lead(withThe(objectOf(story, e.object).name), 'is now open.')] : [];
+    // Not on taking a key: that would say which lock it fits.
+    case 'FlagSet': case 'ExitLockChanged': {
+      const here = story.locations.find(l => l.id === after.location)!;
+      const open = (s: State, exit: Id) => lockOpen(s, exitLock(story, s, here.id, exit));
+      return here.exits.filter(x => !open(before, x.id) && open(after, x.id))
+        .map(x => lead(`the way to ${story.locations.find(l => l.id === x.to)!.name.replace(/^The /, 'the ')}`, 'is now open.'));
+    }
+    case 'PersonMoved': case 'ClockAdvanced': {
+      const was = personsPresent(story, before), is = personsPresent(story, after);
+      const say = (id: Id, what: string) => ({ ...lead(personLabel(story, after, id), what), presence: true as const });
+      return [...is.filter(id => !was.includes(id)).map(id => say(id, 'arrives.')), ...was.filter(id => !is.includes(id)).map(id => say(id, 'leaves.'))];
+    }
+    default: return [];
+  }
 }
 
 const objectOf = (story: Story, id: Id) => story.objects.find(o => o.id === id)!;

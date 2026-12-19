@@ -10,7 +10,7 @@
 import { join } from 'node:path';
 import { Story, validateStory, type EventPayload, type Selection } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
-import { buildNarrationContext, candidates, fallbackProse, personsPresent, shownCarries, initialState, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
+import { buildNarrationContext, candidates, fallbackProse, feedOf, personsPresent, shownCarries, initialState, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
 import { suggestionsFor } from '../services/viewFormat';
 import { confineSelection, fromSelector, repairSelectionReply, settleAnswer } from '../packages/ai/selection';
 import { buildNarratePrompt, buildSelectPrompt } from '../packages/ai/prompts';
@@ -712,6 +712,59 @@ section('attributed grant');
     effects: [{ kind: 'grantFact', person: 'housekeeper', fact: 'gardener_fled', from: 'player' }] })
     .some(i => i.message.includes('gardener_fled')),
     'validator: a grant from the player warns early like a grant to the player (the player learns it in telling it)');
+}
+
+// ── Notices ──────────────────────────────────────────────────────────────────
+// What the feed says happened, in a line of its own after the turn's prose.
+section('notices in the feed');
+{
+  // The toy's housekeeper waits in the hall, its grandfather clock is closed and its garden door is held by a flag.
+  const start: EventPayload[] = [...startInvestigation(story, 1).events, { kind: 'Narrated', text: 'The hall.', beats: [] }];
+  const boxed = Story.parse({ ...story, objects: story.objects.map(o => o.id === 'hall_clock'
+    ? { ...o, container: { state: 'locked', lock: { kind: 'key', object: 'brass_key' } } } : o) });
+  const turn = (events: EventPayload[], o: { text?: string; tick?: true; story?: Story; from?: EventPayload[] } = {}) => {
+    const st = o.story ?? story, from = o.from ?? start;
+    const open: EventPayload = o.tick ? { kind: 'TickResolved', minutes: 5, draw: 0, rule: null } : { kind: 'TurnReceived', text: 'x' };
+    const all: EventPayload[] = [...from, open, ...events, { kind: 'Narrated', text: o.text ?? (o.tick ? '' : 'It was done.'), beats: [] }];
+    return feedOf(st, all).slice(feedOf(st, from).length);
+  };
+  const said = (f: ReturnType<typeof turn>) => JSON.stringify(f.flatMap(i => i.kind === 'notice' ? [i.text] : []));
+  const is = (f: ReturnType<typeof turn>, want: string[], label: string) => check(said(f) === JSON.stringify(want), label, said(f));
+  const beat = (as: 'world' | 'thought' | 'scene' | 'notice', ...beats: string[]): EventPayload => ({ kind: 'BeatQueued', rule: story.rules[0].id, beats, as });
+  const gone: EventPayload = { kind: 'PersonMoved', person: 'housekeeper', location: null };
+  const back: EventPayload = { kind: 'PersonMoved', person: 'housekeeper', location: 'hall' };
+
+  const took = turn([{ kind: 'Taken', object: 'brass_key' }]);
+  is(took, ['**You picked up:** brass key'], 'a thing taken');
+  check(took.map(f => f.kind).join() === 'player,prose,notice', 'it follows the turn\'s prose', took.map(f => f.kind).join());
+  is(turn([{ kind: 'Examined', object: 'hall_clock' }]), [], 'looking at a thing is no news');
+
+  const handed: EventPayload = { kind: 'ObjectPlaced', object: 'candle', placement: { kind: 'inventory' }, hidden: false };
+  is(turn([handed]), ['**You picked up:** candle'], 'a thing a Rule puts in hand');
+  is(turn([{ ...handed, object: 'matches' }]), [], 'a thing already carried: nothing');
+  is(turn([{ kind: 'ObjectPlaced', object: 'candle', placement: { kind: 'location', location: 'hall' } }]), [], 'a thing a Rule moves elsewhere: nothing');
+
+  is(turn([gone]), ['**The housekeeper** leaves.'], 'a person goes: by the name the player knows them by');
+  is(turn([back], { from: [...start, gone, { kind: 'Narrated', text: 'x', beats: [] }] }), ['**The housekeeper** arrives.'], 'a person comes');
+  is(turn([{ kind: 'Spoke', person: 'housekeeper', greeting: true }, gone]), ['**Mrs. Hale** leaves.'], 'once introduced, by name');
+  is(turn([{ kind: 'PersonMoved', person: 'housekeeper', location: 'hall' }]), [], 'a person placed where they already are: nothing');
+  is(turn([{ kind: 'Moved', from: 'hall', to: 'study', exit: 'study_door' }]), [], 'the player walks away: nobody left');
+  is(turn([{ kind: 'Moved', from: 'hall', to: 'study', exit: 'study_door' }, { kind: 'PersonMoved', person: 'housekeeper', location: 'study' }]), [], 'on arrival the who-is-here line says who is there');
+  is(turn([{ kind: 'ActEntered', act: 1 }]), [], 'a new act opens on its own scene');
+  const alone = turn([gone], { tick: true });
+  check(alone.length === 1 && alone[0].kind === 'notice' && alone[0].alone === true, 'on a quiet Tick it is a moment of its own', JSON.stringify(alone));
+
+  is(turn([{ kind: 'Opened', object: 'hall_clock' }], { story: boxed }), ['**The long-case clock** is now open.'], 'a locked thing opened');
+  is(turn([{ kind: 'Opened', object: 'hall_clock' }]), [], 'a thing that was only shut: nothing');
+  is(turn([{ kind: 'FlagSet', flag: 'garden_unlocked' }]), ['**The way to the Garden** is now open.'], 'a way unlocked by a flag');
+  is(turn([{ kind: 'ExitLockChanged', location: 'hall', exit: 'study_door', lock: null }]), ['**The way to the Study** is now open.'], 'a way unlocked by a Rule');
+  is(turn([{ kind: 'ExitLockChanged', location: 'garden', exit: 'to_hall', lock: null }]), [], 'a way somewhere else: the player cannot know');
+  is(turn([{ kind: 'Taken', object: 'brass_key' }]), ['**You picked up:** brass key'], 'a key in hand does not say what it opens');
+
+  const knock = turn([beat('notice', '**A knock** at the door.'), back], { from: [...start, gone, { kind: 'Narrated', text: 'x', beats: [] }] });
+  is(knock, ['**A knock** at the door.', '**The housekeeper** arrives.'], 'an authored notice (a knock, a bell) stands in the order it happened');
+  const mixed = turn([{ kind: 'Taken', object: 'brass_key' }, beat('thought', 'Odd.'), beat('scene', 'A passage.')]);
+  check(mixed.map(f => f.kind).join() === 'player,prose,thought,prose,notice', 'notices close the turn, after everything shown word for word', mixed.map(f => f.kind).join());
 }
 
 // ── Coverage ─────────────────────────────────────────────────────────────────
