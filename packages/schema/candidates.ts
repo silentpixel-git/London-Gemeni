@@ -1,7 +1,7 @@
 // The Candidate Set and the Selection: the contract between the engine and
 // the selection model (ADR-0003). The model may only name members of the set.
 import { z } from 'zod';
-import { Id, Verb } from './common.js';
+import { MAX_DEDUCED_FACTS, Id, Verb } from './common.js';
 
 export const CandidateSet = z.object({
   verbs: z.array(Verb).min(1),
@@ -47,8 +47,11 @@ export const Selection = z.discriminatedUnion('kind', [
     /** A telling ask on a "tell" topic: whether what the line claims agrees with that Fact's answer (`answer ?? statement`), judged by the selector. */
     agrees: z.boolean().optional(),
     exit: Id.optional(),
-    /** deduce only: the Facts named. The suspect, if any, is `person`, drawn from `suspects`. */
-    facts: z.array(Id).optional(),
+    /**
+     * deduce only: the Facts named. The suspect, if any, is `person`, drawn from `suspects`. Capped, because a selector
+     * that does not know which Facts are meant lists them all over and over, until its reply is cut off and unreadable.
+     */
+    facts: z.array(Id).max(MAX_DEDUCED_FACTS).optional(),
   }).strict(),
   /** The player described something plausible that is not in the set: narrate Flavour only. */
   z.object({ kind: z.literal('flavour'), subject: z.string().min(1) }).strict(),

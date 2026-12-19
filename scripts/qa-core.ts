@@ -577,6 +577,22 @@ section('settling a told answer');
   const oneWord = await settleAnswer(onKey, cabRank, 'the cab was late, and the study key was in the clock', [], judging('wrong'));
   const wholePhrase = await settleAnswer(onKey, cabRank, 'the cab rank is empty, and the study key was in the clock', [], judging('wrong'));
   check(oneWord.kind === 'intent' && oneWord.topic === 'key_in_clock' && wholePhrase.kind === 'intent' && wholePhrase.topic === 'master_was_afraid', 'a line is moved onto an answer subject only by one of its phrases whole, never one word of it', JSON.stringify(oneWord));
+  // "The clergyman is a swindler" sounds like an accusation: the selector may hear a deduction in an answer.
+  const deduced = { kind: 'intent' as const, verb: 'deduce' as const, facts: ['key_in_clock'] };
+  const asDeduction = await settleAnswer(deduced, set, 'the letter is a forgery by a swindler', [], judging('wrong'));
+  check(asDeduction.kind === 'intent' && asDeduction.verb === 'ask' && asDeduction.topic === 'letter_confession' && asDeduction.person === 'housekeeper' && asDeduction.agrees === false && asDeduction.facts === undefined && asDeduction.telling === true,
+    'a deduction that accuses nobody and names an answer subject is an answer on it, once the judge rules on it', JSON.stringify(asDeduction));
+  const stays = await Promise.all([
+    settleAnswer(deduced, set, 'the letter and the study key, I found them both', [], judging('unanswered')),
+    settleAnswer(deduced, set, 'the letter is a forgery', [], judging('throw')),
+    settleAnswer(deduced, set, 'it all fits together at last', [], judging('wrong')),
+    settleAnswer(deduced, set, 'is the letter a forgery?', [], judging('wrong')),
+  ]);
+  const accuses = { ...deduced, person: 'housekeeper' };
+  const misplaced = await settleAnswer(accuses, set, 'the letter is a forgery by a swindler', [], judging('wrong'));
+  check(misplaced.kind === 'intent' && misplaced.verb === 'ask' && misplaced.topic === 'letter_confession', 'a suspect the line never names is no accusation', JSON.stringify(misplaced));
+  check(stays.every(x => JSON.stringify(x) === JSON.stringify(deduced)) && JSON.stringify(await settleAnswer(accuses, set, 'the letter was forged by the housekeeper', [], judging('wrong'))) === JSON.stringify(accuses),
+    '…but one the judge does not rule on, that names no subject, asks a question or accuses someone stays a deduction', JSON.stringify(stays));
   const toldNothing = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', telling: true }, set, 'I am sure the study key was in the clock', [], judging('throw'));
   check(toldNothing.kind === 'intent' && toldNothing.topic === 'key_in_clock' && toldNothing.agrees === undefined, 'a telling line about a subject they can be asked, naming no answer, is left as it is and never judged');
   const plainAsk = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock' }, set, 'ask her about the key', [], judging('throw'));
