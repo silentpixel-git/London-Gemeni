@@ -13,7 +13,7 @@
   {
     "id": "clergyman_seen",
     "when": { "act": [0], "flagsAll": ["wager_offered", "clergyman_seen_through_glass"], "flagsNone": ["clergyman_read"] },
-    "text": "I turned over what the glass had shown me: colour laid on his cheeks and wiped from the hairline in a hurry, and a book that was no prayer-book."
+    "text": "I turned over what the glass had shown me: a face wiped in a hurry, a line of paint left at the hairline, and a book that was no prayer-book."
   },
   {
     "id": "soldier_peshawar",

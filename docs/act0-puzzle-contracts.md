@@ -71,7 +71,7 @@ Holmes, in the wager scene, as above: "Tell me what each of them is, and what he
 | S1 | "heels together; chin up" | soldier (bearing) | `street_soldier` description | examine him | shown (proposed; carried today) |
 | S2 | "a decent coat too heavy for August" | long habit (and the grandchild: best coat for somebody) | same | examine | shown (proposed) |
 | S3 | "a stick in his right hand that he leans on more than he would wish" | an old wound | same | examine | shown (proposed) |
-| S4 | "the left leg swings stiff from the hip, the knee hardly bending" | an old wound | same | examine | shown (proposed) |
+| S4 | "the left leg swings stiff from the hip and comes down a little short, the knee hardly bending" | an old wound | same | examine | shown (proposed) |
 | S5 | "His skin has gone to old leather under some hotter sun than ours, long ago" | foreign service, long ago | same | examine | shown (proposed) |
 | S6 | "his eyes go along the crowd low down, never at the faces" | the grandchild (verdict claim) | same | examine | shown (proposed) |
 | S7 | "a faded campaign ribbon … worn so long it had gone the colour of the cloth" | soldier, long ago | `glass_on_soldier` | the glass on him | shown (proposed; carried today) |
@@ -178,7 +178,7 @@ noticing that he is not one.
 | C2 | "He holds a small book open, his lips moving, and now and then looks up over the heads of the crowd as a man repeating something to himself" | learning lines | same | examine | shown (proposed) |
 | C3 | "His face is half-lost under the brim of his hat in the failing light" | the gate: look closer | same | examine | shown (proposed) |
 | C4 | "To the naked eye, from there, there was nothing more to be made of him." | the gate | `clergyman_examined_by_eye` | examine without the glass | proposed `as: "thought"`, adding "I thought of Holmes's opera glass." |
-| C5 | "The colour in his cheeks was laid on, not his own: along his hairline, beside the ear, it stopped at a line as even as a ruler's, where it had been wiped away in a hurry and not quite all of it" | actor (greasepaint) | `clergyman_through_glass` | the glass on him, or examining him with it in hand | shown (proposed; carried today) |
+| C5 | "His face had been wiped in a hurry and not quite clean: along his hairline, beside the ear, the cloth had missed a line of colour, laid on, not his own, and too even to be dirt" | actor (greasepaint) | `clergyman_through_glass` | the glass on him, or examining him with it in hand | shown (proposed; carried today) |
 | C6 | "And the book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name" | actor (a script) | same | same | shown (proposed) |
 | C7 | Holmes "set it on the mantel" (the demonstration) | the glass is there to take | `demonstration` | turn 1 | carried |
 
@@ -227,8 +227,8 @@ These replace `clergyman_left` and `clergyman_through_glass`. Every step needs `
 `flagsNone [clergyman_read]`.
 1. "The clergyman stood across the street, outside the chemist's, too far off for the naked eye in
    that light. I thought of Holmes's opera glass."
-2. Also needs `clergyman_seen_through_glass`: "I turned over what the glass had shown me: colour laid
-   on his cheeks and wiped from the hairline in a hurry, and a book that was no prayer-book."
+2. Also needs `clergyman_seen_through_glass`: "I turned over what the glass had shown me: a face wiped
+   in a hurry, a line of paint left at the hairline, and a book that was no prayer-book."
 3. "Paint that no curate ever wore, and a book printed as a play is printed, got by heart on a street
    corner. It remained only to tell Holmes what the clergyman was."
 

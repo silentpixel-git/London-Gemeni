@@ -842,9 +842,9 @@ Data:
   [clergyman_read]`: after a wrong verdict Holmes has already shown him.
 - **The glass Beats are scenes.**
   - `glass_on_soldier` shows the ribbon, and now `once: false`.
-  - `clergyman_through_glass` shows the sharper clue: "The colour in his cheeks was laid on, not his
-    own: along his hairline, beside the ear, it stopped at a line as even as a ruler's, where it had
-    been wiped away in a hurry and not quite all of it." and "And the book was no prayer-book but a
+  - `clergyman_through_glass` shows the sharper clue: "His face had been wiped in a hurry and not quite
+    clean: along his hairline, beside the ear, the cloth had missed a line of colour, laid on, not his
+    own, and too even to be dirt." (Reworded 2026-12-19; see the end of this section.) and "And the book was no prayer-book but a
     thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few
     lines of speech, another name."
   - New `clergyman_glass_again` (use/combine the glass and him, `flagsAll
@@ -904,10 +904,16 @@ Owner decisions (2026-12-19, "apply both rewrites"):
 - **"And he is waiting for a grandchild."** replaces "I should only have added that…", which read oddly after
   Holmes's own list of infantry, India and sergeant.
 
-Still open (flagged, not changed):
-- **The glass clue's paint**: "as even as a ruler's" beside "wiped away in a hurry", and the cheeks still
-  "laid on" while Holmes speaks only of the hairline. Reconcilable; flagged.
-- **The gait**: "the knee hardly bending" against "healed short". A historian or surgeon check.
+- **The glass clue's paint** (owner: "fix the glass paint and the knee wording too"). The approved wording
+  had a line "as even as a ruler's" where the paint was "wiped away in a hurry", and paint still "laid on"
+  his cheeks while Holmes speaks only of the hairline. Now one story: the face wiped in a hurry, and a line
+  of colour the cloth missed at the hairline, "laid on, not his own, and too even to be dirt". It keeps
+  "laid on, not his own", the phrase that made the clue sharp. `clergyman_verdict_wrong` says "the paint
+  left at his hairline" and the `clergyman_seen` hint "a face wiped in a hurry, a line of paint left at the
+  hairline" to match.
+- **The gait.** "Swings stiff from the hip and comes down a little short, the knee hardly bending": a thigh
+  broken, set in a hurry and healed short leaves the leg shorter as well as the knee stiff from long
+  splinting, so the stride now shows what Holmes reads.
 
 ## 9. Risks the golden can't see (for the playtest)
 

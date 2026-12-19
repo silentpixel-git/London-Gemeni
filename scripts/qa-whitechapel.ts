@@ -373,6 +373,7 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
 
   const ex = r.examine('street_soldier');
   check(fired(ex, 'soldier_described') && showsAll(r, ex, objBeats('street_soldier')), 'examining the old fellow shows his description word for word (S1–S6)');
+  check(/comes down a little short/.test(objBeats('street_soldier').join(' ')), 'the stride shows the thigh healed short, as Holmes reads it');
   check(!objBeats('street_soldier').some(b => ctxOf(r, ex).beats.includes(b)), '…and the narrator is not handed it to tell again');
   check(showsAll(r, r.examine('street_soldier'), objBeats('street_soldier')), '…every time he is examined');
   const shown = new Set<string>();
@@ -406,6 +407,7 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
   check(JSON.stringify(ladder(c, cShown, 2)) === JSON.stringify(['clergyman_glass', 'clergyman_glass']), 'the soldier read: the clergyman\'s first hint, the glass');
   const g = c.go('look at the clergyman through the glass', { verb: 'use', target: 'opera_glass', secondary: 'street_clergyman' });
   check(/laid on, not his own/.test(shownText(c, g)) && /printed as a play is printed/.test(shownText(c, g)), 'the glass on him shows the paint and the play word for word (C5, C6)');
+  check(/wiped in a hurry and not quite clean/.test(shownText(c, g)) && !/ruler/.test(shownText(c, g)), 'the paint is what a hurried wipe leaves, not a ruled edge');
   const g2 = c.go('look at the clergyman through the glass', { verb: 'use', target: 'opera_glass', secondary: 'street_clergyman' });
   check(fired(g2, 'clergyman_glass_again') && /laid on, not his own/.test(shownText(c, g2)) && /printed as a play is printed/.test(shownText(c, g2)), '…every time');
   const cSteps = ladder(c, cShown, 3);
