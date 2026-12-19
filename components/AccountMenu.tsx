@@ -2,7 +2,8 @@
  * components/AccountMenu.tsx
  *
  * The player's name at the foot of the left column, and the menu it opens:
- * Sign In (guest) or the account (signed in), Investigations, and Settings.
+ * Sign In (guest) or the account (signed in), Investigations, Settings, and the
+ * way back to the main menu.
  *   - Docked (desk and up): Settings opens as a flyout beside the menu, on
  *     hover or click.
  *   - Drawer (narrow): no room beside it, so Settings slides in inside the menu.
@@ -17,7 +18,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { User } from '@supabase/supabase-js';
 import type { UserProfile } from '../services/GameRepository';
 import {
-  ChevronLeft, ChevronRight, ChevronsUpDown, FolderOpen, LogIn, LogOut, Pencil, Settings, User as UserIcon,
+  ChevronLeft, ChevronRight, ChevronsUpDown, FolderOpen, House, LogIn, LogOut, Pencil, Settings, User as UserIcon,
 } from 'lucide-react';
 import { SettingsPanel } from './SettingsPanel';
 import { Skeleton } from './Skeleton';
@@ -36,6 +37,7 @@ interface AccountMenuProps {
   onOpenInvestigations: () => void;
   onOpenAuth: () => void;
   onOpenEditProfile: () => void;
+  onMainMenu: () => void;
   onLogout: () => void;
 }
 
@@ -76,7 +78,7 @@ const TwoPages: React.FC<{ page1: React.ReactNode; page2: React.ReactNode; showP
 
 export const AccountMenu: React.FC<AccountMenuProps> = ({
   isSidebarOpen, isLoading, appearance, user, userProfile,
-  onOpenInvestigations, onOpenAuth, onOpenEditProfile, onLogout,
+  onOpenInvestigations, onOpenAuth, onOpenEditProfile, onMainMenu, onLogout,
 }) => {
   const reducedMotion = useReducedMotion();
   const [isOpen, setIsOpen] = useState(false);
@@ -210,14 +212,17 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
         <Settings size={16} />Settings
         <ChevronRight size={16} className="ml-auto opacity-50" />
       </button>
-      {user && (
-        <div onPointerMove={hoverRow(false)}>
-          {rule}
+      <div onPointerMove={hoverRow(false)}>
+        {rule}
+        <button type="button" onClick={choose(onMainMenu)} className={row}>
+          <House size={16} />Back to main menu
+        </button>
+        {user && (
           <button type="button" onClick={choose(onLogout)} className={row}>
             <LogOut size={16} />Sign out
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 

@@ -40,6 +40,9 @@ export function useAudio({ bed, weather, cues, soundEffects, ambientAudio }: Use
     audioManager.setAmbient(bed, weather);
   }, [soundEffects, ambientAudio, bed, weather]);
 
+  // Leaving the game for the main menu: the front page has its own sound.
+  useEffect(() => () => audioManager.setEnabled({ sfx: false, ambient: false }), []);
+
   // One-shots for the turn just played, staggered so two never land together.
   useEffect(() => {
     cues.filter((id): id is SfxId => id in SFX_FILES).forEach((id, i) => audioManager.playSfx(id, i * 400));

@@ -274,6 +274,10 @@ try {
     `A ${finalA.length} chars, B ${(await feedText(pageB)).length} chars`);
   check('…and the sidebar identically', (await sidebarText(pageB)) === sideA);
   await shot(pageB, '4-second-browser');
+  await pageB.getByRole('button', { name: /^Account and settings/ }).click();
+  await pageB.waitForTimeout(300);
+  await shot(pageB, '4a-account-menu');
+  await pageB.keyboard.press('Escape');
   await pageB.setViewportSize({ width: 390, height: 844 });
   await pageB.waitForTimeout(300);
   await shot(pageB, '5-phone');
@@ -283,6 +287,20 @@ try {
   await pageA.getByText('The relief boat leaves you').first().waitFor({ timeout: 15000 });
   await settle(pageA);
   check('a reload resumes the same investigation, identical feed', (await feedText(pageA)) === finalA);
+
+  // Back to the main menu and into the same investigation again
+  await pageA.getByRole('button', { name: /^Account and settings/ }).click();
+  await pageA.getByRole('button', { name: 'Back to main menu' }).click();
+  const continueGame = pageA.getByRole('button', { name: 'Continue game' });
+  await continueGame.waitFor({ timeout: 15000 });
+  await shot(pageA, '7-main-menu');
+  await pageA.reload();
+  await continueGame.waitFor({ timeout: 15000 });
+  check('the main menu stays after a reload', await pageA.locator('[data-feed]').count() === 0);
+  await continueGame.click();
+  await pageA.getByText('The relief boat leaves you').first().waitFor({ timeout: 15000 });
+  await settle(pageA);
+  check('back to the main menu and Continue game resumes the identical feed', (await feedText(pageA)) === finalA);
 
   // Idle Ticks
   const ticksBefore = (await store.load(id))!.events.filter(e => e.payload.kind === 'TickResolved').length;
