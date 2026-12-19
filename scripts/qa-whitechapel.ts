@@ -227,7 +227,7 @@ const win = new Run(7);
   const t4shown = t4ctx.shown.join(' ');
   check(JSON.stringify(t4ctx).includes('tell holmes about watson_reading_soldier') && !/infantry|sergeant|Peshawar/i.test(t4ctx.beats.join(' ')),
     'turn 4: the narrator has the player\'s own line, and is handed no reading to tell');
-  check(/Admirable/.test(t4shown) && /Heels together and chin up/.test(t4shown) && /a sergeant/.test(t4shown) && /waiting for a grandchild/.test(t4shown) && !/Peshawar/.test(t4shown),
+  check(/Admirable/.test(t4shown) && /Heels together and chin up/.test(t4shown) && /a sergeant/.test(t4shown) && /And he is waiting for a grandchild/.test(t4shown) && !/only have added/.test(t4shown) && !/Peshawar/.test(t4shown),
     'turn 4: the verdict is a scene: Holmes names the evidence and adds the grandchild; Watson is given no Peshawar he did not say');
   check(t4.some(e => e.kind === 'FactDisclosed' && e.fact === 'holmes_soldier_grandchild' && e.silent === true), 'turn 4: the grandchild is granted silently, the scene having said it');
   fits('turn 4, the soldier verdict', win.s, t4);
@@ -282,7 +282,7 @@ section('the loss: no glass');
   check(isDeepStrictEqual(r.s.objects.opera_glass.placement, { kind: 'location', location: 'baker_street' }), 'Holmes puts the glass back on the mantel');
   check(r.told('holmes_actor_reading') && r.told('actor_shown_through_glass'), 'the actor and the rebuke are on record as Holmes\'s');
   const lossShown = buildNarrationContext(story, r.s, t, 'full').shown.join(' ');
-  check(lossShown.includes('You saw a black coat and stopped looking.') && /An actor, Watson/.test(lossShown) && !/this time/.test(lossShown),
+  check(lossShown.includes('You saw a black coat, and believed it.') && !/stopped looking/.test(lossShown) && /An actor, Watson/.test(lossShown) && !/this time/.test(lossShown),
     'the rebuke is a scene, shown as written: Holmes names the actor and sends him back to the glass');
   const after = r.probe('examine the clergyman', { verb: 'examine', target: 'street_clergyman' }).events;
   const late = r.probe('look at the clergyman through the glass', { verb: 'use', target: 'opera_glass', secondary: 'street_clergyman' });

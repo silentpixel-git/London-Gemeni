@@ -897,11 +897,14 @@ none changes signed-off wording:
 - **`clergyman_glass` hint:** "…in that light; it wanted Holmes's opera glass", true whether or not Watson
   holds it.
 
-Open for the owner (signed-off wording, not changed):
-- **"You saw a black coat and stopped looking"** is false for a player who looked through the glass and still
-  answered wrong. The reviewer's suggestion: "You saw a black coat, Watson, and believed it."
-- **"I should only have added that he is waiting for a grandchild"** follows Holmes's own list of infantry,
-  India and sergeant, so "only" reads oddly. Suggested: "And he is waiting for a grandchild."
+Owner decisions (2026-12-19, "apply both rewrites"):
+- **"You saw a black coat, and believed it."** replaces "You saw a black coat and stopped looking", which was
+  false for a player who looked through the glass and still answered wrong. Likewise the
+  `actor_shown_through_glass` voice ("You saw a black coat, Watson, and believed it.") and `clue_actor_shown`.
+- **"And he is waiting for a grandchild."** replaces "I should only have added that…", which read oddly after
+  Holmes's own list of infantry, India and sergeant.
+
+Still open (flagged, not changed):
 - **The glass clue's paint**: "as even as a ruler's" beside "wiped away in a hurry", and the cheeks still
   "laid on" while Holmes speaks only of the hairline. Reconcilable; flagged.
 - **The gait**: "the knee hardly bending" against "healed short". A historian or surgeon check.

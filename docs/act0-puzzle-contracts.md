@@ -98,7 +98,7 @@ watched it learned in the base hospital at Peshawar". That puts words in the pla
    that has had a hotter sun than ours, and long ago; the ribbon has gone the colour of the coat. And
    that leg is an old fracture of the thigh, set in a hurry and healed short. Infantry, I should say,
    and India, and a sergeant by the way he still stands.\""
-3. "He watched the man a moment longer. \"I should only have added that he is waiting for a
+3. "He watched the man a moment longer. \"And he is waiting for a
    grandchild. One to you, Watson.\""
 
 **Wrong** (`soldier_verdict_wrong`, scene). Today Holmes "pointed me back to the way the man stood and
@@ -205,8 +205,9 @@ Proposed:
 
 **Wrong** (`clergyman_verdict_wrong`, scene). As today, which already points at C5 and C6 and hands
 the glass over: "Look again, through the glass this time. Not at his coat. At the line of his hair
-beside the ear, and at the book." Then Watson sees them, and Holmes: "You saw a black coat and stopped
-looking. One to me."
+beside the ear, and at the book." Then Watson sees them, and Holmes: "You saw a black coat, and
+believed it. One to me." (Amended 2026-12-19: "and stopped looking" was false for a player who had
+already looked through the glass; "this time" was dropped for the same reason.)
 
 **New claims (open question B):** `holmes_actor_reading` today adds "between the matinée and the
 evening performance at one of the West End houses", "a melodrama with a clergyman in it", and "he is
