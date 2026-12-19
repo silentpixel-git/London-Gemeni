@@ -15,6 +15,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from
 import { cssEase, EASE_IN_OUT } from './components/motionTokens';
 import { SupabaseProvider, useSupabase } from './components/SupabaseProvider';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FrontPage } from './components/FrontPage/FrontPage';
 import { Notification } from './components/Notification';
 import { Sidebar, DESK_QUERY } from './components/Sidebar';
 import { AccountMenu } from './components/AccountMenu';
@@ -26,7 +27,7 @@ import { EditProfileModal } from './components/EditProfileModal';
 import { InvestigationsModal } from './components/InvestigationsModal';
 import { DiaryModal, diaryTabTotals, type DiaryTab } from './components/DiaryModal';
 import { DiaryToast } from './components/DiaryToast';
-import { useInvestigation } from './hooks/useInvestigation';
+import { useInvestigation, type Entry } from './hooks/useInvestigation';
 import { useShownView } from './hooks/gameState/useShownView';
 import { useAppearance } from './hooks/gameState/useAppearance';
 import { suggestionsFor } from './services/viewFormat';
@@ -36,7 +37,7 @@ const sumTotals = (t: Record<DiaryTab, number>) => t.evidence + t.persons + t.do
 
 // ── Inner app (has access to Supabase context) ──────────────────────────────
 
-const AppContent: React.FC = () => {
+const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
   const { user, isGuest, isAuthReady, isNewUser, userProfile, authError, logout } = useSupabase();
   // Open by default on desktop (lg+); closed on smaller devices where the
   // sidebar is an overlay drawer that would otherwise cover the game.
@@ -63,7 +64,7 @@ const AppContent: React.FC = () => {
   const [isDiaryOpen, setIsDiaryOpen] = useState(false);
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-  const inv = useInvestigation({ userId: isAuthReady ? user?.id ?? null : null });
+  const inv = useInvestigation({ entry, userId: isAuthReady ? user?.id ?? null : null });
   const view = inv.view;
   // What the panels say waits for the prose that tells it.
   const { shown, shownDiaryNoted, onTyping } = useShownView(inv.investigationId, view, inv.diaryNoted);
@@ -321,12 +322,21 @@ const AppContent: React.FC = () => {
 
 // ── Root wrapper ─────────────────────────────────────────────────────────────
 
-const App: React.FC = () => (
-  <ErrorBoundary>
-    <SupabaseProvider>
-      <AppContent />
-    </SupabaseProvider>
-  </ErrorBoundary>
-);
+const App: React.FC = () => {
+  const [entry, setEntry] = useState<Entry | null>(() => window.history.state?.playing ? 'reload' : null);
+
+  const play = (action: Entry) => {
+    window.history.replaceState({ ...window.history.state, playing: true }, '');
+    setEntry(action);
+  };
+
+  return (
+    <ErrorBoundary>
+      <SupabaseProvider autoGuest={!!entry}>
+        {entry ? <AppContent entry={entry} /> : <FrontPage onPlay={play} />}
+      </SupabaseProvider>
+    </ErrorBoundary>
+  );
+};
 
 export default App;

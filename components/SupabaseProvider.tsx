@@ -11,6 +11,7 @@ interface SupabaseContextType {
   authError: string | null;
   isNewUser: boolean;
   userProfile: UserProfile | null;
+  signInAsGuest: () => Promise<boolean>;
   loginWithEmail: (email: string) => Promise<boolean>;
   logout: () => Promise<void>;
   clearAuthError: () => void;
@@ -19,7 +20,7 @@ interface SupabaseContextType {
 
 const SupabaseContext = createContext<SupabaseContextType | undefined>(undefined);
 
-export const SupabaseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const SupabaseProvider: React.FC<{ children: React.ReactNode; autoGuest?: boolean }> = ({ children, autoGuest = true }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -28,9 +29,14 @@ export const SupabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Guests play as anonymous users; the turn endpoint needs a JWT for every request.
   const signInAsGuest = async () => {
-    if (!isSupabaseConfigured) return;
+    if (!isSupabaseConfigured) {
+      setAuthError('Guest play is unavailable.');
+      return false;
+    }
+    setAuthError(null);
     const { error } = await supabase.auth.signInAnonymously();
     if (error) setAuthError(`Guest play is unavailable: ${error.message}`);
+    return !error;
   };
 
   const loadProfile = async (sessionUser: User) => {
@@ -45,11 +51,14 @@ export const SupabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     // Check for existing session on mount
+    let cancelled = false;
+    setIsAuthReady(false);
     supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (cancelled) return;
       setUser(session?.user ?? null);
       if (session?.user) {
         loadProfile(session.user);
-      } else {
+      } else if (autoGuest) {
         // No session: play as a guest. onAuthStateChange delivers the new user.
         await signInAsGuest();
       }
@@ -76,8 +85,8 @@ export const SupabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     });
 
-    return () => subscription.unsubscribe();
-  }, []);
+    return () => { cancelled = true; subscription.unsubscribe(); };
+  }, [autoGuest]);
 
   const loginWithEmail = async (email: string): Promise<boolean> => {
     setAuthError(null);
@@ -115,7 +124,7 @@ export const SupabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setUserProfile(null);
     setIsNewUser(false);
     // Signed out is a fresh guest, so the game stays playable.
-    await signInAsGuest();
+    if (autoGuest) await signInAsGuest();
   };
 
   const clearAuthError = () => setAuthError(null);
@@ -130,7 +139,7 @@ export const SupabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   return (
     <SupabaseContext.Provider value={{
       user, isGuest: !!user?.is_anonymous, isAuthReady, authError, isNewUser, userProfile,
-      loginWithEmail, logout, clearAuthError, refreshProfile,
+      signInAsGuest, loginWithEmail, logout, clearAuthError, refreshProfile,
     }}>
       {children}
     </SupabaseContext.Provider>
