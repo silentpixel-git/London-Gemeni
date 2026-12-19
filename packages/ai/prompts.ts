@@ -113,10 +113,26 @@ FORM. Paragraphs are separated by a blank line. Begin a new paragraph when someo
 
 LENGTH. wordBudget is a hard ceiling. compact: one short paragraph, or two if someone speaks. flavour: a few sentences. opening: set the scene before anything happens. full: as much as the events need and no more.`;
 
+/**
+ * Where an examined thing is, said last and in words. Left to the `carried` mark in the context, the narrator opened
+ * nearly every look with "I picked it up", of things already in hand and things never taken. Measured live: telling
+ * it not to only plants the phrase; giving it the first words and the kind of sentence is what works.
+ */
+function lookingMovesNothing(ctx: NarrationContext): string[] {
+  return ctx.events.flatMap(e => {
+    const o = e.kind === 'Examined' ? ctx.objectsVisible.find(x => x.id === e.object) : undefined;
+    if (!o) return [];
+    const where = o.carried
+      ? `${o.name} is in the narrator's hand when the turn begins, and still in hand when it ends.`
+      : `${o.name} is seen from where the narrator stands, out of their hands from first to last.`;
+    return [`THIS TURN: ${where} The first words of the prose are "${o.name[0].toUpperCase()}${o.name.slice(1)}", as the subject of the sentence, with how it looks. Every sentence about it tells what the eye finds.`];
+  });
+}
+
 export function buildNarratePrompt(ctx: NarrationContext): PromptBundle {
   return {
     system: NARRATE_SYSTEM,
-    user: JSON.stringify(ctx),
+    user: [JSON.stringify(ctx), ...lookingMovesNothing(ctx)].join('\n\n'),
     responseSchema: z.toJSONSchema(NarrationResult),
     temperature: 0.8,
   };
