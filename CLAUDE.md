@@ -17,7 +17,7 @@ Bias toward caution over speed; use judgment on trivial tasks.
 
 **London Bleeds: The Whitechapel Diaries** — a text adventure set in 1888 London during the Jack the Ripper murders. React + TypeScript SPA (Vite), Gemini for narration, Supabase for auth and storage, Vercel for hosting.
 
-The engine is mid-rebuild (`docs/engine-rebuild-plan.md`). Phases 0–4 are done: a story-agnostic engine runs on the server and the UI renders what it says. The Whitechapel story is not yet authored for it (Phase 6), so new games start on the stress fixture, "The Saltmarsh Light". The last commit with the old engine and the Whitechapel story as TypeScript is on the `archive/pre-phase4-engine` branch; Phase 6 reads its source material from there.
+The engine is mid-rebuild (`docs/engine-rebuild-plan.md`). Phases 0–4 are done: a story-agnostic engine runs on the server and the UI renders what it says. New games start on `stories/whitechapel_1888`, which so far has only Act 0, "The Wager" (Phase 6 authors the rest). The stress fixture, "The Saltmarsh Light", is test data only; `qa:stress`, `qa:prove`, `qa:story` and `qa:browser` depend on it. The last commit with the old engine and the Whitechapel story as TypeScript is on the `archive/pre-phase4-engine` branch; Phase 6 reads its source material from there.
 
 Read before touching `packages/`, `server/` or `api/`, in this order: `GLOSSARY.md` (the vocabulary: Story, Fact, Flavour, Rule, Event, Investigation, Candidate Set), the plan, `docs/adr/0001`–`0005` (0005 pins the Rule semantics every act is authored against), `server/TURN.md` (the turn endpoint's contract), `packages/schema/README.md`.
 

@@ -4,7 +4,7 @@ A text adventure set in London in November 1888, during the Whitechapel murders.
 
 **Live:** [london-gemeni.vercel.app](https://london-gemeni.vercel.app)
 
-> **Status:** the engine has been rebuilt (see [`docs/engine-rebuild-plan.md`](docs/engine-rebuild-plan.md)). The Whitechapel story has not yet been re-authored for the new engine, so new games start on a story-neutral test story, *The Saltmarsh Light*. The previous engine and the Whitechapel story as TypeScript are preserved on the `archive/pre-phase4-engine` branch.
+> **Status:** the engine has been rebuilt (see [`docs/engine-rebuild-plan.md`](docs/engine-rebuild-plan.md)). The Whitechapel story is being re-authored for the new engine act by act: so far it has its prologue, *The Wager*, and a new game ends there. The previous engine and the Whitechapel story as TypeScript are preserved on the `archive/pre-phase4-engine` branch.
 
 ---
 

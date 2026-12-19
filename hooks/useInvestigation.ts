@@ -21,8 +21,8 @@ import type { FeedItem, PlayerView } from '../packages/schema/index.js';
 import { InvestigationRepository, type InvestigationSummary } from '../services/InvestigationRepository';
 import { postTurn, TurnRefused, type TurnBody, type TurnLine } from '../services/turnClient';
 
-/** The Story a new Investigation starts on. The stress fixture until a real Story is authored for the new engine. */
-const DEFAULT_STORY: string = import.meta.env.VITE_DEFAULT_STORY || 'stress';
+/** The Story a new Investigation starts on. */
+const DEFAULT_STORY: string = import.meta.env.VITE_DEFAULT_STORY || 'whitechapel_1888';
 const IDLE_TICK_MS = 120_000;
 const MAX_IDLE_TICKS = 3;
 const IDLE_POLL_MS = 5_000;
