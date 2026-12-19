@@ -51,7 +51,10 @@ function historyFrom(feed: FeedItem[], pending: Pending | null): FeedItem[] {
   ];
 }
 
-export function useInvestigation({ userId }: { userId: string | null }) {
+export type Entry = { start: string } | { resume: string } | 'picker' | 'reload';
+
+export function useInvestigation({ userId, entry = 'reload' }: { userId: string | null; entry?: Entry }) {
+  const initialEntry = useRef(entry);
   const [investigationId, setInvestigationId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [feed, setFeed] = useState<FeedItem[]>([]);
@@ -216,8 +219,15 @@ export function useInvestigation({ userId }: { userId: string | null }) {
     let cancelled = false;
     (async () => {
       await refreshList();
-      const last = recall();
-      if (last && !cancelled) await resume(last);
+      if (cancelled) return;
+      const action = initialEntry.current;
+      initialEntry.current = 'reload';
+      if (typeof action === 'object' && 'start' in action) {
+        await start(action.start);
+      } else {
+        const last = typeof action === 'object' ? action.resume : action === 'reload' ? recall() : null;
+        if (last) await resume(last);
+      }
       if (!cancelled) setIsReady(true);
     })();
     return () => { cancelled = true; };

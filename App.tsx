@@ -27,7 +27,7 @@ import { EditProfileModal } from './components/EditProfileModal';
 import { InvestigationsModal } from './components/InvestigationsModal';
 import { DiaryModal, diaryTabTotals, type DiaryTab } from './components/DiaryModal';
 import { DiaryToast } from './components/DiaryToast';
-import { useInvestigation } from './hooks/useInvestigation';
+import { useInvestigation, type Entry } from './hooks/useInvestigation';
 import { useAppearance } from './hooks/gameState/useAppearance';
 import { suggestionsFor } from './services/viewFormat';
 import { useAudio } from './hooks/useAudio';
@@ -36,7 +36,7 @@ const sumTotals = (t: Record<DiaryTab, number>) => t.evidence + t.persons + t.do
 
 // ── Inner app (has access to Supabase context) ──────────────────────────────
 
-const AppContent: React.FC = () => {
+const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
   const { user, isGuest, isAuthReady, isNewUser, userProfile, authError, logout } = useSupabase();
   // Open by default on desktop (lg+); closed on smaller devices where the
   // sidebar is an overlay drawer that would otherwise cover the game.
@@ -63,7 +63,7 @@ const AppContent: React.FC = () => {
   const [isDiaryOpen, setIsDiaryOpen] = useState(false);
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-  const inv = useInvestigation({ userId: isAuthReady ? user?.id ?? null : null });
+  const inv = useInvestigation({ entry, userId: isAuthReady ? user?.id ?? null : null });
   const view = inv.view;
   // Nothing to show yet, but something is coming: signing in, resuming the last investigation, or opening a new
   // one. Auth ready without a user means there is no backend to wait for.
@@ -318,28 +318,19 @@ const AppContent: React.FC = () => {
 
 // ── Root wrapper ─────────────────────────────────────────────────────────────
 
-// Read the return URL before Supabase consumes sign-in credentials.
-const isAuthReturn = new URLSearchParams(window.location.hash.slice(1)).has('access_token')
-  || new URLSearchParams(window.location.search).has('code');
-
 const App: React.FC = () => {
-  const [playing, setPlaying] = useState(isAuthReturn || window.history.state?.playing === true);
+  const [entry, setEntry] = useState<Entry | null>(() => window.history.state?.playing ? 'reload' : null);
 
-  const play = () => {
-    // A reload during this visit returns to the investigation, not the cover.
+  const play = (action: Entry) => {
     window.history.replaceState({ ...window.history.state, playing: true }, '');
-    setPlaying(true);
+    setEntry(action);
   };
 
   return (
     <ErrorBoundary>
-      {playing ? (
-        <SupabaseProvider>
-          <AppContent />
-        </SupabaseProvider>
-      ) : (
-        <FrontPage onPlay={play} />
-      )}
+      <SupabaseProvider autoGuest={!!entry}>
+        {entry ? <AppContent entry={entry} /> : <FrontPage onPlay={play} />}
+      </SupabaseProvider>
     </ErrorBoundary>
   );
 };

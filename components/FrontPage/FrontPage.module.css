@@ -58,7 +58,7 @@
 .controls button:disabled { cursor: wait }
 .error { position: absolute; right: 0; top: 100%; background: var(--ink); font-size: 1rem }
 .cover { width: min(45vw, 69svh, 44rem); margin-left: 6%; text-align: center }
-.page h1 { margin: 0; font: italic clamp(1.9rem, min(3vw, 4.8svh), 3rem)/1.15 Baskerville, var(--book); color: var(--gold) }
+.cover > h1 { margin: 0; font: italic clamp(1.9rem, min(3vw, 4.8svh), 3rem)/1.15 Baskerville, var(--book); color: var(--gold) }
 .title { display: block; container-type: inline-size; margin: auto auto .56em }
 .title span {
   display: block; font: 720 25cqw/.76 "Cover Playfair", var(--book);
@@ -66,7 +66,7 @@
   text-transform: uppercase; letter-spacing: -.025em; color: #f5e4c5;
 }
 .title span + span { color: #c72c27; font-size: 27.8cqw }
-.page p {
+.cover > p {
   margin: clamp(22px, 3.8svh, 44px) auto; max-width: 45ch;
   font-size: clamp(1.0625rem, 1.5vw, 1.375rem); line-height: 1.55;
   text-wrap: balance; text-shadow: 0 2px 6px #050607;
@@ -98,8 +98,8 @@
   .plate { left: 92%; top: 0; transform: translateX(-92%) }
   .street::after { background: linear-gradient(#020509d9, transparent 16%, transparent 79%, var(--ink) 100%) }
   .cover { width: min(88%, 50svh, 34rem); margin: 0 auto }
-  .page h1 { font-size: clamp(1.625rem, 3.6svh, 2.75rem) }
-  .page p { margin: clamp(15px, 2.4svh, 27px) auto; font-size: clamp(1rem, 2.1svh, 1.25rem) }
+  .cover > h1 { font-size: clamp(1.625rem, 3.6svh, 2.75rem) }
+  .cover > p { margin: clamp(15px, 2.4svh, 27px) auto; font-size: clamp(1rem, 2.1svh, 1.25rem) }
 }
 @media (max-width: 960px), (max-height: 500px) {
   .page header { top: 6px; left: 5%; right: 3% }
@@ -116,17 +116,23 @@
   .plate { left: 98%; transform: translateX(-98%) }
   .cover { width: min(91%, 23rem) }
   .title { width: min(100%, 47svh) }
-  .page p { line-height: 1.4; margin: 14px auto }
+  .cover > p { line-height: 1.4; margin: 14px auto }
 }
 @media (max-height: 610px) and (aspect-ratio > 1/1) {
   .page { padding: 50px 0 8px }
   .cover { margin-left: 3% }
-  .page h1 { font-size: clamp(1.25rem, 5.7svh, 1.8rem) }
+  .cover > h1 { font-size: clamp(1.25rem, 5.7svh, 1.8rem) }
   .title { width: min(100%, 63svh); margin-bottom: 8px }
-  .page p { font-size: 1rem; line-height: 1.35; margin: 12px auto }
+  .cover > p { font-size: 1rem; line-height: 1.35; margin: 12px auto }
   .page header { top: 4px }
 }
 @media (max-height: 360px) and (orientation: landscape) {
   .title { width: min(100%, 56svh) }
-  .page p { margin: 8px auto }
+  .cover > p { margin: 8px auto }
 }
+
+.links { display: flex; justify-content: center; gap: 1.4rem; margin-top: .6rem }
+.links button { min-height: 44px; color: var(--gold); text-shadow: 0 1px 4px black }
+.links button:hover { text-decoration: underline }
+.play:disabled { cursor: wait }
+.page { height: 100dvh; overflow-y: auto }

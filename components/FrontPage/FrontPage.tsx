@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { WEATHER_LAYERS } from '../../services/audioManifest';
 import { createStreetPainter } from './street';
+import { useSupabase } from '../SupabaseProvider';
+import { AuthModal } from '../AuthModal';
+import { InvestigationRepository, type InvestigationSummary } from '../../services/InvestigationRepository';
+import type { Entry } from '../../hooks/useInvestigation';
 import styles from './FrontPage.module.css';
 
 const soundLabels = {
@@ -118,7 +122,38 @@ const Street: React.FC<{ moving: boolean }> = ({ moving }) => {
   );
 };
 
-export const FrontPage: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
+export const FrontPage: React.FC<{ onPlay: (entry: Entry) => void }> = ({ onPlay }) => {
+  const { user, isGuest, isAuthReady, logout, signInAsGuest, authError } = useSupabase();
+  const [login, setLogin] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState<{ owner: string; saves: InvestigationSummary[] | null }>();
+  const owner = user?.id;
+  useEffect(() => {
+    if (!isAuthReady || !owner) return;
+    let cancelled = false;
+    InvestigationRepository.list().then(
+      saves => { if (!cancelled) setResult({ owner, saves }); },
+      () => { if (!cancelled) setResult({ owner, saves: null }); },
+    );
+    return () => { cancelled = true; };
+  }, [owner, isAuthReady, retry]);
+  useEffect(() => { if (user && !isGuest) setLogin(false); }, [user, isGuest]);
+
+  const saves = !isAuthReady ? undefined : !owner ? [] : result?.owner === owner ? result.saves : undefined;
+  const latest = saves?.[0];
+  const [starting, setStarting] = useState(false);
+  const start = async () => {
+    if (!saves || starting) return;
+    setStarting(true);
+    if (!user && !(await signInAsGuest())) {
+      setStarting(false);
+      return;
+    }
+    let number = 1;
+    const names = new Set(saves.map(save => save.name));
+    while (names.has('Investigation ' + number)) number++;
+    onPlay({ start: 'Investigation ' + number });
+  };
   const [motion, setMotion] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [visible, setVisible] = useState(() => !document.hidden);
   useEffect(() => {
@@ -154,6 +189,9 @@ export const FrontPage: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
             <span>{motionLabel}</span>
           </button>
           <SoundControl />
+          {isAuthReady && (user && !isGuest
+            ? <button type="button" onClick={() => void logout()}>Log out</button>
+            : <button type="button" disabled={starting} onClick={() => setLogin(true)}>Log in</button>)}
         </div>
       </header>
       <div className={styles.cover}>
@@ -162,7 +200,23 @@ export const FrontPage: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
           The Whitechapel Diaries
         </h1>
         <p>Play as Dr Watson alongside Sherlock Holmes in a dark text adventure set during the Whitechapel murders.</p>
-        <button type="button" className={styles.play} onClick={onPlay}>Play the game</button>
+        {saves === null ? (
+          <button className={styles.play} onClick={() => { setResult(undefined); setRetry(n => n + 1); }}>
+            Couldn’t load saves. Retry
+          </button>
+        ) : (
+          <button className={styles.play} disabled={!saves || starting} onClick={latest ? () => onPlay({ resume: latest.id }) : start}>
+            {starting ? 'Starting…' : !saves ? 'Checking saves…' : latest ? 'Continue game' : 'Start new game'}
+          </button>
+        )}
+        {latest && (
+          <div className={styles.links}>
+            <button onClick={start}>Start new game</button>
+            <button onClick={() => onPlay('picker')}>Your investigations</button>
+          </div>
+        )}
+        {!login && authError && <div role="alert">{authError}</div>}
+        <AuthModal isOpen={login} onClose={() => setLogin(false)} />
       </div>
     </main>
   );
