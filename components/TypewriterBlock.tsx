@@ -54,7 +54,7 @@ export const TypewriterBlock: React.FC<TypewriterBlockProps> = ({
   useLayoutEffect(() => {
     onProgress?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayedText]);
+  }, [displayedText, isTyping]); // once more when the caret goes: `after` is what the reader follows then
 
   useEffect(() => {
     if (text.length < displayedText.length) {

@@ -17,6 +17,7 @@ The engine and its prompts are story-agnostic. `packages/ai/prompts.ts` holds on
 | How a person phrases a particular Fact | `facts.json` → `voices` | `ctx.facts[].voice` |
 | A scene's mandatory content | `rules.json` → `playBeat` Effects | `ctx.beats`, carried in substance, in order |
 | A world event, Watson's thought, or a set-piece scene, shown as written | `rules.json` → `playBeat` with `as: "world"` / `"thought"` / `"scene"` | not narrated; `ctx.shown`, never repeated or contradicted. Written finished, in Watson's voice and tense. A Fact the scene says is granted `silent` |
+| A knock, a bell, any happening the player must not miss | `rules.json` → `playBeat` with `as: "notice"` | shown as written in one short line, key words in `**`: `**The door bell** is ringing.` Things picked up, people arriving or leaving and locks opening get theirs from the engine: do not author those |
 | A hint the player asks for | `hints.json` → `text` | shown as written under "Watson thinks"; Watson's inner voice, a nudge, never the answer |
 | The solved and unsolved closes | `story.json` → `endings[].beats` | the ending's beats on the final turn |
 | Period vocabulary the narrator may use unprompted | `story.json` → `lexicon` | exempt from the invention gate |

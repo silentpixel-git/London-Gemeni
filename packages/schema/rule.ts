@@ -64,7 +64,8 @@ export const Effect = z.discriminatedUnion('kind', [
   /**
    * Authored lines for this turn. Without `as` the narrator carries them in its prose. With `as` they are finished
    * text the player reads word for word, after the turn's prose: 'world' something that happens on its own (shown
-   * with the clock), 'thought' the narrator's inner voice. The narrator never writes those.
+   * with the clock), 'thought' the narrator's inner voice, 'notice' what happened in one short line (a knock, a bell: things taken,
+   * people coming and going, and locks opening get theirs from the engine). The narrator never writes those.
    */
   z.object({ kind: z.literal('playBeat'), beats: z.array(z.string().min(1)).min(1), as: BeatShown.optional() }).strict(),
   z.object({ kind: z.literal('cue'), sound: Id }).strict(),

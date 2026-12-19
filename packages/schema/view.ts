@@ -69,6 +69,8 @@ export type FeedItem =
   | { kind: 'world'; text: string; clock: number; alone?: true }
   /** The narrator's inner voice, word for word. `alone` as for a world event. */
   | { kind: 'thought'; text: string; alone?: true }
+  /** What happened, in one short line, its key words in `**`: the engine's own, or an authored `notice`. They close a turn. `alone` as for a world event. */
+  | { kind: 'notice'; text: string; alone?: true }
   /** A hint the player asked for, in the narrator's inner voice. */
   | { kind: 'hint'; text: string }
   | { kind: 'ending'; name: string };
