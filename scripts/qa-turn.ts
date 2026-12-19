@@ -340,6 +340,39 @@ check('gate rejects twice: falls back to the Beats then the engine line, no Obse
   check('looking: wrong twice, the fallback prose still gives the description', twice.asked === 2 && twice.text.startsWith('Coir, frayed at one corner') && !/picked/.test(twice.text), JSON.stringify(twice));
 }
 
+// ── Shown lines are not told twice ──────────────────────────────────────────
+{
+  const SHOWN = 'She crossed to the window and drew the curtain against the dark.';
+  const shows = { ...story, rules: [...story.rules, { id: 'curtain', trigger: { kind: 'action' as const, verb: ['take' as const, 'use' as const] }, once: false, effects: [{ kind: 'playBeat' as const, as: 'scene' as const, beats: [SHOWN] }] }] };
+  const play = async (intent: object, prose: string) => {
+    let asked = 0;
+    const s = memoryStore();
+    const loadStory = (id: string) => (id === 'toy' ? shows : null);
+    const says = (p: string): TurnDeps['ai'] => ({ select: async () => ({ kind: 'intent', ...intent }) as never, async *narrate() { asked++; yield { kind: 'text' as const, delta: p }; yield { kind: 'done' as const, result: { prose: p, observations: [] } }; } });
+    const gate = () => ({ ok: true, inventions: [] });
+    const st = await post({ start: { storyId: 'toy', name: 'QA twice' } }, { store: s, ai: says('You arrive.'), loadStory, gate });
+    asked = 0;
+    const r = await post({ investigationId: st.turn?.investigationId, text: 'do it' }, { store: s, ai: says(prose), loadStory, gate });
+    return { asked, streamed: r.streamed, kinds: ((r.done?.feed ?? []) as FeedItem[]).map(f => f.kind).join(), text: r.done?.narrated.text };
+  };
+  const used = await play({ verb: 'use', target: 'matches', secondary: 'mat' }, 'Never asked.');
+  check('shown: a use its scene answers is not narrated as well', used.asked === 0 && used.text === '' && used.kinds === 'player,prose', JSON.stringify(used));
+  const plain = await play({ verb: 'drop', target: 'matches' }, 'You set the matches down.');
+  check('shown: a turn with nothing shown still streams', plain.streamed === 'You set the matches down.' && plain.asked === 1, JSON.stringify(plain));
+}
+{
+  const LINE = 'A cold draught came under the door and the candle guttered.';
+  const shows = { ...story, rules: [...story.rules, { id: 'draught', trigger: { kind: 'action' as const, verb: ['drop' as const] }, once: false, effects: [{ kind: 'playBeat' as const, as: 'world' as const, beats: [LINE] }] }] };
+  const s = memoryStore();
+  const loadStory = (id: string) => (id === 'toy' ? shows : null);
+  const ai: TurnDeps['ai'] = { select: async () => ({ kind: 'intent', verb: 'drop', target: 'matches' }) as never, async *narrate() { yield { kind: 'text' as const, delta: LINE }; yield { kind: 'done' as const, result: { prose: LINE, observations: [] } }; } };
+  const gate = () => ({ ok: true, inventions: [] });
+  const st = await post({ start: { storyId: 'toy', name: 'QA echo' } }, { store: s, ai, loadStory, gate });
+  const r = await post({ investigationId: st.turn?.investigationId, text: 'drop them' }, { store: s, ai, loadStory, gate });
+  const feed = (r.done?.feed ?? []) as FeedItem[];
+  check('shown: prose that only repeats the shown line is dropped, and never streamed', r.streamed === '' && r.done?.narrated.text === '' && feed.map(f => f.kind).join() === 'player,world', JSON.stringify([r.streamed, feed]));
+}
+
 // ── A quiet Tick ────────────────────────────────────────────────────────────
 
 {

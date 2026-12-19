@@ -427,6 +427,26 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
   check(fired(v, 'clergyman_verdict_right') && v.some(e => e.kind === 'FactDisclosed' && e.fact === 'holmes_actor_reading' && e.silent === true), 'the right verdict grants the actor silently, the scene having said it');
   check(hintFor(story, c.s, cShown)?.id === 'verdict_given', 'both read: no puzzle hint, only the settled wager');
   check(r.replays() && c.replays(), 'both runs replay exactly');
+
+  // Watson's conclusions: a thought after the evidence, each time it is seen, until that person is read.
+  const ACTOR = /he must be an actor, or someone of that sort. I had better tell Holmes/, ARMY = /He must be an old army man. I had better tell Holmes/;
+  const lens = (target: string) => ({ verb: 'use' as const, target: 'opera_glass', secondary: target });
+  const last = (run: Run, evs: EventPayload[], line: RegExp) => { const all = ctxOf(run, evs).shown.filter(l => !/lamplighter/.test(l)); return all.filter(l => line.test(l)).length === 1 && line.test(all[all.length - 1])
+    && evs.some(e => e.kind === 'BeatQueued' && e.as === 'thought' && line.test(e.beats.join(' '))); };
+  for (const [name, target, line, answer] of [['clergyman', 'street_clergyman', ACTOR, 'watson_reading_clergyman'], ['old fellow', 'street_soldier', ARMY, 'watson_reading_soldier']] as const) {
+    const u = new Run(23); u.talk(); u.talk();
+    check(!line.test(shownText(u, u.examine(target))), `the ${name} by eye: Watson concludes nothing`);
+    const at = u.s; const first = u.go('glass on him', lens(target));
+    check(last(u, first, line) && shownCarries(story, at, first), `the glass on the ${name}: the evidence, then once, last, Watson's conclusion; the narrator is not called`, shownText(u, first).slice(-200));
+    check(last(u, u.go('glass on him', lens(target)), line) && last(u, u.examine(target), line), '…and again each time he is seen so');
+    u.tell(answer, true);
+    check(!line.test(shownText(u, u.go('glass on him', lens(target)))) && !line.test(shownText(u, u.examine(target))), '…until Holmes has been told');
+    const e = new Run(24); e.talk(); e.talk(); e.go('take the glass', { verb: 'take', target: 'opera_glass' });
+    check(last(e, e.examine(target), line), `the ${name} first examined with the glass in hand: concluded once, last`);
+    const w = new Run(25); w.talk(); w.talk(); w.tell(answer, false);
+    check(!line.test(shownText(w, w.go('glass on him', lens(target)))) && !line.test(shownText(w, w.examine(target))), '…and never after a wrong answer');
+  }
+  check(story.facts.find(f => f.id === 'watson_reading_clergyman')!.question === 'Well, Watson? What is he, this clergyman of yours?', 'Holmes asks after the clergyman as a person would');
 }
 
 // ── Validation and the prover ────────────────────────────────────────────────

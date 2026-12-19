@@ -179,10 +179,12 @@ export function apply(story: Story, s: State, e: EventPayload): State {
     }
     case 'BeatQueued': return { ...s, beats: [...s.beats, { beats: e.beats, ...(e.as ? { as: e.as } : {}) }] };
     case 'Narrated': {
-      if (!e.text.trim()) return s; // a quiet Tick's closing row: nothing was said
+      // A turn its shown lines carried: what was heard is the scene. A quiet Tick's closing row: nothing was said.
+      const text = e.text.trim() ? e.text : s.beats.flatMap(b => (b.as === 'scene' ? b.beats : [])).join('\n\n');
+      if (!text) return s;
       const transcript = { ...s.transcript };
       for (const id of s.involved) {
-        transcript[id] = [...(transcript[id] ?? []), { speaker: 'person' as const, text: e.text }].slice(-TRANSCRIPT_WINDOW);
+        transcript[id] = [...(transcript[id] ?? []), { speaker: 'person' as const, text }].slice(-TRANSCRIPT_WINDOW);
       }
       return { ...s, transcript };
     }

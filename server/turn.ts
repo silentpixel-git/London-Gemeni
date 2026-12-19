@@ -12,7 +12,7 @@ import {
   apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, hintFor, initialState, personsPresent, playerView, shownCarries, unintroducedNames,
   replay, resolveTurn, startInvestigation, tick, type State,
 } from '../packages/engine/index.js';
-import { gateNarration, paragraphed, ParagraphStream, withoutHandling, withoutShown, type GateVerdict } from '../packages/ai/gate.js';
+import { gateNarration, paragraphed, ParagraphStream, withoutHandling, withoutShown, withQuestion, type GateVerdict } from '../packages/ai/gate.js';
 import { confineSelection, fromSelector, settleAnswer } from '../packages/ai/selection.js';
 import type { Ai } from '../packages/ai/types.js';
 import { SeqConflict, type InvestigationStore } from './investigationStore.js';
@@ -220,8 +220,8 @@ async function prepareOnce(body: TurnBody, deps: TurnDeps): Promise<Prepared | R
   const mode = modeFor(events);
   const quiet = ('tick' in body && mode === 'compact' && state.location === before.location
     && personsPresent(story, state).join() === personsPresent(story, before).join())
-    // An examine whose description is shown word for word, and nothing else: the narrator would only retell it.
-    || (mode === 'compact' && shownCarries(story, before, events));
+    // Its shown lines tell all of it: the narrator would only retell them.
+    || shownCarries(story, before, events);
   return { investigationId: body.investigationId, story, state, events, prior, seqFrom, mode, quiet, from: before.location };
 }
 
@@ -337,10 +337,12 @@ async function narrateGated(
 ): Promise<NarrationResult> {
   // The stream goes out in the paragraphs the final prose will have, so the reader sees each break as it comes.
   const paragraphs = new ParagraphStream();
-  const first = await collect(ai.narrate(ctx), delta => { const out = paragraphs.push(delta); if (out) onDelta(out); });
+  // Beside shown lines the prose may lose whole sentences (withoutShown): it is sent once settled, never shown and taken back.
+  const live = ctx.shown.length === 0;
+  const first = await collect(ai.narrate(ctx), delta => { if (!live) return; const out = paragraphs.push(delta); if (out) onDelta(out); });
   const verdict = first.prose.trim() ? gate(ctx, first, unintroduced) : { ok: false, inventions: [] };
   const told = verdict.ok ? withoutHandling(first.prose, ctx) : null;
-  if (told !== null) return { ...first, prose: paragraphed(withoutShown(told, ctx.shown, ownLines(ctx))) };
+  if (told !== null) return { ...first, prose: paragraphed(withQuestion(withoutShown(told, ctx.shown, ownLines(ctx)), ctx)) };
   // What the gate caught, so a run of rejections can be read from the function's logs.
   console.warn('api/turn gate rejected:', ctx.mode, verdict.inventions.map(i => i.token).join(', ') || (verdict.ok ? 'handles what was only examined' : 'empty prose'));
   const retryCtx: NarrationContext = verdict.inventions.length
@@ -349,7 +351,7 @@ async function narrateGated(
   const second = await collect(ai.narrate(retryCtx), () => {});
   const again = second.prose.trim() ? gate(ctx, second, unintroduced) : { ok: false, inventions: [] };
   const retold = again.ok ? withoutHandling(second.prose, ctx) : null;
-  if (retold !== null) return { ...second, prose: paragraphed(withoutShown(retold, ctx.shown, ownLines(ctx))) };
+  if (retold !== null) return { ...second, prose: paragraphed(withQuestion(withoutShown(retold, ctx.shown, ownLines(ctx)), ctx)) };
   console.warn('api/turn gate rejected the retry, falling back:', ctx.mode, again.inventions.map(i => i.token).join(', ') || (again.ok ? 'handles what was only examined' : 'empty prose'));
   return { prose: fallbackProse(story, ctx), observations: [] };
 }

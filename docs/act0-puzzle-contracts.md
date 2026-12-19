@@ -81,6 +81,9 @@ Holmes, in the wager scene, as above: "Tell me what each of them is, and what he
 - **No gate:** he is just under the window and needs no glass.
 - **The redundancy is intended:** the blind solver should find the core from examining alone, and the
   ribbon makes it certain.
+- **Watson concludes (owner, 2026-12-19).** After S7, as a `thought`, each time it is shown until `soldier_read`
+  (`soldier_concluded`, `_examined`): "I had seen that bearing on a hundred parade grounds, and the ribbon
+  settled it. He must be an old army man. I had better tell Holmes." Examining him by eye concludes nothing.
 
 ### Commit
 
@@ -155,7 +158,7 @@ noticing that he is not one.
 
 - **Core (`watson_reading_clergyman.answer`):** "Not a clergyman at all: an actor in costume." This is
   as today, without the extras.
-- **`question`:** "What is the clergyman across the street, and what has he been about?"
+- **`question`:** "Well, Watson? What is he, this clergyman of yours?" (amended 2026-12-19)
 - **Extras:**
   - learning his lines;
   - between performances;
@@ -185,6 +188,10 @@ noticing that he is not one.
 - **Actor:** C5 and C6, both shown, both behind the glass. C2 supports them by eye.
 - **Not a clergyman:** C5 and C6 (no curate wears paint or learns prayers from a paper wrapper).
 - **The gate (the glass):** C3, C4 and C7, plus hint 1.
+- **Watson concludes (owner, 2026-12-19).** After C5 and C6, as a `thought`, each time they are shown until
+  `clergyman_read` (`clergyman_concluded`, `_again`, `_examined`): "Paint at the hairline, and a part to be got
+  by heart. This was no clergyman: he must be an actor, or someone of that sort. I had better tell Holmes."
+  So the puzzle is now finding the evidence (the glass), not reading it.
 
 ### Commit
 

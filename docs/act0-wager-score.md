@@ -945,3 +945,9 @@ Owner decisions (2026-12-19, "apply both rewrites"):
    - `game-reviewer` (blind);
    - `qa-playthrough` (live narration);
    - your own run, on a deploy with `VITE_DEFAULT_STORY=whitechapel_1888`.
+
+**Amended 2026-12-19 (owner): Watson concludes.** A playtest found the step from the evidence to the answer
+too hard. Once the glass has shown it, Watson says what he makes of it, as a `thought`, and that he had better
+tell Holmes: the words, and the Rules that play them, are in `docs/act0-puzzle-contracts.md`. It repeats with the
+evidence until that person is read. Holmes's question about the clergyman becomes "Well, Watson? What is he, this
+clergyman of yours?".

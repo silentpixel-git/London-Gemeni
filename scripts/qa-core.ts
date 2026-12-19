@@ -138,6 +138,21 @@ section('open / take / examine / drop');
   check(!shownCarries(story, prior, [...examined, scene, moved]) && !shownCarries(story, prior, [...examined, scene, { kind: 'BeatQueued', rule: 'any', beats: ['A clock strikes.'] }]),
     '…and anything else the turn did (a thing moved, a beat to tell) is still the narrator\'s');
   {
+    // A scene that answers a use or a telling tells the act as well ("Through the glass I looked...").
+    const told = (...es: EventPayload[]) => shownCarries(story, prior, [{ kind: 'TurnReceived', text: 'x' }, ...es]);
+    const use: EventPayload = { kind: 'Used', object: 'matches', on: 'hall_clock' };
+    const tell: EventPayload[] = [{ kind: 'Spoke', person: 'housekeeper', fact: 'gardener_fled' }, { kind: 'FactDisclosed', from: 'player', to: 'housekeeper', fact: 'gardener_fled', agrees: true }];
+    const learnt: EventPayload = { kind: 'FactLearned', person: 'player', fact: 'gardener_fled' };
+    check(told(use, scene, moved) && told(...tell, scene, { ...learnt, silent: true }), 'a use or a telling that a scene answers needs no narration');
+    const got: EventPayload = { kind: 'Taken', object: 'brass_key' };
+    check(told(...tell, scene, { kind: 'ClueDiscovered', clue: story.clues[0].id }, { kind: 'DispositionChanged', person: 'housekeeper', disposition: 'warm' }), '…nor does the clue it teaches, or a change of temper');
+    check(told(got, scene) && !told(got), 'a thing taken has its notice: with a scene to follow, nothing is left to narrate');
+    check(!told(use) && !told(...tell) && !told(use, { ...scene, as: 'world' }) && !told(...tell, scene, learnt) && !told(use, scene, { kind: 'BeatQueued', rule: 'any', beats: ['A clock strikes.'] }),
+      '…but without a scene, or with a Fact or a beat still to tell, the narrator tells it');
+    const heard = replay(story, [...log, { kind: 'TurnReceived', text: 'He fled.' }, ...tell, { ...scene, beats: ['She sat down.'] }, { kind: 'Narrated', text: '', beats: [] }]);
+    check(heard.transcript.housekeeper.at(-1)?.text === 'She sat down.', 'and the person remembers the scene as what was said', JSON.stringify(heard.transcript.housekeeper.slice(-2)));
+  }
+  {
     // The examine's minutes carry the clock past a period boundary: the housekeeper's schedule takes her offstage
     // with no PersonMoved. Someone leaving is the narrator's to tell, so the turn is not carried.
     const late: State = { ...startInvestigation(story, 1).state, act: 1, location: 'garden', clock: 1378 };

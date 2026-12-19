@@ -8,6 +8,7 @@
 // Story's narrator and its declared lexicon. Everything else must be earned
 // by the turn.
 import type { NarrationContext, NarrationResult } from '../schema/index.js';
+import { PRESSES } from './selection.js';
 
 /** Vocabulary that is never story-specific: honorifics, calendar words, counting. */
 const GENERIC = new Set([
@@ -107,9 +108,21 @@ export function gateNarration(ctx: NarrationContext, result: NarrationResult, un
 
 /** Words of six or more in a row that a sentence shares with a shown line are an echo of it. */
 const ECHO_RUN = 6;
+/** This many in a row are an echo however long the sentence around them. */
+const ECHO_LONG = 9;
 const wordsOf = (text: string): string[] => text.toLowerCase().replace(/[’']/g, '').match(/[a-z]+/g) ?? [];
 const runsOf = (text: string) => { const w = wordsOf(text); return w.slice(0, Math.max(0, w.length - ECHO_RUN + 1)).map((_, i) => w.slice(i, i + ECHO_RUN).join(' ')); };
 const ABBREVIATION = /\b(mr|mrs|ms|dr|st|mme|messrs|rev|capt|col|gen|lt|sgt|no|vol|ch|p|pp|viz|cf|etc)\.$/i;
+
+/** After a question or a cry: the words that say who said it ("he asked.", "Holmes asked."), which belong to the speech. */
+const SAID = 'said|asked|cried|replied|answered|inquired|enquired|demanded|exclaimed|called|shouted|returned|repeated|murmured|muttered|whispered|says|asks|cries|replies|answers';
+const UNSAID = /[?!…]["”]$/;
+const ATTRIBUTION = new RegExp(`^(?:\\p{Ll}|(?:\\p{Lu}[\\p{L}’'.-]*\\s+){1,3}(?:${SAID})(?![\\p{L}’']))`, 'u');
+/** Whether `next`, following speech, says who said it; undefined while too little of it has come to tell. */
+function attributes(next: string): boolean | undefined {
+  if (ATTRIBUTION.test(next)) return true;
+  return /^(?:\p{Lu}[\p{L}’'.-]*\s+){0,3}[\p{L}’'.-]*$/u.test(next) && !/\s\p{Ll}[\p{L}’'.-]*\s/u.test(next) ? undefined : false;
+}
 
 /** A paragraph that has reached this many words, or sentences, breaks before its next sentence. */
 const PARA_WORDS = 50;
@@ -136,30 +149,54 @@ export class ParagraphStream {
   private held = '';
   private boundary = false;
   private started = false;
+  /** What has come after a question or a cry, held until it shows whether it says who spoke. */
+  private ahead: string | null = null;
 
   push(delta: string): string {
     let out = '';
     for (const c of delta) {
-      if (/\s/.test(c)) {
-        if (!this.held) this.boundary = this.endsSentence();
-        this.held += c;
+      if (this.ahead === null && this.held && !/\s/.test(c) && /\p{L}/u.test(c) && !this.quoted && UNSAID.test(this.sentence)) this.ahead = '';
+      if (this.ahead !== null) {
+        this.ahead += c;
+        const said = attributes(this.ahead);
+        if (said !== undefined) out += this.settle(said);
         continue;
       }
-      if (this.held) out += this.resolve(c);
-      if (c === '“') this.quoted = true;
-      else if (c === '”') this.quoted = false;
-      else if (c === '"') this.quoted = !this.quoted;
-      this.sentence += c;
-      this.started = true;
-      out += c;
+      out += this.take(c);
     }
     return out;
   }
 
-  /** What is still held is trailing whitespace: nothing more to send. */
+  /** The held words let go, as the speech's own sentence (`said`) or the start of the next. */
+  private settle(said: boolean): string {
+    const text = this.ahead!;
+    this.ahead = null;
+    if (said) { this.held = ' '; this.boundary = false; }
+    let out = '';
+    for (const c of text) out += this.take(c);
+    return out;
+  }
+
+  private take(c: string): string {
+    if (/\s/.test(c)) {
+      if (!this.held) this.boundary = this.endsSentence();
+      this.held += c;
+      return '';
+    }
+    const gap = this.held ? this.resolve(c) : '';
+    if (c === '“') this.quoted = true;
+    else if (c === '”') this.quoted = false;
+    else if (c === '"') this.quoted = !this.quoted;
+    this.sentence += c;
+    this.started = true;
+    return gap + c;
+  }
+
+  /** Words still held are sent; what is held after them is trailing whitespace. */
   end(): string {
+    const out = this.ahead === null ? '' : this.settle(false);
     this.held = '';
-    return '';
+    return out;
   }
 
   private endsSentence(): boolean {
@@ -213,12 +250,24 @@ function sentencesOf(para: string): string[] {
     if (quoted || !/\s/.test(c) || i === 0) continue;
     const before = para.slice(start, i);
     if (!/[.!?…]["”’'*_)]*$/.test(before) || ABBREVIATION.test(before.replace(/["”’'*_)]+$/, ''))) continue;
+    let next = i;
+    while (next < para.length && /\s/.test(para[next])) next++;
+    if (UNSAID.test(before) && attributes(para.slice(next))) continue;
     out.push(before);
-    while (i < para.length && /\s/.test(para[i])) i++;
+    i = next;
     start = i; i--;
   }
   if (start < para.length) out.push(para.slice(start));
   return out;
+}
+
+/**
+ * The prose of a turn in which someone presses the player for an answer (selection.ts), with their question in it:
+ * it is how the player learns what is wanted, and the narrator now and then only says they were not satisfied.
+ */
+export function withQuestion(prose: string, ctx: NarrationContext): string {
+  const question = ctx.events.flatMap(e => (e.kind === 'IntentRejected' ? [e.reason.split(PRESSES)[1]] : [])).find(q => q?.endsWith('?'));
+  return question && !prose.includes('?') ? `${prose}\n\n“${question}”` : prose;
 }
 
 /** Events that put a thing somewhere: a turn with one of these may say so. */
@@ -269,9 +318,9 @@ export function withoutHandling(prose: string, ctx: NarrationContext): string | 
 /**
  * The prose without the sentences that restate a line shown word for word straight after it
  * (`ctx.shown`). The prompt forbids it and the narrator still does it. A sentence is an echo when
- * runs of six words it shares with a shown line cover at least half of it; a run the turn's beats or
- * Facts also hold (`own`) is the narrator's to say and never counts. Unchanged when nothing echoes,
- * and kept whole if nothing would be left.
+ * runs of six words it shares with a shown line cover at least half of it, or ECHO_LONG words of it in a row;
+ * a run the turn's beats or Facts also hold (`own`) is the narrator's to say and never counts. Unchanged when
+ * nothing echoes, and empty when nothing else was said: the shown lines say it.
  */
 export function withoutShown(prose: string, shown: string[], own: string[] = []): string {
   const theirs = new Set(own.flatMap(runsOf));
@@ -281,10 +330,12 @@ export function withoutShown(prose: string, shown: string[], own: string[] = [])
     const w = wordsOf(sentence);
     const covered = new Set<number>();
     for (let i = 0; i + ECHO_RUN <= w.length; i++) if (runs.has(w.slice(i, i + ECHO_RUN).join(' '))) for (let k = i; k < i + ECHO_RUN; k++) covered.add(k);
-    return w.length > 0 && covered.size * 2 >= w.length;
+    let row = 0, longest = 0;
+    for (let i = 0; i < w.length; i++) { row = covered.has(i) ? row + 1 : 0; longest = Math.max(longest, row); }
+    return w.length > 0 && (covered.size * 2 >= w.length || longest >= ECHO_LONG);
   };
   const paras = prose.split(/\n\s*\n/).map(sentencesOf);
   if (!paras.some(p => p.some(echoes))) return prose;
   const kept = paras.map(p => p.filter(s => !echoes(s)).join(' ').trim()).filter(Boolean);
-  return kept.length ? kept.join('\n\n') : prose;
+  return kept.join('\n\n');
 }

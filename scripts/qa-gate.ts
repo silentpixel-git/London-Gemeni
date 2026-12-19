@@ -8,7 +8,8 @@ import { Story } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
 import { buildNarrationContext, initialState, resolveTurn, tick } from '../packages/engine';
 import { fixedRng } from '../packages/engine/rng';
-import { gateNarration, ParagraphStream, paragraphed, withoutHandling, withoutShown } from '../packages/ai/gate';
+import { gateNarration, ParagraphStream, paragraphed, withoutHandling, withoutShown, withQuestion } from '../packages/ai/gate';
+import { plainProse, proseSoFar } from '../packages/ai/gemini';
 
 const raw = loadStoryDir(join('packages', 'schema', 'fixtures', 'toy')) as Record<string, unknown>;
 raw.narrator = { name: 'Inspector Marsh', aliases: ['the inspector'], voice: ['first person, past tense'] };
@@ -77,7 +78,14 @@ check(!verdict('It had been ten days since the light failed.').ok, 'a spelled nu
   const out = withoutShown(prose, [LAMP]);
   check(out === 'I reached for the monograph upon the shelf.\n\n"Well?" said Holmes.', 'a sentence restating a shown line is dropped, the paragraphs kept', JSON.stringify(out));
   check(withoutShown('The lamps were lit across the street.', [LAMP]) === 'The lamps were lit across the street.', 'a short shared phrase is not an echo');
-  check(withoutShown(LAMP, [LAMP]) === LAMP, 'prose that is nothing but the echo is kept rather than emptied');
+  check(withoutShown(LAMP, [LAMP]) === '', 'prose that is nothing but the echo goes: the shown line says it');
+  // Played live in Act 0: the narrator told Holmes's whole verdict, and the scene then told it again.
+  const VERDICT = ['I gave Holmes my reading of the clergyman.', 'Holmes looked at me for so long that I began to fear some fresh error. "Greasepaint at the hairline, not quite wiped away," he said at last, "and a part in a paper wrapper, got by heart on a street corner. An actor, and you had him before I said a word."', 'He sat down rather heavily in his chair. "I begin to think I shall have to find another occupation."'];
+  const twice = 'I gave Holmes my reading of the clergyman, and he looked at me for so long that I began to fear some fresh error. “Greasepaint at the hairline, not quite wiped away,” he said at last, “and a part in a paper wrapper, got by heart on a street corner. An actor, and you had him before I said a word.”\n\nHe sat down rather heavily in his chair, adding, “I begin to think I shall have to find another occupation.”';
+  check(withoutShown(twice, VERDICT) === '', 'a scene told whole before it is shown is not told twice', JSON.stringify(withoutShown(twice, VERDICT)));
+  const gas = ['Across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time.'];
+  const woven = 'I lifted the glass. The evening wore on while I watched, and the lamplighter came along the far pavement with his pole, touching the gas into flame one lamp at a time.';
+  check(withoutShown(woven, gas) === 'I lifted the glass.', 'a long run copied into a longer sentence is an echo too', JSON.stringify(withoutShown(woven, gas)));
   check(withoutShown(prose, []) === prose, 'no shown lines, no change');
   const L = 'The lamplighter came along the far pavement with his pole.';
   const mr = withoutShown('Mr. Kemp watched the street from the step. Mr. Kemp saw the lamplighter came along the far pavement with his pole.', [L]);
@@ -128,6 +136,26 @@ check(!verdict('It had been ten days since the light failed.').ok, 'a spelled nu
   check(withoutHandling('I picked it up.', { ...look(false), events: [] }) === 'I picked it up.', 'only a turn that examines something is judged');
 }
 
+// ── Escapes the model wrote twice ─────────────────────────────────────────────
+{
+  const twice = JSON.stringify({ prose: 'He turned. \\u201cWell, Watson?\\u201d he asked. \\"Yes,\\" said I.', observations: [] });
+  const want = 'He turned. “Well, Watson?” he asked. "Yes," said I.';
+  check(plainProse(JSON.parse(twice).prose) === want, 'a quotation mark escaped twice reaches the player as a mark, never as its code', plainProse(JSON.parse(twice).prose));
+  const seen = Array.from({ length: twice.length }, (_, i) => proseSoFar(twice.slice(0, i + 1)));
+  check(seen.every(p => want.startsWith(p)) && seen.at(-1) === want, '…and the stream never shows part of one', seen.find(p => !want.startsWith(p)));
+}
+
+// ── A question put to the player is asked ────────────────────────────────────
+{
+  const Q = 'What is the clergyman across the street, and what has he been about?';
+  const pressed = { ...ctx, events: [{ kind: 'IntentRejected' as const, reason: `Sherlock Holmes presses for an answer: ${Q}`, inWorld: true as const }] };
+  const vague = 'I spoke of the clergyman. Holmes listened with that half-smile which boded little good.';
+  check(withQuestion(vague, pressed) === `${vague}\n\n“${Q}”`, 'pressed for an answer, and the narrator never asked: the question is put', JSON.stringify(withQuestion(vague, pressed)));
+  const asked = 'Holmes turned. “Well, Watson, what is he?”';
+  check(withQuestion(asked, pressed) === asked, 'asked in other words: left alone');
+  check(withQuestion(vague, ctx) === vague, 'nobody pressed: left alone');
+}
+
 // ── Paragraphs ───────────────────────────────────────────────────────────────
 {
   // Two paragraphs a narrator wrote on the preview, each a single block.
@@ -142,12 +170,17 @@ check(!verdict('It had been ten days since the light failed.').ok, 'a spelled nu
   const short = '“Admirable,” said Holmes. He lit his pipe.';
   check(paragraphed(short) === short, 'an attribution after the speech is not a new paragraph, nor is a short paragraph split');
   check(paragraphed(`${speech}\n\n${short}`).split('\n\n').length === 4 && paragraphed(paragraphed(speech)) === paragraphed(speech), 'existing paragraphs are kept, and it settles: applied twice, nothing more changes');
+  for (const said of ['“What is he, and what has he been about?” he asked.', '“Well?” Holmes asked, and waited.', '“An actor!” I cried.', '“Well?” Mrs. Hudson said.'])
+    check(paragraphed(`He turned. ${said} I rose.`) === `He turned. ${said} I rose.`, `who said it stays with a question or a cry: ${said}`, JSON.stringify(paragraphed(`He turned. ${said} I rose.`)));
+  check(paragraphed('“What is he?”\n\nhe asked.') === '“What is he?” he asked.', 'even where the narrator broke the line itself');
+  check(paragraphed('“What is he?” Holmes turned from the window.') === '“What is he?”\n\nHolmes turned from the window.', 'what he does next is still a new paragraph');
+  check(paragraphed('“What is he?” Holmes') === '“What is he?”\n\nHolmes', 'prose that stops short loses nothing');
   check(paragraphed('') === '', 'empty prose stays empty');
   const runOn = 'Holmes leaned back. "The first point is the boots. They are white to the ankle.\n\n"The second point is the hat. It is new. It is cheap. It was bought today." He smiled. I rose. I went out. I came back.';
   check(paragraphed(runOn).split('\n\n').length === 3 && paragraphed(runOn).includes('bought today."\n\nHe smiled.'),
     'speech running on into a new paragraph, its quote left open, does not hold the quote open for the rest', JSON.stringify(paragraphed(runOn)));
   // Streamed: each break is decided as the sentence before it ends, so the stream shows the final paragraphs as it goes.
-  const whole = `  ${opening}\n\n${speech} ${short}\n\n“Yes.” “No,” said I.  `;
+  const whole = `  ${opening}\n\n${speech} ${short}\n\n“Yes.” “No,” said I. “Why?” Holmes asked. “Why?” Holmes rose. “Why?” he asked.  `;
   const streamed = (size: number) => { const p = new ParagraphStream(); let out = ''; for (let i = 0; i < whole.length; i += size) out += p.push(whole.slice(i, i + size)); return out + p.end(); };
   check([1, 2, 3, 7, 13, 50, whole.length].every(n => streamed(n) === paragraphed(whole)), 'streamed in chunks of any size, the paragraphs are the final ones', JSON.stringify([streamed(3), paragraphed(whole)]));
   const live = new ParagraphStream();
