@@ -140,6 +140,8 @@ const contracts: Contract[] = [
       ['tell holmes the clergyman is a theatre man learning his part', 'right'],
       ['tell holmes the clergyman is not a real clergyman', 'press'],
       ['the clergyman is a swindler in a clergyman\'s coat', 'wrong'],
+      ['the clergyman is a pickpocket', 'wrong'],
+      ['I think the clergyman is a criminal in disguise', 'wrong'],
       ['tell holmes the clergyman is a shabby man reading a book', 'press'],
       ['tell holmes about the clergyman', 'press'],
     ],

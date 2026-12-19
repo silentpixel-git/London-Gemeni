@@ -6,6 +6,9 @@ import { z } from 'zod';
 export const Id = z.string().regex(/^[a-z][a-z0-9_]*$/, 'ids are snake_case: [a-z][a-z0-9_]*');
 export type Id = z.infer<typeof Id>;
 
+/** The most Facts one deduction names: the selector's reply is capped at it, so no Rule may ask for more. */
+export const MAX_DEDUCED_FACTS = 4;
+
 /** 'player' may stand where a person id is expected (facts told to or by the player). */
 export const PersonOrPlayer = z.union([Id, z.literal('player')]);
 export type PersonOrPlayer = z.infer<typeof PersonOrPlayer>;

@@ -2,7 +2,7 @@
 // Trigger and Effect are closed unions on purpose (ADR-0004): the prover and
 // the editor can only reason about what they can enumerate.
 import { z } from 'zod';
-import { BeatShown, Conditions, Disposition, Id, Lock, PersonOrPlayer, Placement, Verb, ClockMinutes } from './common.js';
+import { MAX_DEDUCED_FACTS, BeatShown, Conditions, Disposition, Id, Lock, PersonOrPlayer, Placement, Verb, ClockMinutes } from './common.js';
 
 export const Trigger = z.discriminatedUnion('kind', [
   /** A built-in verb resolved on a target. Empty arrays mean "any". The verb is the one resolved: examining an Object with a document is a read. */
@@ -35,7 +35,7 @@ export const Trigger = z.discriminatedUnion('kind', [
    */
   z.object({ kind: z.literal('proximity'), person: Id }).strict(),
   /** The player names Facts and/or a suspect. All listed facts must be named. */
-  z.object({ kind: z.literal('deduction'), facts: z.array(Id).min(1).optional(), suspect: Id.optional() }).strict(),
+  z.object({ kind: z.literal('deduction'), facts: z.array(Id).min(1).max(MAX_DEDUCED_FACTS).optional(), suspect: Id.optional() }).strict(),
 ]);
 export type Trigger = z.infer<typeof Trigger>;
 

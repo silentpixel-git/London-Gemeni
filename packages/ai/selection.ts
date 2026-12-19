@@ -97,8 +97,14 @@ function isQuestion(text: string): boolean {
  * `question` when it has one (docs/puzzle-contract.md).
  */
 export async function settleAnswer(sel: Selection, set: CandidateSet, text: string, recentTexts: string[], ai: Ai): Promise<Selection> {
-  if (sel.kind !== 'intent' || sel.verb !== 'ask' || !sel.telling) return sel;
-  const intent = sel;
+  if (sel.kind !== 'intent') return sel;
+  // "The clergyman is a swindler" sounds like an accusation, and the selector may call it a deduction. One that accuses
+  // nobody the line names (the selector can put the person spoken to as the suspect) is weighed as a line told on no subject yet, which moves onto an answer subject by the same rules as any other.
+  const suspect = sel.verb === 'deduce' && sel.person ? set.suspects.find(p => p.id === sel.person) : undefined;
+  const accused = suspect !== undefined && sharesTopicWord(text, [suspect.name]);
+  const deduced = sel.verb === 'deduce' && !accused && !isQuestion(text);
+  if (!deduced && (sel.verb !== 'ask' || !sel.telling)) return sel;
+  const intent: typeof sel = deduced ? { kind: 'intent', verb: 'ask', telling: true } : sel;
   const chosen = intent.topic ? set.topics.filter(t => t.fact === intent.topic && (!intent.person || t.person === intent.person)) : [];
   const onAnswer = chosen.length > 0 && chosen.every(t => t.direction === 'tell');
   // The answer is about the first subject the line names, whichever the selector chose (it can be swayed by what the
