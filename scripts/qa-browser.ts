@@ -95,11 +95,11 @@ const SESSION = {
 };
 
 let turnsServed = 0;
-async function wire(context: BrowserContext, lastInvestigation?: string) {
-  await context.addInitScript(([session, last]) => {
-    localStorage.setItem('sb-qa-auth-token', session as string);
-    if (last) localStorage.setItem('lb:lastInvestigation', last as string);
-  }, [JSON.stringify(SESSION), lastInvestigation ?? ''] as const);
+async function wire(context: BrowserContext, signedIn = false) {
+  const user = signedIn ? { ...GUEST, is_anonymous: false, email: 'qa@example.com' } : GUEST;
+  await context.addInitScript((session: string) => {
+    if (session) localStorage.setItem('sb-qa-auth-token', session);
+  }, signedIn ? JSON.stringify({ ...SESSION, user }) : '');
   await context.route('**/api/turn', async route => {
     const req = route.request();
     const res = await handleTurn(new Request(`${ORIGIN}/api/turn`, { method: 'POST', body: req.postData() ?? '' }), deps);
@@ -110,9 +110,11 @@ async function wire(context: BrowserContext, lastInvestigation?: string) {
   await context.route(`${SUPABASE}/**`, async route => {
     const url = new URL(route.request().url());
     const json = (status: number, data: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
-    if (url.pathname === '/auth/v1/user') return json(200, GUEST);
+    if (url.pathname === '/auth/v1/signup') return json(200, SESSION);
+    if (url.pathname === '/auth/v1/user') return json(200, user);
     if (url.pathname === '/auth/v1/token') return json(200, SESSION);
     if (url.pathname.startsWith('/auth/v1/')) return json(200, {});
+    if (url.pathname === '/rest/v1/profiles') return json(200, { display_name: 'Watson' });
     if (url.pathname === '/rest/v1/investigations') {
       if (route.request().method() === 'DELETE') {
         const id = url.searchParams.get('id')?.replace(/^eq\./, '');
@@ -178,7 +180,7 @@ for (let i = 0; ; i++) {
   await new Promise(r => setTimeout(r, 500));
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.QA_BROWSER_CHANNEL });
 try {
   const a = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
   await wire(a);
@@ -188,12 +190,11 @@ try {
   await pageA.clock.install();
   await pageA.goto(ORIGIN);
 
-  const modal = pageA.getByRole('dialog').filter({ hasText: 'Investigations' });
-  await modal.waitFor({ timeout: 15000 });
-  check('first visit: the investigations list opens, with nothing to close it', await modal.isVisible() && !(await modal.getByRole('button', { name: /close/i }).isVisible().catch(() => false)));
-  check('a guest is told how to keep their investigations', await modal.getByText(/Playing as a guest/).isVisible());
-  await modal.locator('input').fill('Saltmarsh run');
-  await modal.getByRole('button', { name: /begin/i }).click();
+  await pageA.getByRole('button', { name: 'Log in', exact: true }).click();
+  await pageA.getByPlaceholder('your@email.com').waitFor();
+  await pageA.keyboard.press('Escape');
+  check('cover and login do not advance the game', turnsServed === 0);
+  await pageA.getByRole('button', { name: 'Start new game' }).click();
   await pageA.getByText('The relief boat leaves you').first().waitFor({ timeout: 15000 });
   await settle(pageA);
   check('the opening is narrated in the feed, headed by its act and location',
@@ -258,13 +259,14 @@ try {
 
   // A second browser on the same Investigation
   const b = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
-  await wire(b, id);
+  await wire(b, true);
   const pageB = await b.newPage();
   if (process.env.QA_DEBUG) {
     pageB.on('console', (m: { text(): string }) => console.log('   B console:', m.text()));
     pageB.on('pageerror', (e: unknown) => console.log('   B error:', String(e)));
   }
   await pageB.goto(ORIGIN);
+  await pageB.getByRole('button', { name: 'Continue game' }).click();
   if (process.env.QA_DEBUG) { await pageB.waitForTimeout(4000); console.log('   B body:', (await pageB.locator('body').innerText()).slice(0, 600)); }
   await pageB.getByText('The relief boat leaves you').first().waitFor({ timeout: 15000 });
   await settle(pageB);
