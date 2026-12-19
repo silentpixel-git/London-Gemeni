@@ -358,8 +358,8 @@ From the reviews and from this port. None of these needs an owner decision now.
   - the clue chime comes from the engine.
 - **Coverage of the verbs:** the shortest path is talk and tell only, and never uses EXAMINE, TAKE or
   USE. "It teaches EXAMINE, TAKE and USE" is an invitation, not a requirement. The score records it.
-- **Default Story:** new games keep starting on the stress fixture until Act 0 passes its playtest.
-  The switch is a one-line env change (`VITE_DEFAULT_STORY`) decided then.
+- **Default Story:** new games start on `whitechapel_1888`, by the owner's decision of 19 December 2026.
+  `VITE_DEFAULT_STORY` overrides it.
 
 ---
 
