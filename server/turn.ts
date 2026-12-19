@@ -12,7 +12,7 @@ import {
   apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, hintFor, initialState, personsPresent, playerView, shownCarries, unintroducedNames,
   replay, resolveTurn, startInvestigation, tick, type State,
 } from '../packages/engine/index.js';
-import { gateNarration, paragraphed, withoutShown, type GateVerdict } from '../packages/ai/gate.js';
+import { gateNarration, paragraphed, ParagraphStream, withoutShown, type GateVerdict } from '../packages/ai/gate.js';
 import { confineSelection, fromSelector, settleAnswer } from '../packages/ai/selection.js';
 import type { Ai } from '../packages/ai/types.js';
 import { SeqConflict, type InvestigationStore } from './investigationStore.js';
@@ -333,7 +333,9 @@ async function narrateGated(
   story: Story, ctx: NarrationContext, ai: Ai, gate: NonNullable<TurnDeps['gate']>, onDelta: (delta: string) => void,
   unintroduced: string[] = [],
 ): Promise<NarrationResult> {
-  const first = await collect(ai.narrate(ctx), onDelta);
+  // The stream goes out in the paragraphs the final prose will have, so the reader sees each break as it comes.
+  const paragraphs = new ParagraphStream();
+  const first = await collect(ai.narrate(ctx), delta => { const out = paragraphs.push(delta); if (out) onDelta(out); });
   const verdict = first.prose.trim() ? gate(ctx, first, unintroduced) : { ok: false, inventions: [] };
   if (verdict.ok) return { ...first, prose: paragraphed(withoutShown(first.prose, ctx.shown, ownLines(ctx))) };
   // What the gate caught, so a run of rejections can be read from the function's logs.

@@ -108,39 +108,91 @@ const wordsOf = (text: string) => text.toLowerCase().replace(/[’']/g, '').matc
 const runsOf = (text: string) => { const w = wordsOf(text); return w.slice(0, Math.max(0, w.length - ECHO_RUN + 1)).map((_, i) => w.slice(i, i + ECHO_RUN).join(' ')); };
 const ABBREVIATION = /\b(mr|mrs|ms|dr|st|mme|messrs|rev|capt|col|gen|lt|sgt|no|vol|ch|p|pp|viz|cf|etc)\.$/i;
 
-/** A paragraph longer than this, in words or in sentences, is split. */
-const PARA_WORDS = 90;
+/** A paragraph that has reached this many words, or sentences, breaks before its next sentence. */
+const PARA_WORDS = 50;
 const PARA_SENTENCES = 4;
+const SENTENCE_END = /[.!?…]["”’'*_)]*$/;
 
 /**
- * The prose in readable paragraphs, whatever the narrator sent; the prompt asks for them and is not always heeded.
- * Two rules, as printed fiction sets dialogue: when speech ends and the prose moves on, a new paragraph (each
- * speech keeps the line that leads into it; an attribution after it, "said Holmes.", is part of it); and a
- * paragraph over PARA_WORDS words or PARA_SENTENCES sentences splits at the sentence boundary nearest its middle,
- * again until none is. Existing paragraphs are kept, no word changes, and it settles: applied twice, as once.
+ * The prose set in readable paragraphs as it streams; the prompt asks for them and is not always heeded. Each break
+ * is decided where a sentence ends, from what came before it, so what has been sent never changes. Two rules, as
+ * printed fiction sets dialogue: when speech ends and the prose moves on, a new paragraph (an attribution after it,
+ * "said Holmes.", is part of it); and a paragraph that has reached PARA_WORDS words or PARA_SENTENCES sentences
+ * breaks before its next sentence, unless that sentence opens with speech, which keeps the line leading into it.
+ * The narrator's own paragraphs are kept, no word changes, and leading and trailing whitespace go. Sentences end as
+ * sentencesOf has them: never inside a quotation or after an abbreviation.
  */
-export function paragraphed(prose: string): string {
-  return prose.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).flatMap(para => {
-    const sentences = sentencesOf(para).map(x => x.trim()).filter(Boolean);
-    const chunks: string[][] = [];
-    sentences.forEach((x, i) => {
-      if (i === 0 || /[”"]$/.test(sentences[i - 1])) chunks.push([]);
-      chunks[chunks.length - 1].push(x);
-    });
-    return chunks.flatMap(balanced).map(c => c.join(' '));
-  }).join('\n\n');
+export class ParagraphStream {
+  private quoted = false;
+  /** The sentence so far. */
+  private sentence = '';
+  private words = 0;
+  private sentences = 0;
+  private endedSpeech = false;
+  /** Whitespace held until the next character shows what it is; `boundary` when it follows a sentence's end. */
+  private held = '';
+  private boundary = false;
+  private started = false;
+
+  push(delta: string): string {
+    let out = '';
+    for (const c of delta) {
+      if (/\s/.test(c)) {
+        if (!this.held) this.boundary = this.endsSentence();
+        this.held += c;
+        continue;
+      }
+      if (this.held) out += this.resolve(c);
+      if (c === '“') this.quoted = true;
+      else if (c === '”') this.quoted = false;
+      else if (c === '"') this.quoted = !this.quoted;
+      this.sentence += c;
+      this.started = true;
+      out += c;
+    }
+    return out;
+  }
+
+  /** What is still held is trailing whitespace: nothing more to send. */
+  end(): string {
+    this.held = '';
+    return '';
+  }
+
+  private endsSentence(): boolean {
+    return !this.quoted && SENTENCE_END.test(this.sentence) && !ABBREVIATION.test(this.sentence.replace(/["”’'*_)]+$/, ''));
+  }
+
+  /** The held whitespace, now that `next` follows it: a paragraph break, or as it was. */
+  private resolve(next: string): string {
+    const held = this.held;
+    this.held = '';
+    if (!this.started) return '';
+    const blank = /\n\s*\n/.test(held);
+    // Speech that runs on into a new paragraph leaves its quote open there and opens a fresh one: each paragraph starts unquoted.
+    if (blank) this.quoted = false;
+    if (this.boundary || blank) {
+      this.words += this.sentence.split(/\s+/).filter(Boolean).length;
+      this.sentences++;
+      this.endedSpeech = /[”"]$/.test(this.sentence);
+      this.sentence = '';
+    }
+    const opensSpeech = next === '“' || (next === '"' && !this.quoted);
+    const full = this.words >= PARA_WORDS || this.sentences >= PARA_SENTENCES;
+    if (blank || (this.boundary && (this.endedSpeech || (full && !opensSpeech)))) {
+      this.words = 0; this.sentences = 0; this.endedSpeech = false;
+      return '\n\n';
+    }
+    if (this.boundary) return ' ';
+    this.sentence += held;
+    return held;
+  }
 }
 
-function balanced(sentences: string[]): string[][] {
-  const words = sentences.map(x => x.split(/\s+/).filter(Boolean).length);
-  const total = words.reduce((a, b) => a + b, 0);
-  if (sentences.length < 2 || (total <= PARA_WORDS && sentences.length <= PARA_SENTENCES)) return [sentences];
-  let at = 1, acc = 0, nearest = Infinity;
-  for (let i = 1; i < sentences.length; i++) {
-    acc += words[i - 1];
-    if (Math.abs(acc - total / 2) < nearest) { nearest = Math.abs(acc - total / 2); at = i; }
-  }
-  return [...balanced(sentences.slice(0, at)), ...balanced(sentences.slice(at))];
+/** The whole prose through a ParagraphStream: the paragraphs the stream showed. */
+export function paragraphed(prose: string): string {
+  const p = new ParagraphStream();
+  return p.push(prose) + p.end();
 }
 
 /**
