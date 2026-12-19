@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { User } from '@supabase/supabase-js';
 import { upsertProfile, type UserProfile } from '../../services/GameRepository';
 import type { ThemeMode } from '../../types';
@@ -24,8 +24,8 @@ function useStored<T extends string | boolean>(key: string, decode: (raw: string
 }
 
 export function useAppearance({ user, userProfile, clock }: { user: User | null; userProfile: UserProfile | null; clock: number | undefined }) {
-  // Single appearance choice — defaults to light.
-  const [themeMode, setThemeMode] = useStored<ThemeMode>('lb-theme-mode', r => (r === 'dark' || r === 'auto' ? r : 'light'));
+  // Single appearance choice — defaults to dark, as index.html and the profiles column do.
+  const [themeMode, setThemeMode] = useStored<ThemeMode>('lb-appearance', r => (r === 'light' || r === 'auto' ? r : 'dark'));
   // Atmosphere audio — default off.
   const [soundEffects, setSoundEffects] = useStored('lb-sound-effects', r => r === 'on');
   const [ambientAudio, setAmbientAudio] = useStored('lb-ambient-audio', r => r === 'on');
@@ -33,6 +33,7 @@ export function useAppearance({ user, userProfile, clock }: { user: User | null;
   const [showSuggestions, setShowSuggestions] = useStored('lb-show-suggestions', r => r !== 'off');
   const theme = themeMode === 'auto' ? autoTheme(clock) : themeMode;
 
+  const isFirstTheme = useRef(true);
   // Apply the active data-theme. In 'auto' the palette follows the in-game clock
   // (evening/night); 'light' and 'dark' apply that palette directly. Because it's
   // one choice, a manual dark selection can never be silently overridden.
@@ -45,15 +46,15 @@ export function useAppearance({ user, userProfile, clock }: { user: User | null;
     // smooths gradients and scrollbars, which color transitions never covered).
     // Skipped on first mount (nothing to fade from), under reduced motion,
     // and in browsers without the API — those get an instant switch.
-    const isFirstTheme = document.documentElement.dataset.theme === undefined;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (isFirstTheme || reduceMotion || !document.startViewTransition) {
+    if (isFirstTheme.current || reduceMotion || !document.startViewTransition) {
       document.documentElement.dataset.theme = theme;
     } else {
       document.startViewTransition(() => {
         document.documentElement.dataset.theme = theme;
       });
     }
+    isFirstTheme.current = false;
   }, [theme]);
 
   // Sync the appearance choice to the profile when logged in (user accessed via closure — intentionally omitted from deps).

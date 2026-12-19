@@ -11,7 +11,7 @@
    ============================================================ */
 
 :root {
-  /* Light theme (default) — Victorian parchment */
+  /* Light theme (the base palette) — Victorian parchment */
   --lb-bg:       253 249 245;   /* #FDF9F5  warm parchment page  */
   --lb-paper:    255 255 255;   /* #FFFFFF  pure white cards      */
   --lb-primary:   41  51  81;   /* #293351  deep Victorian navy   */
@@ -57,6 +57,9 @@
   --lb-border:   38  46  66;   /* #262E42  dark separator         */
   color-scheme: dark;
 }
+
+/* The page itself, so it is already the theme's colour before the app draws. */
+html { background: rgb(var(--lb-bg)); }
 
 /* Theme switches crossfade via the View Transitions API (see useAppearance).
    No per-element color transitions: `color` inherits, so universal transition

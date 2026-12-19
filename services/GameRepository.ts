@@ -20,7 +20,7 @@ export async function getProfile(userId: string): Promise<UserProfile | null> {
       if (error.code === 'PGRST116') return null;
       throw error;
     }
-    return { id: data.id, displayName: data.display_name, themePreference: (data.theme_preference as ThemeMode) ?? 'light' };
+    return { id: data.id, displayName: data.display_name, themePreference: (data.theme_preference as ThemeMode) ?? 'dark' };
   } catch (err) {
     console.error('getProfile:', err);
     return null;
