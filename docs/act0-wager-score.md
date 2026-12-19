@@ -915,6 +915,135 @@ Owner decisions (2026-12-19, "apply both rewrites"):
   broken, set in a hurry and healed short leaves the leg shorter as well as the knee stiff from long
   splinting, so the stride now shows what Holmes reads.
 
+## 8h. Mr. Kemp at the bell (delta score; owner sign-off #2, 2026-12-19)
+
+Spec: `docs/act0-kemp-ending-spec.md` (sign-off #1, 2026-12-19). It also carries the two story changes
+approved the same day: the losing line and the old fellow's hints.
+
+### Where the score departs from the approved spec
+
+1. **"At last," said Holmes** opens step 4 instead of following the bell. A notice always closes its turn, so
+   in step 3 he would have said it before the bell rang.
+2. **"three times since I have been standing here"** (the draft's own words) replaces "since the lamps were
+   lit". A very quick player can get here before 7:45, when the lamps go up.
+3. **"and did not move"** goes from the man's description, which can still be read after he has rung.
+4. **A line for the glass on him**, which the spec did not have: "Through the glass I could see the hat going
+   round in his hands, an inch at a time, by the brim."
+
+### Rules
+
+Removed: `evening_ends_on_action`, `evening_ends_on_tick`, `coda_won`, `coda_lost`, `closing`.
+File order, first in the file, latest step first, so one action never plays two steps (§0.3).
+"Any action" is the closing's verb list: examine, read, take, drop, open, close, use, combine, show, give, talk, move.
+
+| id | Trigger | When | once | Effects |
+|---|---|---|---|---|
+| `shown_in_on_action` | any action | all `bell_rung` | yes | `setFlag caller_shown_in` |
+| `shown_in_on_tick` | tick | all `bell_rung`; none `caller_shown_in` | yes | `setFlag caller_shown_in` |
+| `bell_on_action` | any action, ask, deduce | all `caller_seen` | yes | `setFlag bell_rung` |
+| `bell_on_tick` | tick | all `caller_seen`; none `bell_rung` | yes | `setFlag bell_rung` |
+| `caller_on_action` | any action, ask, deduce | all `closing_heard` | yes | `setFlag caller_seen` |
+| `caller_on_tick` | tick | all `closing_heard`; none `caller_seen` | yes | `setFlag caller_seen` |
+| `closing_won` | as `closing` | as `closing`; all `wager_won` | yes | as `closing` now |
+| `closing_lost` | as `closing` | as `closing`; none `wager_won` | yes | as `closing`, its second beat the losing line |
+| `caller_seen_won` | flag `caller_seen` | all `wager_won`; Holmes present | yes | scene: violin, then the sighting; `revealObject street_caller`; silent `grantFact holmes_caller_reading` from Holmes |
+| `caller_seen_lost` | flag `caller_seen` | none `wager_won`; Holmes present | yes | `cue pages_riffle`; scene: monograph, then the sighting; the same reveal and grant |
+| `caller_described` | examine `street_caller` | none | no | scene: his description |
+| `glass_on_caller` | use or combine, glass and `street_caller` | none | no | `giveItem opera_glass`; scene: the glass line |
+| `door_bell` | flag `bell_rung` | none | yes | notice: "**The door bell** is ringing." |
+| `caller_shown_in` | flag `caller_shown_in` | none | yes | `hideObject street_caller`; `summonPerson kemp`; scene: step 4, ending on the act's last line; `endGame prologue_end` |
+
+Changed: `glass_returned` tests `caller_shown_in` in place of `evening_over`. `soldier_described` and
+`glass_on_soldier` also set `soldier_looked_at`.
+
+**Asking.** A question may bring on the man and the bell, because the hint invites one, and it is answered
+first. It never brings on the last step, which would end the game over a question.
+
+### Turn windows
+
+| Step | Earliest | If the player waits |
+|---|---|---|
+| Closing | the action after the second verdict (7:43 to 7:55 on the short routes) | it does not play on a Tick, as now |
+| Man seen | the next action | first idle Tick |
+| Bell | the next | second |
+| Shown in, end | the next | third, and the client allows exactly three in a row |
+
+The act grows by two turns. The shortest win was 7 and becomes 9.
+
+### People, Objects, Facts
+
+| | Row |
+|---|---|
+| `street_door` | added while building, below |
+| `kemp` | Person "Mr. Kemp", offstage in act 0, no alias: he is never listed or named before step 4. Beats: heavy, fifty or so, well dressed and wretchedly carried; a tremor he tries to hide |
+| `street_caller` | "the man at our door"; aliases "man at the door", "caller"; hidden until step 2; not an item; listed |
+| `holmes_caller_reading` | known by nobody at the start; topics "the man at our door", "the man at the bell"; voice: he has walked a great distance, none of it for pleasure |
+| Mrs. Hudson | in the prose only |
+
+None of the new names or topics matches an existing one. "The man under the lamp" remains the Hampstead man.
+
+### Diary
+
+No new Clue. He is the next act's business.
+
+### Hints, in file order
+
+| id | When | Text |
+|---|---|---|
+| `bell_rung` | all `bell_rung` | "The bell had rung. Mrs. Hudson would bring him up directly." |
+| `caller_waits` | all `caller_seen` | "The man at our door had still not rung. I could only watch him, and wait." |
+| `holmes_still_at_window` | all `closing_heard` | "Holmes had not left the window. Something down there had hold of him, and I had a mind to ask what." |
+| `verdict_given` | as now | as now |
+| `soldier_peshawar` | as now, after `soldier_bearing` | as now |
+| `soldier_bearing` | as now, plus all `soldier_looked_at`; no longer after `soldier_look` | as now |
+| `soldier_look` | as now, plus none `soldier_looked_at` | as now |
+
+### Engine: two general changes
+
+- **A turn that ends the game, with the ending's own lines among its shown ones, is carried by them**
+  (`shownCarries`). The narrator is not called. Otherwise its prose comes first and could have Kemp in the room
+  before the bell is answered. The cost: that last action gets no reply of its own, because the door interrupts it.
+- **No "arrives" notice on the turn that ends the game.** It would sit under the act's last line.
+
+### Settled while building
+
+- **The closing is now a scene, shown word for word.** It was narrated. With the losing line it ran three words
+  past the 160-word budget, and the spec asks for every step as written. Its grant is silent to match.
+- **The evening's trigger Rules now sit last in the file**, latest step first among themselves, and
+  `closing_on_action` sets `closing_due`, which plays `closing_won` or `closing_lost`. Listed first, the closing
+  played before the answer to whatever the player had just looked at. `glass_returned` tests `bell_rung`.
+- **`street_door`, "the street door"** (aliases "door", "door bell", "bell"), there once the bell has
+  rung. "Open the door" is the natural next line, and it found nothing. Opening it shows him in. It is down the
+  stairs, so it is scenery: understood, never listed in the sitting room nor offered as a Try chip.
+- **The engine keeps a bell rung.** The narrator is told of authored notices from the last three turns
+  (`lately`); before, Holmes spoke of the man still making up his mind to ring. A wait in which something is
+  shown, and a thing revealed with a line shown by the same Rule, no longer call the narrator.
+- **The shortest win ends at about eight** (8:04 PM), no longer by 8:00.
+- **The prover** no longer tells apart two states that differ only in a flag nothing but a hint reads, a spent
+  Rule that only says something, or the period in a Story where nothing keeps hours. The golden gives it 40,000
+  states: the ending is eight moves deep.
+
+### Sound
+
+None for the bell. The only bell in the game is a distant church bell.
+
+### The golden, red first
+
+- **Both routes:** man, bell, shown in, one step a turn, by action and by Tick. The negatives: no step plays with
+  another, and the man is not visible, Kemp not present and the bell not rung before their steps.
+- **Won and lost:** the right closing line and payoff, never the other's; one right and one wrong counts as lost.
+- **Questions:** asking brings on the man and the bell, never the end.
+- **The end:** the last line is last in the feed, with no notice after it and no narrator call; Kemp is present,
+  the street figure gone.
+- **Hints:** each new one at its step; after a look at the old fellow, by eye or glass, `soldier_look` never returns.
+- **Prover:** Act 0, every Clue and `prologue_end` still REACHABLE.
+- **Live:** 20 runs of the closing and the sighting; Kemp is never named before he names himself.
+
+### Notes for Kemp's own case
+
+The draft needs these changed to match: he sits at once, here, where the draft has him stand; he arrives about
+eight, not nine, so "sixteen hours" is wrong; and he has already given his name and said she is gone.
+
 ## 9. Risks the golden can't see (for the playtest)
 
 - **The glass is invisible on the very first turn.** If the player's first line is about the glass
@@ -951,3 +1080,28 @@ too hard. Once the glass has shown it, Watson says what he makes of it, as a `th
 tell Holmes: the words, and the Rules that play them, are in `docs/act0-puzzle-contracts.md`. It repeats with the
 evidence until that person is read. Holmes's question about the clergyman becomes "Well, Watson? What is he, this
 clergyman of yours?".
+
+## 8i. Watson knows a soldier, and Mrs. Hudson gets there first (delta; owner sign-off 2026-12-19)
+
+**Status:** approved by the owner in chat and built. Owner's brief, same day: Watson concludes about the
+old fellow from his own service in Afghanistan; Mrs. Hudson introduces the visitor, "something about a family
+matter"; she beats Watson to the door if he tries to answer it.
+
+| Beat | When | Shown as | Text |
+|---|---|---|---|
+| Watson concludes, by eye (new) | `street_soldier` examined, wager offered, not `soldier_read`, not yet seen through the glass; each time | thought | "I had seen that bearing on a hundred parade grounds, and that leg in the base hospital at Peshawar, when I came back from Afghanistan. He must be an old soldier. I had better tell Holmes." |
+| Watson concludes, by the glass (replaces today's) | as `soldier_concluded` and `_examined` today | thought | "I had served in Afghanistan beside men who wore their ribbons until they faded so. He was an old soldier, beyond a doubt. I had better tell Holmes." |
+| Mrs. Hudson is first (new) | Watson tries the street door after the bell; after "At last," | scene | "I was on my feet, but Mrs. Hudson was before me. I had got no further than the landing when I heard her open the street door below." |
+| Mrs. Hudson introduces him (new) | always, after "said nothing about the boots." | scene | "\"A gentleman to see you, Mr. Holmes,\" she said. \"He tells me it is a family matter, and that it will not wait.\"" |
+
+- **Hints:** `soldier_bearing` goes; once he has been looked at, the hint is "It remained only to tell Holmes what
+  the old fellow had been." The thought now says the rest. `soldier_look` is unchanged.
+- **Difficulty:** one look at the old fellow now gives his answer. The clergyman still needs the glass.
+- **Going to the door:** "go to the door" and "go downstairs" count as trying the street door. General rule
+  (`trimSelection`): moving to an Object here is examining it. So examining the street door gets the landing line
+  too: it cannot be seen from the sitting room.
+- **Found while playing it:** a right answer on the second figure was sometimes not accepted, because the judge was
+  shown the answer on the first. It now sees the earlier lines only when the answer does not name its subject.
+- **Unchanged:** Mrs. Hudson is in the prose only, not listed; Mr. Kemp still gives his own name; the last line.
+- **Golden, red first:** each line with its condition and its negative (no landing line when he waits or does
+  anything else; no conclusion before the wager or after the verdict).

@@ -127,7 +127,9 @@ export async function settleAnswer(sel: Selection, set: CandidateSet, text: stri
   const unjudged = (): Selection => ({ kind: 'none', reason: 'the answer did not carry; it may be given again' });
   if (!ai.judge) return moved ? sel : intent.agrees === undefined ? unjudged() : { ...intent, person, topic };
   const question = offered[0].question;
-  const verdict = await ai.judge({ text, recentTexts, subject: offered.map(t => t.phrase).join(', '), answer: offered[0].answer ?? '', ...(question ? { question } : {}) }).catch((err: unknown) => {
+  // The lines before are there to say who "he" is. A line that names its subject needs none, and they can mislead: an
+  // answer about the last figure just before this one had the judge call this one off its subject.
+  const verdict = await ai.judge({ text, recentTexts: whole(topic) ? [] : recentTexts, subject: offered.map(t => t.phrase).join(', '), answer: offered[0].answer ?? '', ...(question ? { question } : {}) }).catch((err: unknown) => {
     console.warn('judge failed:', err instanceof Error ? err.message : err);
     return null;
   });

@@ -18,5 +18,21 @@
       "He calls Watson 'Watson'.",
       "Until Watson tells him a reading, Holmes neither confirms nor denies anything about the two strangers in the wager: asked, he turns the question back to Watson."
     ]
+  },
+  {
+    "id": "kemp",
+    "name": "Mr. Kemp",
+    "schedule": {
+      "0": {
+        "default": {
+          "kind": "offstage"
+        }
+      }
+    },
+    "disposition": "neutral",
+    "beats": [
+      "Mr. Kemp: a heavy man of fifty or so, well dressed and wretchedly carried, his collar dark with sweat.",
+      "His hands shake, and he grips the brim of his hat to hide it."
+    ]
   }
 ]

@@ -123,7 +123,8 @@ const contracts: Contract[] = [
       ['tell holmes I was a soldier in India myself', 'other:holmes_watsons_service'],
     ],
     // S1 (bearing), S5 (a hotter sun, long ago) and S7 (the ribbon): with S5 left in, the solver reads foreign service from it.
-    keyCues: [/heels together/i, /chin (up|high)/i, /hotter sun|old leather/i, /ribbon/i],
+    // Watson's own conclusion goes too: it says the answer.
+    keyCues: [/heels together/i, /chin (up|high)/i, /hotter sun|old leather/i, /ribbon/i, /old soldier/i],
   },
   {
     name: 'the clergyman across the street',

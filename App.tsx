@@ -28,6 +28,7 @@ import { InvestigationsModal } from './components/InvestigationsModal';
 import { DiaryModal, diaryTabTotals, type DiaryTab } from './components/DiaryModal';
 import { DiaryToast } from './components/DiaryToast';
 import { useInvestigation, type Entry } from './hooks/useInvestigation';
+import { useShownView } from './hooks/gameState/useShownView';
 import { useAppearance } from './hooks/gameState/useAppearance';
 import { suggestionsFor } from './services/viewFormat';
 import { useAudio } from './hooks/useAudio';
@@ -65,6 +66,8 @@ const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
 
   const inv = useInvestigation({ entry, userId: isAuthReady ? user?.id ?? null : null });
   const view = inv.view;
+  // What the panels say waits for the prose that tells it.
+  const { shown, shownDiaryNoted, onTyping } = useShownView(inv.investigationId, view, inv.diaryNoted);
   // Nothing to show yet, but something is coming: signing in, resuming the last investigation, or opening a new
   // one. Auth ready without a user means there is no backend to wait for.
   const isGameLoading = !view && (!isAuthReady || (!!user && !inv.isReady) || inv.isBusy);
@@ -88,7 +91,7 @@ const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
   }, [authError]);
 
   // ── Diary: unread badge, new-tab dots, and a toast when play records something ──
-  const totals = view ? diaryTabTotals(view.diary) : null;
+  const totals = shown ? diaryTabTotals(shown.diary) : null;
   const [diarySeen, setDiarySeen] = useState<Record<DiaryTab, number> | null>(null);
   const [diaryNewTabs, setDiaryNewTabs] = useState<Set<DiaryTab>>(new Set());
   const [isDiaryToastShown, setIsDiaryToastShown] = useState(false);
@@ -109,12 +112,12 @@ const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
   }, [inv.investigationId]);
   // "Noted in the diary": the server said the latest turn added a Clue or a document.
   useEffect(() => {
-    if (isDiaryOpen || !inv.diaryNoted) return;
+    if (isDiaryOpen || !shownDiaryNoted) return;
     setIsDiaryToastShown(true);
     const t = window.setTimeout(() => setIsDiaryToastShown(false), 2400);
     return () => window.clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inv.diaryNoted]);
+  }, [shownDiaryNoted]);
 
   const dockRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -122,7 +125,7 @@ const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
   // same command if it is clicked twice.
   const [prefill, setPrefill] = useState<{ text: string; nonce: number } | null>(null);
   // "Try" chips: things in view not yet tried (services/viewFormat.ts), when the setting is on.
-  const suggestions = appearance.showSuggestions && view ? suggestionsFor(view) : [];
+  const suggestions = appearance.showSuggestions && shown ? suggestionsFor(shown) : [];
   const prefillCommand = useCallback((text: string) => setPrefill(p => ({ text, nonce: (p?.nonce ?? 0) + 1 })), []);
 
   // Desktop sidebar toggle: one layout change, then FLIP each piece that moves
@@ -236,8 +239,8 @@ const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
         isSidebarOpen={isSidebarOpen}
         onClose={() => { if (!window.matchMedia(DESK_QUERY).matches) setIsSidebarOpen(false); }}
         onPrefill={prefillCommand}
-        view={view}
-        isLoading={isGameLoading}
+        view={shown}
+        isLoading={isGameLoading || (!!view && !shown)}
       />
 
       <AccountMenu
@@ -269,11 +272,12 @@ const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
           dockRef={dockRef}
           narrator={view?.narrator ?? null}
           onPrefill={prefillCommand}
+          onTyping={onTyping}
         />
 
         <CommandInput
           isLoading={inv.isBusy || !inv.investigationId}
-          isGameOver={!!view?.ended}
+          isGameOver={!!shown?.ended}
           history={history}
           onAction={inv.send}
           dockRef={dockRef}
@@ -300,7 +304,7 @@ const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
       <DiaryModal
         isOpen={isDiaryOpen}
         onClose={closeDiary}
-        view={view}
+        view={shown}
         newTabs={diaryNewTabs}
       />
       <AuthModal

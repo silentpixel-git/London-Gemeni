@@ -76,7 +76,9 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
     shown = [];
     // Where the player has only just arrived, the scene says who is here.
     const arrived = has('InvestigationStarted') || has('Moved') || has('ActEntered');
-    feed.push(...notices.filter(n => !(arrived && n.presence)).map((n): FeedItem => ({ kind: 'notice', text: n.text, ...(alone ? { alone: true } : {}) })));
+    // And an ending has the last word: nobody is announced after it.
+    const unannounced = arrived || has('GameEnded');
+    feed.push(...notices.filter(n => !(unannounced && n.presence)).map((n): FeedItem => ({ kind: 'notice', text: n.text, ...(alone ? { alone: true } : {}) })));
     notices = [];
     const ended = group.find(g => g.kind === 'GameEnded');
     if (ended?.kind === 'GameEnded') feed.push({ kind: 'ending', name: story.endings.find(x => x.id === ended.ending)!.name });
@@ -147,7 +149,7 @@ function marksIn(story: Story, s: State, text: string): Array<{ phrase: string; 
 
 export function playerView(story: Story, events: EventPayload[]): PlayerView {
   const diary: Diary = { acts: [], clues: [], persons: [], documents: [] };
-  // What the player has tried, for the client's "Try" chips: examined or read Objects,
+  // What the player has tried, for the client's "Try" chips: Objects examined, read or used (or used on),
   // people spoken to (per location, as "person@location"), locations visited.
   const examined = new Set<Id>();
   const spoken = new Set<string>();
@@ -161,6 +163,8 @@ export function playerView(story: Story, events: EventPayload[]): PlayerView {
     s = apply(story, s, e);
     if (e.kind === 'InvestigationStarted' || e.kind === 'ActEntered' || e.kind === 'Moved') visited.add(s.location);
     if (e.kind === 'Examined' || e.kind === 'Read') examined.add(e.object);
+    if (e.kind === 'Used') { examined.add(e.object); if (e.on) examined.add(e.on); }
+    if (e.kind === 'Combined') e.items.forEach(i => examined.add(i));
     if (e.kind === 'Spoke') spoken.add(`${e.person}@${s.location}`);
     if (e.kind === 'InvestigationStarted' || e.kind === 'ActEntered') enterAct(s);
     else if (e.kind === 'ClueDiscovered' && !diary.clues.some(c => c.id === e.clue)) {

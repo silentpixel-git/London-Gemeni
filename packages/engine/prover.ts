@@ -192,12 +192,15 @@ function drawsSelectingEach(weights: number[]): number[] {
  * whichever the search met first stands for both. That can only hide an "ask them" action, so its worst case is a
  * false UNREACHABLE, which fails loudly; it never claims a goal reachable that is not. Keying on it as well
  * multiplies the stress Story's states past the search cap.
+ * It also leaves out what cannot change where the player can get to (bearing): a flag only hints read, a spent Rule that only says
+ * something, the period in a Story where nothing keeps hours.
  */
 function abstractKey(story: Story, s: State): string {
-  const onceRules = Object.keys(s.firedRules).filter(id => story.rules.find(r => r.id === id)?.once);
+  const bears = bearing(story);
+  const onceRules = Object.keys(s.firedRules).filter(id => bears.onceRules.has(id));
   return JSON.stringify({
-    act: s.act, location: s.location, period: currentPeriod(story, s), ended: s.ended,
-    flags: Object.keys(s.flags).sort(),
+    act: s.act, location: s.location, period: bears.period ? currentPeriod(story, s) : null, ended: s.ended,
+    flags: Object.keys(s.flags).filter(f => bears.flags.has(f)).sort(),
     objects: Object.entries(s.objects).map(([id, o]) => [id, o.placement, o.hidden, o.container?.state ?? null]),
     exitLocks: s.exitLocks,
     persons: Object.entries(s.persons).map(([id, p]) => [id, p.override ?? '-', p.disposition, p.introduced]),
@@ -207,6 +210,34 @@ function abstractKey(story: Story, s: State): string {
     once: onceRules.sort(),
     pending: s.pendingGrants.map(g => `${g.person}:${g.fact}`).sort(),
   });
+}
+
+const bearings = new WeakMap<Story, { flags: Set<Id>; onceRules: Set<Id>; period: boolean }>();
+
+/** The flags some Rule or lock reads, and the once-only Rules whose being spent could matter (a tick or clock Rule always: it shapes the draws
+ * and the waits), and whether anything reads the period: a Rule's condition, a schedule, a place's hours, a delayed grant. */
+function bearing(story: Story): { flags: Set<Id>; onceRules: Set<Id>; period: boolean } {
+  const known = bearings.get(story);
+  if (known) return known;
+  const flags = new Set<Id>();
+  let period = false;
+  const read = (x: unknown): void => {
+    if (Array.isArray(x)) { x.forEach(read); return; }
+    if (!x || typeof x !== 'object') return;
+    const o = x as Record<string, unknown>;
+    if (o.kind === 'flag' && typeof o.flag === 'string') flags.add(o.flag);
+    for (const [k, v] of Object.entries(o)) {
+      if (k === 'period' || k === 'byPeriod' || k === 'openPeriods' || k === 'delayPeriods') period = true;
+      if ((k === 'flagsAll' || k === 'flagsNone') && Array.isArray(v)) v.forEach(f => flags.add(f as Id));
+      else read(v);
+    }
+  };
+  read([story.rules, story.locations, story.objects, story.persons]);
+  const onceRules = new Set(story.rules.filter(r => r.once && (r.trigger.kind === 'tick' || r.trigger.kind === 'clock'
+    || r.effects.some(e => e.kind !== 'playBeat' && e.kind !== 'cue'))).map(r => r.id));
+  const found = { flags, onceRules, period };
+  bearings.set(story, found);
+  return found;
 }
 
 export function formatProof(r: ProofReport): string {

@@ -39,6 +39,9 @@ export function unintroducedNames(story: Story, s: State): string[] {
     .filter(w => w.length >= 3 && !TITLES.has(w.toLowerCase()));
 }
 
+/** How many turns an authored notice (a bell, a knock) is kept before the narrator, so nobody speaks as if it had not happened. */
+const LATELY_TURNS = 3;
+
 /** `from`: where the player stood before the turn, so an act that brings them somewhere new reads as an arrival. */
 export function buildNarrationContext(story: Story, s: State, turnEvents: EventPayload[], mode: NarrationMode, from?: Id): NarrationContext {
   const act = currentAct(story, s);
@@ -129,6 +132,7 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
   }
 
   const stmts = (ids: Id[]) => ids.map(id => fact(id)?.statement).filter((x): x is string => !!x);
+  const lately = s.lately.filter(n => n.turn < s.turn && n.turn >= s.turn - LATELY_TURNS).map(n => n.text);
   const subjects = new Set<Id>([s.location, ...present, ...visible]);
   return {
     mode,
@@ -146,6 +150,7 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
       && !(e.kind === 'Spoke' && e.fact && turnEvents.some(d => d.kind === 'FactDisclosed' && d.silent && d.fact === e.fact && d.from === e.person))),
     beats: toTell,
     shown,
+    ...(lately.length ? { lately } : {}),
     mentions,
     facts,
     observations: s.observations.filter(o => subjects.has(o.subject)),
@@ -158,11 +163,14 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
 /**
  * Whether what a turn shows word for word carries all of it, so the narrator would only retell it: something was
  * examined, each thing examined has its whole description among the shown lines (or something was used or
- * taken, or the player told someone something, and a "scene" answers it: the scene, or the notice of a thing taken,
- * tells the act as well), and nothing else happened that
+ * taken, or the player spoke to someone with no Fact in answer or told them something, and a "scene" answers it:
+ * the scene, or the notice of a thing taken, tells the act as well; or the player only waited, and something was
+ * shown to happen), and nothing else happened that
  * is the narrator's to tell (no beat to tell, no Fact said, no move, no miss). Bookkeeping (a Rule fired, a flag, a
  * cue, the clock) is not news, and nor is a placement that leaves a thing where `before` had it (a Rule giving
- * the player what they already hold). Nor may anyone come or go on their schedule meanwhile. The server does not
+ * the player what they already hold), or a thing revealed by a Rule that shows a line with it. Nor may anyone come or go on their schedule meanwhile. A turn that ends the game
+ * with its ending's own Beats among the shown lines is carried by them whatever else it did, unless a beat is left to
+ * tell: the ending has the last word, and prose before it could only run ahead of it. The server does not
  * narrate such a turn.
  */
 export function shownCarries(story: Story, before: State, turnEvents: EventPayload[]): boolean {
@@ -171,22 +179,32 @@ export function shownCarries(story: Story, before: State, turnEvents: EventPaylo
     const beats = story.objects.find(o => o.id === id)?.beats ?? story.persons.find(p => p.id === id)?.beats ?? [];
     return beats.length > 0 && beats.every(b => shown.includes(b));
   };
+  const ended = turnEvents.find(e => e.kind === 'GameEnded');
+  const closing = ended?.kind === 'GameEnded' ? story.endings.find(x => x.id === ended.ending)?.beats ?? [] : [];
+  if (closing.length > 0 && closing.every(b => shown.includes(b)) && !turnEvents.some(e => e.kind === 'BeatQueued' && !e.as)) return true;
   const scene = turnEvents.some(e => e.kind === 'BeatQueued' && e.as === 'scene');
-  const answered = scene && turnEvents.some(e => e.kind === 'Used' || e.kind === 'Combined' || e.kind === 'Taken' || (e.kind === 'FactDisclosed' && e.from === 'player' && !e.silent));
-  let examined = answered;
+  // Spoken to with no Fact in answer: a greeting, or a remark that found nothing to say.
+  const openSpeech = (e: EventPayload) => e.kind === 'Spoke' && !e.fact;
+  // Waiting does nothing but let something happen.
+  const waited = shown.length > 0 && turnEvents.some(e => e.kind === 'TickResolved');
+  const answered = scene && turnEvents.some(e => waited || e.kind === 'Used' || e.kind === 'Combined' || e.kind === 'Taken' || openSpeech(e) || (e.kind === 'FactDisclosed' && e.from === 'player' && !e.silent));
+  let examined = answered || waited;
+  /** The Rule now firing has shown a line of its own, which tells what it reveals. */
+  let ruleShows = false;
   for (const e of turnEvents) {
     switch (e.kind) {
-      case 'TurnReceived': case 'IntentSelected': case 'RuleFired': case 'FlagSet': case 'CuePlayed': case 'ClockAdvanced': continue;
-      case 'BeatQueued': if (e.as) continue; return false;
+      case 'TurnReceived': case 'IntentSelected': case 'FlagSet': case 'CuePlayed': case 'ClockAdvanced': case 'TickResolved': continue;
+      case 'RuleFired': ruleShows = false; continue;
+      case 'BeatQueued': if (e.as) { ruleShows = true; continue; } return false;
       case 'Used': case 'Combined': case 'Taken': case 'ClueDiscovered': case 'DispositionChanged': if (!answered) return false; continue;
-      case 'Spoke': if (!answered || e.greeting) return false; continue;
+      case 'Spoke': if (!answered) return false; continue;
       case 'FactDisclosed': if (!answered || (e.to === 'player' && !e.silent)) return false; continue;
       case 'FactLearned': if (!answered || (e.person === 'player' && !e.silent)) return false; continue;
       case 'Examined': if (!described(e.object)) return false; examined = true; continue;
       case 'ObjectPlaced': {
         if (answered) continue;
         const was = before.objects[e.object];
-        if (was && JSON.stringify(was.placement) === JSON.stringify(e.placement) && (e.hidden === undefined || e.hidden === was.hidden)) continue;
+        if (was && JSON.stringify(was.placement) === JSON.stringify(e.placement) && (ruleShows || e.hidden === undefined || e.hidden === was.hidden)) continue;
         return false;
       }
       default: return false;

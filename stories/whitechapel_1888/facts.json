@@ -298,5 +298,18 @@
     "voices": {
       "holmes": "We see what asks to be seen."
     }
+  },
+  {
+    "id": "holmes_caller_reading",
+    "statement": "A man at our door does not belong to the holiday: he has walked a very great distance today, and none of it for pleasure, and twice he has put his hand to the bell and taken it away.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the man at our door",
+      "the man at the bell"
+    ],
+    "voices": {
+      "holmes": "He has walked a very great distance today, Watson, and none of it for pleasure."
+    }
   }
 ]

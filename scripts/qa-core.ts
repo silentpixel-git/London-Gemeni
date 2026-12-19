@@ -149,6 +149,30 @@ section('open / take / examine / drop');
     check(told(got, scene) && !told(got), 'a thing taken has its notice: with a scene to follow, nothing is left to narrate');
     check(!told(use) && !told(...tell) && !told(use, { ...scene, as: 'world' }) && !told(...tell, scene, learnt) && !told(use, scene, { kind: 'BeatQueued', rule: 'any', beats: ['A clock strikes.'] }),
       '…but without a scene, or with a Fact or a beat still to tell, the narrator tells it');
+    const greet: EventPayload = { kind: 'Spoke', person: 'housekeeper', greeting: true }, ask: EventPayload = { kind: 'Spoke', person: 'housekeeper' };
+    check(told(greet, scene) && told(ask, scene), 'someone spoken to with no Fact in answer, and a scene answers: nothing is left to narrate');
+    check(!told(greet) && !told(ask) && !told(greet, { ...scene, as: 'thought' }) && !told({ ...ask, fact: 'gardener_fled' }, { kind: 'FactDisclosed', from: 'housekeeper', to: 'player', fact: 'gardener_fled' }, scene),
+      '…but with no scene, or with a Fact they say aloud, the narrator tells it');
+    // The turn that ends the game, its ending's own lines among those shown: they close it, whatever else it did.
+    const end: EventPayload = { kind: 'GameEnded', ending: story.endings[0].id }, last: EventPayload = { ...scene, beats: ['The door opened.', ...story.endings[0].beats] };
+    const comes: EventPayload = { kind: 'PersonMoved', person: 'housekeeper', location: 'hall' };
+    check(told(last, comes, end) && told({ kind: 'Dropped', object: 'brass_key' }, last, end), 'a turn that ends the game on its ending\'s own shown lines needs no narration');
+    check(!told(scene, end) && !told(last) && !told(last, { kind: 'BeatQueued', rule: 'any', beats: ['A clock strikes.'] }, end), '…but with the ending\'s lines not shown, no ending, or a beat still to tell, the narrator tells it');
+    // A thing a Rule reveals is told by the line the same Rule shows with it.
+    const ruleFired: EventPayload = { kind: 'RuleFired', rule: story.rules[0].id }, secret = Object.keys(prior.objects).find(id => prior.objects[id].hidden)!;
+    const reveal: EventPayload = { kind: 'ObjectPlaced', object: secret, placement: prior.objects[secret].placement, hidden: false };
+    check(shownCarries(story, prior, [...examined, scene, ruleFired, { ...scene, as: 'notice' }, reveal]) && !shownCarries(story, prior, [...examined, scene, ruleFired, reveal]),
+      'a thing revealed with a line shown by the same Rule needs no narration; revealed in silence, it does');
+    // Waiting does nothing but let something happen: what it shows is all of it.
+    const tock: EventPayload = { kind: 'TickResolved', minutes: 30, draw: 0, rule: null };
+    check(told(tock, { ...scene, as: 'notice' }) && told(tock, scene, ...tell.map(e => (e.kind === 'FactDisclosed' ? { ...e, from: 'housekeeper', to: 'player', silent: true } as EventPayload : e))) && !told(tock) && !told(tock, { kind: 'BeatQueued', rule: 'any', beats: ['A clock strikes.'] }),
+      'a wait in which something is shown needs no narration; one in which nothing is, or a beat is left to tell, does');
+    // A bell that rang stays rung: the narrator is told of the authored notices of the last few turns.
+    const rang: EventPayload[] = [{ kind: 'TurnReceived', text: 'x' }, { ...scene, as: 'notice', beats: ['**The bell** is ringing.'] }, { kind: 'Narrated', text: 'x', beats: [] }];
+    const idle: EventPayload[] = [{ kind: 'TurnReceived', text: 'x' }, { kind: 'Narrated', text: 'x', beats: [] }];
+    const lately = (...es: EventPayload[]) => buildNarrationContext(story, replay(story, [...log, ...es]), [], 'compact').lately;
+    check(lately(...rang, idle[0])?.join() === '**The bell** is ringing.' && lately(...rang, ...idle, idle[0])?.join() === '**The bell** is ringing.', 'a notice is told to the narrator on the turns after it');
+    check(lately(...rang.slice(0, 2)) === undefined && lately(...rang, ...idle, ...idle, ...idle, idle[0]) === undefined, '…not on its own turn, where it is still to come, and not for ever');
     const heard = replay(story, [...log, { kind: 'TurnReceived', text: 'He fled.' }, ...tell, { ...scene, beats: ['She sat down.'] }, { kind: 'Narrated', text: '', beats: [] }]);
     check(heard.transcript.housekeeper.at(-1)?.text === 'She sat down.', 'and the person remembers the scene as what was said', JSON.stringify(heard.transcript.housekeeper.slice(-2)));
   }
@@ -361,6 +385,8 @@ section('player view: tried');
 
   turn({ verb: 'read', target: 'hall_clock' });
   check(playerView(story, vlog).objects.find(o => o.id === 'hall_clock')?.examined === true, 'read counts as tried, like examine');
+  const usedOn = playerView(story, [...vlog.filter(e => e.kind !== 'Examined' && e.kind !== 'Read'), { kind: 'Used', object: 'mat', on: 'hall_clock' }]).objects;
+  check(['mat', 'hall_clock'].every(id => usedOn.find(o => o.id === id)?.examined), 'and so does using a thing, for it and for what it is used on', JSON.stringify(usedOn));
 
   turn({ verb: 'ask', person: 'housekeeper', topic: 'key_in_clock' });
   turn({ verb: 'open', target: 'hall_clock' }); turn({ verb: 'take', target: 'brass_key' });
@@ -562,6 +588,11 @@ section('settling a told answer');
   const swapped = await settleAnswer({ ...told }, twoSubjects, 'the master wrote it', [], recordingJudge);
   check(swapped.kind === 'intent' && swapped.topic === 'master_was_afraid' && asked[0] === 'He was afraid.',
     'an answer about the subject the line names is judged on that subject, even when the selector chose the other one');
+  const earlier: string[][] = [];
+  const contextJudge: Ai = { ...recordingJudge, judge: async input => { earlier.push(input.recentTexts); return 'wrong'; } };
+  await settleAnswer({ ...told }, twoSubjects, 'the master wrote it', ['the letter is hers'], contextJudge);
+  await settleAnswer({ ...told }, twoSubjects, 'he wrote it', ['the letter is hers'], contextJudge);
+  check(earlier[0].length === 0 && earlier[1].length === 1, 'the judge is given the earlier lines only when this one does not name its subject', JSON.stringify(earlier));
   const answerNamed = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', telling: true }, set, 'the letter was written by the gardener, with the study key', [], judging('right'));
   check(answerNamed.kind === 'intent' && answerNamed.topic === 'letter_confession' && answerNamed.agrees === true,
     'a telling line that names a subject the player answers on is an answer on it, even when the selector chose a subject the person can be asked', JSON.stringify(answerNamed));
@@ -794,6 +825,10 @@ section('notices in the feed');
 
   const knock = turn([beat('notice', '**A knock** at the door.'), back], { from: [...start, gone, { kind: 'Narrated', text: 'x', beats: [] }] });
   is(knock, ['**A knock** at the door.', '**The housekeeper** arrives.'], 'an authored notice (a knock, a bell) stands in the order it happened');
+  const away = [...start, gone, { kind: 'Narrated', text: 'x', beats: [] } as EventPayload];
+  const ends = turn([back, beat('scene', 'She came in.'), { kind: 'GameEnded', ending: story.endings[0].id }], { from: away });
+  is(ends, [], 'on the turn that ends the game no one is announced: the ending has the last word');
+  check(ends.at(-1)?.kind === 'ending', '…and the ending closes the feed', ends.map(f => f.kind).join());
   const mixed = turn([{ kind: 'Taken', object: 'brass_key' }, beat('thought', 'Odd.'), beat('scene', 'A passage.')]);
   check(mixed.map(f => f.kind).join() === 'player,prose,thought,prose,notice', 'notices close the turn, after everything shown word for word', mixed.map(f => f.kind).join());
 }

@@ -1,50 +1,155 @@
 [
   {
+    "id": "bell_rung",
+    "when": {
+      "act": [
+        0
+      ],
+      "flagsAll": [
+        "bell_rung"
+      ]
+    },
+    "text": "The bell had rung. Mrs. Hudson would bring him up directly."
+  },
+  {
+    "id": "caller_waits",
+    "when": {
+      "act": [
+        0
+      ],
+      "flagsAll": [
+        "caller_seen"
+      ]
+    },
+    "text": "The man at our door had still not rung. I could only watch him, and wait."
+  },
+  {
+    "id": "holmes_still_at_window",
+    "when": {
+      "act": [
+        0
+      ],
+      "flagsAll": [
+        "closing_heard"
+      ]
+    },
+    "text": "Holmes had not left the window. Something down there had hold of him, and I had a mind to ask what."
+  },
+  {
     "id": "verdict_given",
-    "when": { "act": [0], "flagsAll": ["soldier_read", "clergyman_read"] },
+    "when": {
+      "act": [
+        0
+      ],
+      "flagsAll": [
+        "soldier_read",
+        "clergyman_read"
+      ]
+    },
     "text": "The wager was settled, and the light was going out of the street. I had a mind to look down at it once more before it was dark."
   },
   {
     "id": "clergyman_paint",
     "after": "clergyman_seen",
-    "when": { "act": [0], "flagsAll": ["wager_offered", "clergyman_seen_through_glass"], "flagsNone": ["clergyman_read"] },
+    "when": {
+      "act": [
+        0
+      ],
+      "flagsAll": [
+        "wager_offered",
+        "clergyman_seen_through_glass"
+      ],
+      "flagsNone": [
+        "clergyman_read"
+      ]
+    },
     "text": "Paint that no curate ever wore, and a book printed as a play is printed, got by heart on a street corner. It remained only to tell Holmes what the clergyman was."
   },
   {
     "id": "clergyman_seen",
-    "when": { "act": [0], "flagsAll": ["wager_offered", "clergyman_seen_through_glass"], "flagsNone": ["clergyman_read"] },
+    "when": {
+      "act": [
+        0
+      ],
+      "flagsAll": [
+        "wager_offered",
+        "clergyman_seen_through_glass"
+      ],
+      "flagsNone": [
+        "clergyman_read"
+      ]
+    },
     "text": "I turned over what the glass had shown me: a face wiped in a hurry, a line of paint left at the hairline, and a book that was no prayer-book."
   },
   {
-    "id": "soldier_peshawar",
-    "after": "soldier_bearing",
-    "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["soldier_read"] },
-    "text": "I had seen that bearing on a thousand parade grounds, and that leg in the base hospital at Peshawar. It remained only to tell Holmes what the old fellow had been."
-  },
-  {
-    "id": "soldier_bearing",
-    "after": "soldier_look",
-    "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["soldier_read"] },
-    "text": "I thought of the way the old fellow stood: heels together, chin up, as though someone might yet inspect him. And that leg."
+    "id": "soldier_told",
+    "when": {
+      "act": [
+        0
+      ],
+      "flagsAll": [
+        "wager_offered",
+        "soldier_looked_at"
+      ],
+      "flagsNone": [
+        "soldier_read"
+      ]
+    },
+    "text": "It remained only to tell Holmes what the old fellow had been."
   },
   {
     "id": "soldier_look",
-    "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["soldier_read"] },
+    "when": {
+      "act": [
+        0
+      ],
+      "flagsAll": [
+        "wager_offered"
+      ],
+      "flagsNone": [
+        "soldier_read",
+        "soldier_looked_at"
+      ]
+    },
     "text": "Holmes had pointed out two figures. The old fellow by the cab rank, just under the window, was the nearer of them; I had only to look at him properly."
   },
   {
     "id": "clergyman_glass",
-    "when": { "act": [0], "flagsAll": ["wager_offered"], "flagsNone": ["clergyman_read"] },
+    "when": {
+      "act": [
+        0
+      ],
+      "flagsAll": [
+        "wager_offered"
+      ],
+      "flagsNone": [
+        "clergyman_read"
+      ]
+    },
     "text": "The clergyman stood across the street, outside the chemist's, too far off for the naked eye in that light; it wanted Holmes's opera glass."
   },
   {
     "id": "parlour_trick",
-    "when": { "act": [0], "flagsAll": ["demonstration_given"], "flagsNone": ["wager_offered"] },
+    "when": {
+      "act": [
+        0
+      ],
+      "flagsAll": [
+        "demonstration_given"
+      ],
+      "flagsNone": [
+        "wager_offered"
+      ]
+    },
     "text": "I had a strong opinion about Holmes's little performance, and a mind to tell him so."
   },
   {
     "id": "at_the_window",
-    "when": { "act": [0] },
+    "when": {
+      "act": [
+        0
+      ]
+    },
     "text": "Holmes had been at the window since his experiment went black, and had not said a word. I might ask him what he found so absorbing down there."
   }
 ]

@@ -33,6 +33,7 @@ function contextHaystack(ctx: NarrationContext): string {
     ...ctx.personsNamed.map(p => p.label),
     ...ctx.beats,
     ...ctx.shown,
+    ...(ctx.lately ?? []),
     ...ctx.mentions,
     ...ctx.facts.flatMap(f => [f.statement, f.voice ?? '']),
     ...ctx.observations.map(o => o.text),

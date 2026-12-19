@@ -6,8 +6,8 @@ clue (C5, C6 below) was chosen on 2026-12-16. In data since then: the deltas are
 `59164f5`.
 
 Both puzzles gate the wager:
-- `soldier_right` + `clergyman_right` → `wager_won` → `coda_won`;
-- anything else → `coda_lost`.
+- `soldier_right` + `clergyman_right` → `wager_won` → `closing_won`, `caller_seen_won`;
+- anything else → `closing_lost`, `caller_seen_lost`.
 
 Each gives one Actor Clue per branch.
 
@@ -82,8 +82,11 @@ Holmes, in the wager scene, as above: "Tell me what each of them is, and what he
 - **The redundancy is intended:** the blind solver should find the core from examining alone, and the
   ribbon makes it certain.
 - **Watson concludes (owner, 2026-12-19).** After S7, as a `thought`, each time it is shown until `soldier_read`
-  (`soldier_concluded`, `_examined`): "I had seen that bearing on a hundred parade grounds, and the ribbon
-  settled it. He must be an old army man. I had better tell Holmes." Examining him by eye concludes nothing.
+  (`soldier_concluded`, `_examined`): "I had served in Afghanistan beside men who wore their ribbons until they
+  faded so. He was an old soldier, beyond a doubt. I had better tell Holmes." By eye, until the ribbon has been
+  seen (`soldier_concluded_by_eye`): "I had seen that bearing on a hundred parade grounds, and that leg in the
+  base hospital at Peshawar, when I came back from Afghanistan. He must be an old soldier. I had better tell
+  Holmes." (score §8i)
 
 ### Commit
 
@@ -122,13 +125,11 @@ the way he carried his left leg". Proposed, naming the cues:
 ### Hints
 
 These replace `two_figures` and `soldier_left`. Every step needs `wager_offered` and `flagsNone
-[soldier_read]`; each holds only after the step before it.
+[soldier_read]`. Step 1 holds until he has been looked at, by eye or through the glass
+(`soldier_looked_at`); step 2 from then on (2026-12-19, owner; score §8i).
 1. "Holmes had pointed out two figures. The old fellow by the cab rank, just under the window, was
    the nearer of them; I had only to look at him properly."
-2. "I thought of the way the old fellow stood: heels together, chin up, as though someone might yet
-   inspect him. And that leg."
-3. "I had seen that bearing on a thousand parade grounds, and that leg in the base hospital at
-   Peshawar. It remained only to tell Holmes what the old fellow had been."
+2. "It remained only to tell Holmes what the old fellow had been."
 
 ### Proof
 
