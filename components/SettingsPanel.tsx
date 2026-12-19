@@ -3,7 +3,7 @@
  *
  * The shared body of the Settings menu: a single Appearance choice
  * (Light / Dark / Auto) plus the two sound toggles and the suggestions toggle.
- * Rendered inside the account menu's Settings sub-page.
+ * Rendered by the AccountMenu: a flyout on desktop, a page of the menu on a phone.
  */
 
 import React from 'react';
@@ -37,7 +37,7 @@ export const SettingsPanel: React.FC<{ appearance: Appearance }> = ({
 }) => (
   <div className="p-3">
     {/* Appearance */}
-    <p className="px-1 pb-2 text-[10px] uppercase tracking-widest text-lb-muted font-bold">Appearance</p>
+    <p className="px-1 pb-2 text-[13px] text-lb-primary/70 font-bold">Appearance</p>
     <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-lb-bg border border-lb-border">
       {THEME_OPTIONS.map(({ value, label, caption, icon: Icon }) => {
         const selected = themeMode === value;
@@ -62,7 +62,7 @@ export const SettingsPanel: React.FC<{ appearance: Appearance }> = ({
     </div>
 
     {/* Sound */}
-    <p className="px-1 pt-4 pb-2 text-[10px] uppercase tracking-widest text-lb-muted font-bold">Sound</p>
+    <p className="px-1 pt-4 pb-2 text-[13px] text-lb-primary/70 font-bold">Sound</p>
     <div className="flex items-center justify-between gap-3 px-1 py-2">
       <span className="flex items-center gap-2 text-sm text-lb-primary">
         <Volume2 size={15} className="text-lb-muted" />
@@ -79,7 +79,7 @@ export const SettingsPanel: React.FC<{ appearance: Appearance }> = ({
     </div>
 
     {/* Play */}
-    <p className="px-1 pt-4 pb-2 text-[10px] uppercase tracking-widest text-lb-muted font-bold">Play</p>
+    <p className="px-1 pt-4 pb-2 text-[13px] text-lb-primary/70 font-bold">Play</p>
     <div className="flex items-center justify-between gap-3 px-1 py-2">
       <span className="flex items-center gap-2 text-sm text-lb-primary">
         <MousePointerClick size={15} className="text-lb-muted" />

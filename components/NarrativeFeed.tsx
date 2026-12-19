@@ -14,12 +14,15 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { EASE_OUT, DUR_PANEL } from './motionTokens';
 import { StoryRenderer, curlQuotes } from './StoryRenderer';
 import { TypewriterBlock } from './TypewriterBlock';
+import { Skeleton } from './Skeleton';
 import type { FeedItem } from '../packages/schema/view.js';
 import { useFeedFollow } from '../hooks/gameState/useFeedFollow';
 import { formatClock } from '../services/viewFormat';
 
 interface NarrativeFeedProps {
   history: FeedItem[];
+  /** The feed is on its way: show placeholders until its first words. */
+  isLoading: boolean;
   scrollRef: React.RefObject<HTMLDivElement>;
   /** The command dock's form: the feed never types text underneath it. */
   dockRef: React.RefObject<HTMLElement>;
@@ -126,8 +129,21 @@ function SceneHeader({ location, clock, act, first }: Scene & { first: boolean }
   );
 }
 
+/** An act's opening before it arrives: name, date, place, then prose, on the same lines. */
+const FeedSkeleton = () => (
+  <div className="max-w-[684px] mx-auto" data-flip>
+    <p role="status" className="sr-only">Opening your investigation</p>
+    <Skeleton width="36%" line={37} bar={24} />
+    <Skeleton width="30%" line={22} className="mt-1.5" />
+    <Skeleton width="26%" line={24} className="mt-5 mb-7" />
+    {['100%', '96%', '58%'].map(w => <Skeleton key={w} width={w} line={32} bar={13} />)}
+    <Skeleton width="82%" line={32} bar={13} className="mt-5" />
+  </div>
+);
+
 export function NarrativeFeed({
   history,
+  isLoading,
   scrollRef,
   dockRef,
   narrator,
@@ -168,6 +184,8 @@ export function NarrativeFeed({
         The Whitechapel Diaries
       </p>
     </div>
+
+    {isLoading && !history.some(h => 'text' in h && h.text) && <FeedSkeleton />}
 
     {/* History: the prose measure, 38em of 18px, so headers, bubbles and the dock end where the prose does */}
     <div ref={contentRef} className="max-w-[684px] mx-auto" data-flip data-feed>

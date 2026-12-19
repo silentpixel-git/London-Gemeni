@@ -4,13 +4,21 @@
  * Left panel showing current location, carried items, present people,
  * objects of interest, and available exits. Story-agnostic: it renders only
  * from the server-provided PlayerView (packages/schema/view.ts) and never
- * reads story data, engine state or flags.
+ * reads story data, engine state or flags. While the game loads, the headings
+ * stand over placeholder bars. Its foot is kept clear for the AccountMenu.
  */
 
 import React, { useEffect, useRef } from 'react';
 import { MapPin, Briefcase, Compass, Users, Eye, CloudFog, CloudDrizzle, CloudRain, Cloudy, Moon, Haze, type LucideIcon } from 'lucide-react';
 import type { PlayerView } from '../packages/schema/view.js';
 import { formatClock } from '../services/viewFormat';
+import { Skeleton } from './Skeleton';
+
+// The `desk` breakpoint (tailwind.config.js) — the width at or above which the
+// Sidebar docks beside the game instead of sliding over it as a drawer, as in
+// the prototype. Matching the CSS query rather than reading innerWidth keeps
+// this in step with the `desk:` classes below.
+export const DESK_QUERY = '(min-width: 901px)';
 
 // UI-layer mapping: weather id/name keywords → Lucide icon. The view carries
 // only an id and a name, so the icon is picked by keyword.
@@ -30,6 +38,8 @@ interface SidebarProps {
   /** Puts a command in the input without sending it. */
   onPrefill: (command: string) => void;
   view: PlayerView | null;
+  /** The view is on its way: show placeholders, not "No investigation open." */
+  isLoading: boolean;
 }
 
 interface Row { label: string; command: string }
@@ -45,7 +55,34 @@ const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p className="m-0 text-sm italic text-lb-muted">{children}</p>
 );
 
-export const Sidebar: React.FC<SidebarProps> = ({ isSidebarOpen, onClose, onPrefill, view }) => {
+const SkeletonRows: React.FC<{ widths: string[] }> = ({ widths }) => (
+  <div className="flex flex-col gap-1">
+    {widths.map(w => (
+      <div key={w} className="flex items-center gap-2.5">
+        <span aria-hidden className="lb-skeleton w-1.5 h-1.5 shrink-0 rounded-full bg-lb-primary/[0.11]" />
+        <div className="flex-1"><Skeleton width={w} line={29} bar={10} /></div>
+      </div>
+    ))}
+  </div>
+);
+
+/** The column before the first view: its real headings, with bars where the case will be. */
+const SidebarSkeleton: React.FC = () => (
+  <>
+    <section className="flex flex-col gap-3">
+      <SectionHead icon={MapPin}>Current Location</SectionHead>
+      <Skeleton width="62%" line={29} bar={20} />
+      <Skeleton width="88%" line={24} />
+      <Skeleton width="34%" line={20} />
+    </section>
+    <section className="flex flex-col gap-3"><SectionHead icon={Briefcase}>Carried</SectionHead><SkeletonRows widths={['46%']} /></section>
+    <section className="flex flex-col gap-3"><SectionHead icon={Users}>Present in Location</SectionHead><SkeletonRows widths={['40%']} /></section>
+    <section className="flex flex-col gap-3"><SectionHead icon={Eye}>Objects of Interest</SectionHead><SkeletonRows widths={['52%', '38%']} /></section>
+    <section className="flex flex-col gap-3"><SectionHead icon={Compass}>Avenues</SectionHead><SkeletonRows widths={['58%', '44%']} /></section>
+  </>
+);
+
+export const Sidebar: React.FC<SidebarProps> = ({ isSidebarOpen, onClose, onPrefill, view, isLoading }) => {
   const locationId = view?.location.id ?? '';
 
   // Items that appear while the player stays in one place (a carried item, a revealed
@@ -101,14 +138,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isSidebarOpen, onClose, onPref
       // accessibility tree too.
       inert={!isSidebarOpen}
       className={`
-      fixed desk:relative inset-y-0 left-0 z-50 h-full w-[min(320px,86vw)] desk:w-80 flex-shrink-0 overflow-y-auto
+      fixed desk:relative inset-y-0 left-0 z-50 h-full w-[min(320px,86vw)] desk:w-80 flex-shrink-0 flex flex-col
       border-r border-lb-border bg-lb-bg shadow-[0_0_40px_rgb(0_0_0/0.2)] desk:shadow-none
       transition-transform [transition-duration:320ms] ease-drawer desk:transition-none
       ${isSidebarOpen ? 'translate-x-0' : '-translate-x-[105%] desk:translate-x-0 desk:-ml-80'}
     `} data-flip>
-      <div key={locationId} className="flex flex-col gap-8 px-5 pb-6 pt-[calc(24px+env(safe-area-inset-top,0px))] desk:p-8 lb-in-fade">
+      <div className="flex-1 min-h-0 overflow-y-auto" aria-busy={!view && isLoading}>
+      <div key={locationId} className="flex flex-col gap-8 px-5 pb-6 pt-[calc(24px+env(safe-area-inset-top,0px))] desk:p-8 lb-reveal">
 
-        {/* Current location */}
+        {!view && isLoading ? <SidebarSkeleton /> : (
+        /* Current location */
         <section className="flex flex-col gap-3">
           <SectionHead icon={MapPin}>Current Location</SectionHead>
           {view ? (
@@ -126,6 +165,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isSidebarOpen, onClose, onPref
             <Empty>No investigation open.</Empty>
           )}
         </section>
+        )}
 
         {view && (
           <>
@@ -194,6 +234,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isSidebarOpen, onClose, onPref
         )}
 
       </div>
+      </div>
+      {/* The AccountMenu's foot: that layer sits on top of this one. */}
+      <div className="flex-none h-[calc(65px+env(safe-area-inset-bottom,0px))] border-t border-lb-border" />
     </aside>
   );
 };

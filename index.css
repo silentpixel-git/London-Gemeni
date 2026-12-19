@@ -11,7 +11,7 @@
    ============================================================ */
 
 :root {
-  /* Light theme (default) — Victorian parchment */
+  /* Light theme (the base palette) — Victorian parchment */
   --lb-bg:       253 249 245;   /* #FDF9F5  warm parchment page  */
   --lb-paper:    255 255 255;   /* #FFFFFF  pure white cards      */
   --lb-primary:   41  51  81;   /* #293351  deep Victorian navy   */
@@ -57,6 +57,9 @@
   --lb-border:   38  46  66;   /* #262E42  dark separator         */
   color-scheme: dark;
 }
+
+/* The page itself, so it is already the theme's colour before the app draws. */
+html { background: rgb(var(--lb-bg)); }
 
 /* Theme switches crossfade via the View Transitions API (see useAppearance).
    No per-element color transitions: `color` inherits, so universal transition
@@ -143,10 +146,17 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse,
   .animate-bounce,
+  .lb-skeleton, .lb-reveal > section > * + *,
   .lb-in-fade, .lb-in-fade-fast, .lb-in-zoom, .lb-in-pop, .lb-in-drop {
     animation: none !important;
   }
 }
+
+/* Loading placeholders (components/Skeleton.tsx): a slow breath. */
+.lb-skeleton { animation: lb-skeleton 1.8s ease-in-out infinite; }
+@keyframes lb-skeleton { 50% { opacity: .45; } }
+/* The Sidebar: what stands under each heading fades in; the headings never change, so they hold still. */
+.lb-reveal > section > * + * { animation: lb-in-fade .3s; }
 
 /* Entrances: a fade, a small zoom, or a short drop from above. */
 .lb-in-fade      { animation: lb-in-fade .3s; }
