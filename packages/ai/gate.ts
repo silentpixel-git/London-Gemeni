@@ -108,6 +108,41 @@ const wordsOf = (text: string) => text.toLowerCase().replace(/[’']/g, '').matc
 const runsOf = (text: string) => { const w = wordsOf(text); return w.slice(0, Math.max(0, w.length - ECHO_RUN + 1)).map((_, i) => w.slice(i, i + ECHO_RUN).join(' ')); };
 const ABBREVIATION = /\b(mr|mrs|ms|dr|st|mme|messrs|rev|capt|col|gen|lt|sgt|no|vol|ch|p|pp|viz|cf|etc)\.$/i;
 
+/** A paragraph longer than this, in words or in sentences, is split. */
+const PARA_WORDS = 90;
+const PARA_SENTENCES = 4;
+
+/**
+ * The prose in readable paragraphs, whatever the narrator sent; the prompt asks for them and is not always heeded.
+ * Two rules, as printed fiction sets dialogue: when speech ends and the prose moves on, a new paragraph (each
+ * speech keeps the line that leads into it; an attribution after it, "said Holmes.", is part of it); and a
+ * paragraph over PARA_WORDS words or PARA_SENTENCES sentences splits at the sentence boundary nearest its middle,
+ * again until none is. Existing paragraphs are kept, no word changes, and it settles: applied twice, as once.
+ */
+export function paragraphed(prose: string): string {
+  return prose.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).flatMap(para => {
+    const sentences = sentencesOf(para).map(x => x.trim()).filter(Boolean);
+    const chunks: string[][] = [];
+    sentences.forEach((x, i) => {
+      if (i === 0 || /[”"]$/.test(sentences[i - 1])) chunks.push([]);
+      chunks[chunks.length - 1].push(x);
+    });
+    return chunks.flatMap(balanced).map(c => c.join(' '));
+  }).join('\n\n');
+}
+
+function balanced(sentences: string[]): string[][] {
+  const words = sentences.map(x => x.split(/\s+/).filter(Boolean).length);
+  const total = words.reduce((a, b) => a + b, 0);
+  if (sentences.length < 2 || (total <= PARA_WORDS && sentences.length <= PARA_SENTENCES)) return [sentences];
+  let at = 1, acc = 0, nearest = Infinity;
+  for (let i = 1; i < sentences.length; i++) {
+    acc += words[i - 1];
+    if (Math.abs(acc - total / 2) < nearest) { nearest = Math.abs(acc - total / 2); at = i; }
+  }
+  return [...balanced(sentences.slice(0, at)), ...balanced(sentences.slice(at))];
+}
+
 /**
  * Sentences, never broken inside a quotation or after an abbreviation: dropping one must not
  * strand "Mr." or leave a quotation unclosed. A quotation with its attribution is one sentence.

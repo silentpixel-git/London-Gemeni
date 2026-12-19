@@ -8,7 +8,7 @@ import { Story } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
 import { buildNarrationContext, initialState, resolveTurn, tick } from '../packages/engine';
 import { fixedRng } from '../packages/engine/rng';
-import { gateNarration, withoutShown } from '../packages/ai/gate';
+import { gateNarration, paragraphed, withoutShown } from '../packages/ai/gate';
 
 const raw = loadStoryDir(join('packages', 'schema', 'fixtures', 'toy')) as Record<string, unknown>;
 raw.narrator = { name: 'Inspector Marsh', aliases: ['the inspector'], voice: ['first person, past tense'] };
@@ -79,6 +79,23 @@ check(!verdict('It had been ten days since the light failed.').ok, 'a spelled nu
     'a line the narrator was given to say (a beat, a Fact\'s voice) is not an echo, even when a thought repeats it');
   const spaced = 'One line.\nAnother line.';
   check(withoutShown(spaced, [L]) === spaced, 'nothing echoes: the prose is returned exactly, spacing and all');
+}
+
+// ── Paragraphs ───────────────────────────────────────────────────────────────
+{
+  // Two paragraphs a narrator wrote on the preview, each a single block.
+  const opening = 'It had been a close and airless bank holiday, the sort of day that empties London of everyone who can afford to be emptied and leaves the rest of us to sit in our shirtsleeves and resent them. Both windows of our sitting room at 221B Baker Street stood open to the street. The holiday came up off the pavement in barrel-organs, a brass band somewhere off, and under it the murmur of a hundred thousand people with nothing to do, while the chemistry bench under the far window remained blackened and stinking from Holmes\'s afternoon experiment. He stood at the open window with his little opera glass at his eye, looking down into the crowd, and had not yet said a word.';
+  const split = paragraphed(opening).split('\n\n');
+  check(split.length === 2 && split[0].endsWith('open to the street.') && split[1].startsWith('The holiday came up'),
+    'a long paragraph with no speech splits at the sentence nearest its middle', JSON.stringify(split));
+  const speech = 'The open window looked down on Baker Street, packed with the holiday from kerb to kerb. Holmes spoke without turning from the window, his voice level in the dusk. “The licensed victualler by the pillar box has kept his daughter out an hour past the time her mother allowed, and will be made to pay for it.” He continued without a pause, gesturing toward the thoroughfare below. “The man under the lamp walked in from Hampstead to save the fare. I observe that his boots are white to the ankle. I infer that he walked.” He lowered the little opera glass and set it on the mantel, adding, “You will note the difference between those two things, Watson.”';
+  const parts = paragraphed(speech).split('\n\n');
+  check(parts.length === 3 && parts[0].endsWith('pay for it.”') && parts[1].startsWith('He continued') && parts[1].endsWith('he walked.”') && parts[2].startsWith('He lowered'),
+    'when speech ends and the prose moves on, a new paragraph; each speech keeps the line that leads into it', JSON.stringify(parts));
+  const short = '“Admirable,” said Holmes. He lit his pipe.';
+  check(paragraphed(short) === short, 'an attribution after the speech is not a new paragraph, nor is a short paragraph split');
+  check(paragraphed(`${speech}\n\n${short}`).split('\n\n').length === 4 && paragraphed(paragraphed(speech)) === paragraphed(speech), 'existing paragraphs are kept, and it settles: applied twice, nothing more changes');
+  check(paragraphed('') === '', 'empty prose stays empty');
 }
 
 console.log(`\n${fails === 0 ? 'OK' : `${fails} FAILURE(S)`}`);

@@ -12,7 +12,7 @@ import {
   apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, hintFor, initialState, personsPresent, playerView, shownCarries, unintroducedNames,
   replay, resolveTurn, startInvestigation, tick, type State,
 } from '../packages/engine/index.js';
-import { gateNarration, withoutShown, type GateVerdict } from '../packages/ai/gate.js';
+import { gateNarration, paragraphed, withoutShown, type GateVerdict } from '../packages/ai/gate.js';
 import { confineSelection, fromSelector, settleAnswer } from '../packages/ai/selection.js';
 import type { Ai } from '../packages/ai/types.js';
 import { SeqConflict, type InvestigationStore } from './investigationStore.js';
@@ -335,7 +335,7 @@ async function narrateGated(
 ): Promise<NarrationResult> {
   const first = await collect(ai.narrate(ctx), onDelta);
   const verdict = first.prose.trim() ? gate(ctx, first, unintroduced) : { ok: false, inventions: [] };
-  if (verdict.ok) return { ...first, prose: withoutShown(first.prose, ctx.shown, ownLines(ctx)) };
+  if (verdict.ok) return { ...first, prose: paragraphed(withoutShown(first.prose, ctx.shown, ownLines(ctx))) };
   // What the gate caught, so a run of rejections can be read from the function's logs.
   console.warn('api/turn gate rejected:', ctx.mode, verdict.inventions.map(i => i.token).join(', ') || 'empty prose');
   const retryCtx: NarrationContext = verdict.inventions.length
@@ -343,7 +343,7 @@ async function narrateGated(
     : ctx;
   const second = await collect(ai.narrate(retryCtx), () => {});
   const again = second.prose.trim() ? gate(ctx, second, unintroduced) : { ok: false, inventions: [] };
-  if (again.ok) return { ...second, prose: withoutShown(second.prose, ctx.shown, ownLines(ctx)) };
+  if (again.ok) return { ...second, prose: paragraphed(withoutShown(second.prose, ctx.shown, ownLines(ctx))) };
   console.warn('api/turn gate rejected the retry, falling back:', ctx.mode, again.inventions.map(i => i.token).join(', ') || 'empty prose');
   return { prose: fallbackProse(story, ctx), observations: [] };
 }
