@@ -9,7 +9,7 @@ import {
 } from '../packages/schema/index.js';
 import { loadStoryDir } from '../packages/schema/load.js';
 import {
-  apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, hintFor, initialState, personsPresent, playerView, unintroducedNames,
+  apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, hintFor, initialState, personsPresent, playerView, shownCarries, unintroducedNames,
   replay, resolveTurn, startInvestigation, tick, type State,
 } from '../packages/engine/index.js';
 import { gateNarration, withoutShown, type GateVerdict } from '../packages/ai/gate.js';
@@ -141,7 +141,7 @@ interface Prepared {
   prior: EventPayload[];
   seqFrom: number;
   mode: NarrationMode;
-  /** A Tick that changed nothing the player can see: not narrated. */
+  /** A Tick that changed nothing the player can see, or a turn its shown lines carry whole (shownCarries): not narrated. */
   quiet: boolean;
   /** Where the player stood before the turn (none on a start), so an act that moves them reads as an arrival. */
   from?: string;
@@ -217,8 +217,10 @@ async function prepareOnce(body: TurnBody, deps: TurnDeps): Promise<Prepared | R
   const { rows, state } = number(story, before, events, seqFrom);
   await deps.store.append(body.investigationId, rows);
   const mode = modeFor(events);
-  const quiet = 'tick' in body && mode === 'compact' && state.location === before.location
-    && personsPresent(story, state).join() === personsPresent(story, before).join();
+  const quiet = ('tick' in body && mode === 'compact' && state.location === before.location
+    && personsPresent(story, state).join() === personsPresent(story, before).join())
+    // An examine whose description is shown word for word, and nothing else: the narrator would only retell it.
+    || (mode === 'compact' && shownCarries(story, before, events));
   return { investigationId: body.investigationId, story, state, events, prior, seqFrom, mode, quiet, from: before.location };
 }
 

@@ -154,6 +154,36 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
 }
 
 /**
+ * Whether what a turn shows word for word carries all of it, so the narrator would only retell it: something was
+ * examined, each thing examined has its whole description among the shown lines, and nothing else happened that
+ * is the narrator's to tell (no beat to tell, no Fact said, no move, no miss). Bookkeeping (a Rule fired, a flag, a
+ * cue, the clock) is not news, and nor is a placement that leaves a thing where `before` had it (a Rule giving
+ * the player what they already hold). The server does not narrate such a turn.
+ */
+export function shownCarries(story: Story, before: State, turnEvents: EventPayload[]): boolean {
+  const shown = turnEvents.flatMap(e => (e.kind === 'BeatQueued' && e.as ? e.beats : []));
+  const described = (id: Id) => {
+    const beats = story.objects.find(o => o.id === id)?.beats ?? story.persons.find(p => p.id === id)?.beats ?? [];
+    return beats.length > 0 && beats.every(b => shown.includes(b));
+  };
+  let examined = false;
+  for (const e of turnEvents) {
+    switch (e.kind) {
+      case 'TurnReceived': case 'IntentSelected': case 'RuleFired': case 'FlagSet': case 'CuePlayed': case 'ClockAdvanced': continue;
+      case 'BeatQueued': if (e.as) continue; return false;
+      case 'Examined': if (!described(e.object)) return false; examined = true; continue;
+      case 'ObjectPlaced': {
+        const was = before.objects[e.object];
+        if (was && JSON.stringify(was.placement) === JSON.stringify(e.placement) && (e.hidden === undefined || e.hidden === was.hidden)) continue;
+        return false;
+      }
+      default: return false;
+    }
+  }
+  return examined;
+}
+
+/**
  * The prose a turn falls back to when narration cannot be had: its authored
  * Beats first, then one plain second-person line per Event of substance. Only
  * names the player already holds (Object and location names, the context's

@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Story, validateStory, type EventPayload, type Selection } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
-import { buildNarrationContext, candidates, hintFor, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
+import { buildNarrationContext, candidates, hintFor, shownCarries, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
 import { prove, formatProof } from '../packages/engine/prover';
 import { confineSelection, settleAnswer } from '../packages/ai/selection';
 import type { Ai } from '../packages/ai/types';
@@ -311,7 +311,9 @@ section('the other routes');
   r.go('take the opera glass', { verb: 'take', target: 'opera_glass' });
   const reads = r.probe('read his book', { verb: 'read', target: 'street_clergyman' });
   check(fired(reads.events, 'clergyman_examined_with_glass') && !fired(reads.events, 'clergyman_read_by_eye'), 'reading his book with the glass in hand counts as the glass');
+  const closeAt = r.s;
   const closely = r.examine('street_clergyman');
+  check(shownCarries(story, closeAt, closely), 'examining him with the glass in hand is carried by what it shows (the glass, already held, is no news)');
   check(fired(closely, 'clergyman_examined_with_glass') && r.flag('clergyman_seen_through_glass'), 'examining the clergyman with the glass in hand counts as the glass');
   check(!fired(closely, 'clergyman_examined_by_eye'), '…and the naked-eye line does not play with it');
   const closeShown = buildNarrationContext(story, r.s, closely, 'full').shown;
@@ -375,7 +377,8 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
   check(fired(ex, 'soldier_described') && showsAll(r, ex, objBeats('street_soldier')), 'examining the old fellow shows his description word for word (S1–S6)');
   check(/comes down a little short/.test(objBeats('street_soldier').join(' ')), 'the stride shows the thigh healed short, as Holmes reads it');
   check(!objBeats('street_soldier').some(b => ctxOf(r, ex).beats.includes(b)), '…and the narrator is not handed it to tell again');
-  check(showsAll(r, r.examine('street_soldier'), objBeats('street_soldier')), '…every time he is examined');
+  { const at = r.s; const again = r.examine('street_soldier');
+    check(showsAll(r, again, objBeats('street_soldier')) && shownCarries(story, at, again), '…every time he is examined, and the turn is carried by the scene: the narrator is not called to retell it'); }
   const shown = new Set<string>();
   const steps = ladder(r, shown, 4);
   check(JSON.stringify(steps) === JSON.stringify(['soldier_look', 'soldier_bearing', 'soldier_peshawar', 'soldier_peshawar']), 'the old fellow\'s hints climb one rung at a time', JSON.stringify(steps));
@@ -395,7 +398,9 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
   // The clergyman: by eye, the ladder, the glass, again.
   const c = new Run(22);
   c.talk(); c.talk();
+  const eyeAt = c.s;
   const eye = c.examine('street_clergyman');
+  check(shownCarries(story, eyeAt, eye), 'examining the clergyman by eye is carried by the scene and the thought');
   const eyeShown = ctxOf(c, eye).shown;
   check(fired(eye, 'clergyman_described') && showsAll(c, eye, objBeats('street_clergyman')), 'examining the clergyman shows his description word for word (C1–C3)');
   check(eye.some(e => e.kind === 'BeatQueued' && e.rule === 'clergyman_examined_by_eye' && e.as === 'thought' && /nothing more to be made of him/.test(e.beats.join(' ')) && /opera glass/.test(e.beats.join(' '))),

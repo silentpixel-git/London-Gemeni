@@ -10,7 +10,7 @@
 import { join } from 'node:path';
 import { Story, validateStory, type EventPayload, type Selection } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
-import { buildNarrationContext, candidates, fallbackProse, initialState, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
+import { buildNarrationContext, candidates, fallbackProse, shownCarries, initialState, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
 import { suggestionsFor } from '../services/viewFormat';
 import { confineSelection, fromSelector, repairSelectionReply, settleAnswer } from '../packages/ai/selection';
 import { buildSelectPrompt } from '../packages/ai/prompts';
@@ -126,6 +126,17 @@ section('open / take / examine / drop');
   const shownCtx = buildNarrationContext(story, s, [...examined, { kind: 'BeatQueued', rule: 'any', beats: keyBeats, as: 'scene' }], 'compact');
   check(keyBeats.length > 0 && keyBeats.every(b => shownCtx.shown.includes(b) && !shownCtx.beats.includes(b)) && buildNarrationContext(story, s, examined, 'compact').beats.includes(keyBeats[0]),
     'a line shown word for word is not also a beat to tell; examined without the scene, the description is the narrator\'s');
+  // Such a turn is carried whole by what it shows: the narrator is not called to retell it.
+  const prior = s;
+  const scene: EventPayload = { kind: 'BeatQueued', rule: 'any', beats: keyBeats, as: 'scene' };
+  const noop: EventPayload = { kind: 'ObjectPlaced', object: 'brass_key', placement: prior.objects.brass_key.placement, hidden: false };
+  const moved: EventPayload = { kind: 'ObjectPlaced', object: 'brass_key', placement: { kind: 'inventory' }, hidden: false };
+  check(shownCarries(story, prior, [...examined, scene]) && shownCarries(story, prior, [...examined, scene, noop]),
+    'an examine whose description is shown word for word needs no narration (a placement that changes nothing is no news)');
+  check(!shownCarries(story, prior, examined) && !shownCarries(story, prior, [...examined, { ...scene, beats: keyBeats.slice(1) }]) && !shownCarries(story, prior, [scene]),
+    '…but without the scene, with only part of it, or with nothing examined, the narrator tells it');
+  check(!shownCarries(story, prior, [...examined, scene, moved]) && !shownCarries(story, prior, [...examined, scene, { kind: 'BeatQueued', rule: 'any', beats: ['A clock strikes.'] }]),
+    '…and anything else the turn did (a thing moved, a beat to tell) is still the narrator\'s');
   check(has(go('take the key', { verb: 'take', target: 'brass_key' }), e => e.kind === 'Taken') && where('brass_key').kind === 'inventory', 'take → carried');
   check(has(go('drop the key', { verb: 'drop', target: 'brass_key' }), e => e.kind === 'Dropped') && where('brass_key').kind === 'location', 'drop → lies here');
   const miss = () => resolveTurn(story, s, { text: 'polish the key on the moon', selection: { kind: 'none' } });
