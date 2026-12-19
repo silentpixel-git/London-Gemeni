@@ -31,6 +31,8 @@ class AudioManager {
   private sfxEnabled = false;
   private ambientEnabled = false;
   private sfxBuffers = new Map<SfxId, Promise<AudioBuffer>>();
+  /** One-shots sounding now, so turning effects off silences them. */
+  private playing = new Set<AudioBufferSourceNode>();
   private bed: Layer | null = null;
   private weather: Layer | null = null;
 
@@ -50,6 +52,7 @@ class AudioManager {
   setEnabled({ sfx, ambient }: { sfx: boolean; ambient: boolean }): void {
     this.sfxEnabled = sfx;
     this.ambientEnabled = ambient;
+    if (!sfx) this.playing.forEach(source => source.stop());
     if (!ambient) this.stopAmbient();
   }
 
@@ -66,11 +69,14 @@ class AudioManager {
       this.sfxBuffers.set(id, buffer);
     }
     buffer.then(buf => {
+      if (!this.sfxEnabled) return;
       const source = ctx.createBufferSource();
       source.buffer = buf;
       const gain = ctx.createGain();
       gain.gain.value = SFX_VOLUME * (SFX_TRIM[id] ?? 1);
       source.connect(gain).connect(ctx.destination);
+      source.onended = () => this.playing.delete(source);
+      this.playing.add(source);
       source.start();
     }).catch(() => this.sfxBuffers.delete(id));
   }

@@ -276,6 +276,10 @@
     "once": false,
     "effects": [
       {
+        "kind": "cue",
+        "sound": "glass_slide"
+      },
+      {
         "kind": "playBeat",
         "as": "scene",
         "beats": [
@@ -400,6 +404,10 @@
     "once": false,
     "effects": [
       {
+        "kind": "cue",
+        "sound": "glass_slide"
+      },
+      {
         "kind": "giveItem",
         "object": "opera_glass"
       },
@@ -497,6 +505,10 @@
     },
     "once": false,
     "effects": [
+      {
+        "kind": "cue",
+        "sound": "glass_slide"
+      },
       {
         "kind": "playBeat",
         "as": "scene",
@@ -605,6 +617,10 @@
     },
     "once": true,
     "effects": [
+      {
+        "kind": "cue",
+        "sound": "glass_slide"
+      },
       {
         "kind": "giveItem",
         "object": "opera_glass"
@@ -719,6 +735,10 @@
     "once": false,
     "effects": [
       {
+        "kind": "cue",
+        "sound": "glass_slide"
+      },
+      {
         "kind": "giveItem",
         "object": "opera_glass"
       },
@@ -795,6 +815,10 @@
     "once": false,
     "effects": [
       {
+        "kind": "cue",
+        "sound": "glass_slide"
+      },
+      {
         "kind": "giveItem",
         "object": "opera_glass"
       },
@@ -825,6 +849,10 @@
     },
     "once": false,
     "effects": [
+      {
+        "kind": "cue",
+        "sound": "glass_slide"
+      },
       {
         "kind": "giveItem",
         "object": "opera_glass"
@@ -927,6 +955,10 @@
     },
     "once": true,
     "effects": [
+      {
+        "kind": "cue",
+        "sound": "brass_band"
+      },
       {
         "kind": "playBeat",
         "as": "scene",
@@ -1162,6 +1194,25 @@
     ]
   },
   {
+    "id": "bench_examined",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "chemistry_bench"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "cue",
+        "sound": "retort"
+      }
+    ]
+  },
+  {
     "id": "caller_described",
     "trigger": {
       "kind": "action",
@@ -1203,6 +1254,10 @@
     "once": false,
     "effects": [
       {
+        "kind": "cue",
+        "sound": "glass_slide"
+      },
+      {
         "kind": "giveItem",
         "object": "opera_glass"
       },
@@ -1231,6 +1286,10 @@
     },
     "once": true,
     "effects": [
+      {
+        "kind": "cue",
+        "sound": "violin_down"
+      },
       {
         "kind": "playBeat",
         "as": "scene",
@@ -1306,6 +1365,10 @@
     "once": true,
     "effects": [
       {
+        "kind": "cue",
+        "sound": "door_bell"
+      },
+      {
         "kind": "playBeat",
         "as": "notice",
         "beats": [
@@ -1365,6 +1428,10 @@
     },
     "once": true,
     "effects": [
+      {
+        "kind": "cue",
+        "sound": "caller_arrives"
+      },
       {
         "kind": "hideObject",
         "object": "street_caller"
@@ -1635,6 +1702,10 @@
     "once": true,
     "effects": [
       {
+        "kind": "cue",
+        "sound": "act_bell"
+      },
+      {
         "kind": "playBeat",
         "as": "scene",
         "beats": [
@@ -1673,6 +1744,10 @@
     },
     "once": true,
     "effects": [
+      {
+        "kind": "cue",
+        "sound": "act_bell"
+      },
       {
         "kind": "playBeat",
         "as": "scene",

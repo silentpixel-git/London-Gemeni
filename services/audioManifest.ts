@@ -14,16 +14,23 @@ const BASE = '/audio';
 export type SfxId =
   | 'clue-discovered' | 'item-pickup' | 'act-bell'
   // From the Act 0 prototype (owner-picked ElevenLabs takes):
-  | 'lamplighter' | 'glass-down' | 'pages-riffle';
+  | 'lamplighter' | 'glass-down' | 'pages-riffle'
+  // docs/act0-sound-spec.md (ElevenLabs takes):
+  | 'door-bell' | 'caller-arrives' | 'violin-down' | 'glass-slide' | 'brass-band' | 'retort';
 
 export const SFX_FILES: Record<SfxId, string> = {
   'clue-discovered': `${BASE}/sfx/clue-discovered.mp3`, // soft violin pluck (Holmes plays violin)
   'item-pickup':     `${BASE}/sfx/item-pickup.mp3`,     // paper / cloth rustle
   'act-bell':        `${BASE}/sfx/act-bell.mp3`,        // distant church bell
   'lamplighter':     `${BASE}/sfx/lamplighter.wav`,     // lamplighter's pole and ladder in the street, heard through the window
-  // Wager beats — registered now, fired once The Wager is implemented:
   'glass-down':      `${BASE}/sfx/glass-down.mp3`,      // Holmes sets the opera glass on the mantel
   'pages-riffle':    `${BASE}/sfx/pages-riffle.mp3`,    // Watson opens the monograph (the losing branch)
+  'door-bell':       `${BASE}/sfx/door-bell.m4a`,       // the wire-pull bell, heard from upstairs
+  'caller-arrives':  `${BASE}/sfx/caller-arrives.m4a`,  // the street door below, then tired boots on the stairs
+  'violin-down':     `${BASE}/sfx/violin-down.m4a`,     // Holmes puts the violin back in its case
+  'glass-slide':     `${BASE}/sfx/glass-slide.m4a`,     // the opera glass drawn out to look through
+  'brass-band':      `${BASE}/sfx/brass-band.m4a`,      // a band some streets off, swelling and fading
+  'retort':          `${BASE}/sfx/retort.m4a`,          // glass nudged on the chemistry bench
 };
 
 /** Per-file trim for takes mastered louder than the rest (1 = as is). */

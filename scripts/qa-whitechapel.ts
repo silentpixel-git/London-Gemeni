@@ -21,6 +21,8 @@ import { prove, formatProof } from '../packages/engine/prover';
 import { confineSelection, settleAnswer } from '../packages/ai/selection';
 import type { Ai } from '../packages/ai/types';
 import { fixedRng } from '../packages/engine/rng';
+import { clientCues } from '../server/turn';
+import { SFX_FILES, type SfxId } from '../services/audioManifest';
 
 const DIR = join('stories', 'whitechapel_1888');
 
@@ -514,6 +516,51 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
     check(!line.test(shownText(w, w.go('glass on him', lens(target)))) && !line.test(shownText(w, w.examine(target))), '…and never after a wrong answer');
   }
   check(story.facts.find(f => f.id === 'watson_reading_clergyman')!.question === 'Well, Watson? What is he, this clergyman of yours?', 'Holmes asks after the clergyman as a person would');
+}
+
+// ── The sounds (docs/act0-sound-spec.md) ─────────────────────────────────────
+section('the sounds: each with its own moment');
+{
+  /** The turn's cues in order, less the lamplighter: the clock brings him on in whichever turn it reaches. */
+  const cuesOf = (es: EventPayload[]) => es.flatMap(e => (e.kind === 'CuePlayed' && e.sound !== 'lamplighter' ? [e.sound] : [])).join(' ');
+  const plays = (es: EventPayload[], want: string, label: string) => check(cuesOf(es) === want, label, `got "${cuesOf(es)}"`);
+  const use = (r: Run, on: string) => r.go(`look at ${on} through the glass`, { verb: 'use', target: 'opera_glass', secondary: on });
+
+  const w = new Run(7);
+  plays(w.talk(), 'glass_down', 'the demonstration: the glass set down, and nothing else');
+  plays(w.talk(), 'brass_band', 'the wager: the band');
+  plays(w.examine('street_clergyman'), '', 'a figure examined by eye is silent');
+  plays(use(w, 'street_clergyman'), 'glass_slide', 'the first look through the glass');
+  plays(w.examine('street_clergyman'), 'glass_slide', 'examined again, glass in hand');
+  plays(use(w, 'street_clergyman'), 'glass_slide', 'the glass on him again');
+  for (const on of ['street_soldier', 'crowd', 'open_window']) plays(w.probe(`glass on ${on}`, { verb: 'use', target: 'opera_glass', secondary: on }).events, 'glass_slide', `the glass on ${on}`);
+  plays(w.probe('examine the soldier', { verb: 'examine', target: 'street_soldier' }).events, 'glass_slide', 'the soldier examined, glass in hand');
+  w.tell('watson_reading_clergyman'); w.tell('watson_reading_soldier');
+  check(!w.log.some(e => e.kind === 'CuePlayed' && ['act_bell', 'door_bell', 'caller_arrives', 'violin_down'].includes(e.sound)), 'no bell, caller or violin before the closing');
+  plays(w.examine('crowd'), 'act_bell', 'won: the closing, a far church bell');
+  plays(w.examine('crowd'), 'violin_down', 'won: the violin, and no pages');
+  plays(w.probe('glass on him', { verb: 'use', target: 'opera_glass', secondary: 'street_caller' }).events, 'glass_slide door_bell', 'the glass on the man at the door, and then he rings');
+  plays(w.examine('crowd'), 'door_bell', 'won: the door bell');
+  plays(w.examine('crowd'), 'caller_arrives', 'won: the street door and the stairs');
+
+  const l = new Run(11);
+  l.talk(); l.talk();
+  l.tell('watson_reading_soldier', true); l.tell('watson_reading_clergyman', false);
+  plays(l.examine('crowd'), 'act_bell', 'lost: the closing has the same bell');
+  plays(l.idle(), 'pages_riffle', 'lost: the pages, and no violin');
+  plays(l.idle(), 'door_bell', 'lost: the door bell, by waiting');
+  plays(l.idle(), 'caller_arrives', 'lost: he is brought up');
+
+  const b = new Run(5);
+  plays(b.examine('chemistry_bench').filter(e => !(e.kind === 'CuePlayed' && e.sound === 'glass_down')), 'retort', 'the bench: a clink of glass');
+  check(!cue(b.examine('chemistry_bench'), 'retort'), '…the first time only');
+
+  const named = new Set(story.rules.flatMap(r => r.effects.flatMap(e => (e.kind === 'cue' ? [e.sound] : []))));
+  for (const sound of named) {
+    const [id] = clientCues(story, [{ kind: 'CuePlayed', sound }]).cues;
+    const file = SFX_FILES[id as SfxId];
+    check(!!file && existsSync(join('public', file)), `${sound} has a sound file`, file ?? 'not registered');
+  }
 }
 
 // ── Validation and the prover ────────────────────────────────────────────────
