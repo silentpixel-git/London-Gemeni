@@ -13,7 +13,7 @@ import { loadStoryDir } from '../packages/schema/load';
 import { buildNarrationContext, candidates, fallbackProse, personsPresent, shownCarries, initialState, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
 import { suggestionsFor } from '../services/viewFormat';
 import { confineSelection, fromSelector, repairSelectionReply, settleAnswer } from '../packages/ai/selection';
-import { buildSelectPrompt } from '../packages/ai/prompts';
+import { buildNarratePrompt, buildSelectPrompt } from '../packages/ai/prompts';
 import type { Ai, Judgement } from '../packages/ai/types';
 import { fixedRng } from '../packages/engine/rng';
 import { prove } from '../packages/engine/prover';
@@ -590,6 +590,19 @@ section('settling a told answer');
   check(pressEvents.some(e => e.kind === 'IntentRejected' && e.inWorld === true)
     && fallbackProse(asking, buildNarrationContext(asking, after, pressEvents, 'compact')).includes('Who wrote the letter?'),
     'the press for an answer is said in the world: even the fallback prose puts the question');
+}
+
+// ── Looking at a thing moves nothing ─────────────────────────────────────────
+section('looking moves nothing');
+{
+  const s = startInvestigation(story, 42).state;
+  const asked = (verb: 'examine' | 'drop', target: string) => {
+    const t = resolveTurn(story, s, { text: `${verb} ${target}`, selection: { kind: 'intent', verb, target } });
+    return buildNarratePrompt(buildNarrationContext(story, t.state, t.events, 'compact')).user;
+  };
+  check(/box of matches is in the narrator's hand/.test(asked('examine', 'matches')), 'examining a carried thing, the narrator is told it is already in hand');
+  check(/mat is seen from where the narrator stands/.test(asked('examine', 'mat')), 'examining a thing in the room, it is told the thing stays there');
+  check(!/THIS TURN/.test(asked('drop', 'matches')), 'an act that does move a thing carries no such line');
 }
 
 // ── An Object used on itself is no use ───────────────────────────────────────
