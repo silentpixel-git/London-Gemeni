@@ -16,12 +16,14 @@ The engine and its prompts are story-agnostic. `packages/ai/prompts.ts` holds on
 | Holmes's manner, any person's demeanor and identity | `persons.json` → each person's `beats` | `ctx.personsPresent[].beats` |
 | How a person phrases a particular Fact | `facts.json` → `voices` | `ctx.facts[].voice` |
 | A scene's mandatory content | `rules.json` → `playBeat` Effects | `ctx.beats`, carried in substance, in order |
+| A world event, Watson's thought, or a set-piece scene, shown as written | `rules.json` → `playBeat` with `as: "world"` / `"thought"` / `"scene"` | not narrated; `ctx.shown`, never repeated or contradicted. Written finished, in Watson's voice and tense. A Fact the scene says is granted `silent` |
+| A hint the player asks for | `hints.json` → `text` | shown as written under "Watson thinks"; Watson's inner voice, a nudge, never the answer |
 | The solved and unsolved closes | `story.json` → `endings[].beats` | the ending's beats on the final turn |
 | Period vocabulary the narrator may use unprompted | `story.json` → `lexicon` | exempt from the invention gate |
 
 So "fixing Watson's voice" means editing the Story's voice lines or beats, never the prompt. A change to `prompts.ts` must improve narration for any Story; reviewing it means checking it adds nothing story-specific.
 
-Narration modes and word ceilings are set by the engine (`packages/engine/projections.ts`): `opening` 220, `full` 160, `compact` 90, `flavour` 70. The prompt forbids headings, lists and bold labels; act headings and location titles come from the feed (`FeedItem.actHeading`, `location`), not from prose. Beats must fit their turn's budget, so a reveal that needs 120 words cannot ride a compact turn.
+Narration modes and word ceilings are set by the engine (`packages/engine/projections.ts`): `opening` 220, `full` 160, `compact` 90, `flavour` 70. The prompt forbids headings, lists and bold labels; act headings and location titles come from the feed (`FeedItem.act`, `location`), not from prose. Beats must fit their turn's budget, so a reveal that needs 120 words cannot ride a compact turn.
 
 ## Core voice (candidate `narrator.voice` lines)
 

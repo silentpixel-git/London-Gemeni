@@ -168,7 +168,7 @@ check('start: the view holds no Story beyond names, and the diary only who was m
   JSON.stringify(startView?.diary));
 const startFeed = start.done?.feed as FeedItem[];
 check('start: the feed is one prose block headed by the location and the act',
-  startFeed.length === 1 && startFeed[0].kind === 'prose' && startFeed[0].location === 'The Hall' && !!startFeed[0].actHeading
+  startFeed.length === 1 && startFeed[0].kind === 'prose' && startFeed[0].location === 'The Hall' && startFeed[0].clock === 1230 && startFeed[0].act?.id === 0
   && startFeed[0].text === start.done?.narrated.text, JSON.stringify(startFeed));
 check('start: the Observation is returned and logged',
   start.done?.observations.length === 1
@@ -177,7 +177,7 @@ check('start: the Observation is returned and logged',
 const callsBeforeLook = selectCalls;
 const look = keep(await post({ investigationId: id, text: 'look around' }, { store }));
 check('look: the feed is the player line, then prose headed by the location only',
-  JSON.stringify((look.done?.feed as FeedItem[]).map(f => f.kind === 'prose' ? [f.kind, f.location ?? null, f.actHeading ?? null] : [f.kind, 'text' in f ? f.text : ''])) === JSON.stringify([['player', 'look around'], ['prose', 'The Hall', null]]),
+  JSON.stringify((look.done?.feed as FeedItem[]).map(f => f.kind === 'prose' ? [f.kind, f.location ?? null, f.act ?? null] : [f.kind, 'text' in f ? f.text : ''])) === JSON.stringify([['player', 'look around'], ['prose', 'The Hall', null]]),
   JSON.stringify(look.done?.feed));
 check('look: an exact command never reaches the selection model', selectCalls === callsBeforeLook);
 check('look: NDJSON in order, the turn line before any text', look.status === 200 && wellOrdered(look.kinds), look.kinds.join(','));
@@ -230,7 +230,25 @@ check('tick: NDJSON in order and the turn is a TickResolved', wellOrdered(tick.k
   eventKinds(tick).join(','));
 check('tick: TickResolved is in the stored log', (await logOf(store, id)).some(e => e.payload.kind === 'TickResolved'));
 check('tick: the key is still carried', carried(tick).includes('brass_key'));
-check('tick: a narrated Tick is prose with no player line', JSON.stringify((tick.done?.feed as FeedItem[]).map(f => f.kind)) === '["prose"]');
+check('tick: a Tick whose only news is a world event is not narrated; the feed shows the beat word for word, at the turn\'s clock, with no player line',
+  JSON.stringify((tick.done?.feed as FeedItem[]).map(f => f.kind)) === '["world"]' && tick.done?.narrated.text === ''
+  && ((tick.done?.feed as FeedItem[])[0] as { alone?: true }).alone === true
+  && ((tick.done?.feed as FeedItem[])[0] as { clock?: number }).clock === (tick.done?.view as PlayerView).clock,
+  JSON.stringify(tick.done?.feed));
+
+{
+  // A hint is not a turn: one HintShown row, no clock, no AI, and a done line whose feed is the hint alone.
+  const rowsBefore = (await logOf(store, id)).length;
+  const noAi = stubAi({ noSelect: true, narrate: async () => { throw new Error('a hint called the narrator'); } });
+  const hinted = keep(await post({ investigationId: id, hint: true }, { store, ai: noAi }));
+  const rows = await logOf(store, id);
+  check('hint: 200 and a single done line whose feed is the first hint that holds, in the narrator\'s voice',
+    hinted.status === 200 && hinted.kinds.join() === 'done' && JSON.stringify(hinted.done?.feed) === JSON.stringify([{ kind: 'hint', text: story.hints.find(h => h.id === 'look_twice')!.text }]),
+    `${hinted.status} ${hinted.kinds.join()} ${JSON.stringify(hinted.done?.feed)}`);
+  check('hint: one HintShown row, the clock unmoved, the view still offers a hint',
+    rows.length === rowsBefore + 1 && rows.at(-1)?.payload.kind === 'HintShown' && consecutive(rows.map(e => e.seq))
+    && (hinted.done?.view as PlayerView).clock === (tick.done?.view as PlayerView).clock && (hinted.done?.view as PlayerView).hint === true);
+}
 
 const bogus = keep(await post({ investigationId: id, text: 'light the lamp' }, { store }));
 check('out-of-set Selection: 200, and IntentRejected rather than IntentSelected',
@@ -325,6 +343,52 @@ check('gate rejects twice: falls back to the Beats then the engine line, no Obse
   check('quiet Tick: the clock still moved', (quiet.done?.view as PlayerView).clock > (greeted.done?.view as PlayerView).clock);
 }
 
+// ── A turn its shown lines carry ────────────────────────────────────────────
+
+{
+  // An examine whose whole description a Rule shows word for word: the narrator would only retell it.
+  const clock = story.objects.find(o => o.id === 'hall_clock')!;
+  const showClock = { id: 'clock_shown', trigger: { kind: 'action' as const, verb: ['examine' as const], target: ['hall_clock'] }, once: false, effects: [{ kind: 'playBeat' as const, as: 'scene' as const, beats: clock.beats }] };
+  const shownToy = { ...story, rules: [...story.rules, showClock] };
+  const loadShown = (storyId: string) => (storyId === 'toy' ? shownToy : null);
+  let narrations = 0;
+  const counting: Ai = {
+    select: async () => ({ kind: 'intent', verb: 'examine', target: 'hall_clock' }),
+    async *narrate() { narrations++; yield { kind: 'done', result: { prose: 'Prose.', observations: [] } }; },
+  };
+  let now = 1_000_000;
+  let refuse = 0;
+  const base = memoryStore(() => now);
+  // A store that can refuse the row that closes a turn, as a dying function would leave it.
+  const s: InvestigationStore = { ...base, append: async (id, rows) => {
+    if (refuse > 0 && rows.some(r => r.payload.kind === 'Narrated')) { refuse--; throw new Error('store down'); }
+    return base.append(id, rows);
+  } };
+  const deps = { store: s, ai: counting, loadStory: loadShown, gate: () => ({ ok: true, inventions: [] }), now: () => now };
+  const st = await post({ start: { storyId: 'toy', name: 'QA shown' } }, deps);
+  const invId = st.turn?.investigationId as string;
+  const before = narrations;
+  const looked = await post({ investigationId: invId, text: 'examine the long-case clock' }, deps);
+  const feed = (looked.done?.feed ?? []) as FeedItem[];
+  check('a turn its shown lines carry: no narration call, empty prose; its feed is the player\'s line, then the description',
+    looked.status === 200 && wellOrdered(looked.kinds) && narrations === before && looked.done?.narrated.text === ''
+    && feed.length === 2 && feed[0].kind === 'player' && feed[1].kind === 'prose' && feed[1].shown === true && !feed[1].alone && feed[1].text === clock.beats.join('\n\n'),
+    `${looked.kinds.join(',')} narrations ${narrations - before} ${JSON.stringify(feed)}`);
+  const resumed = await post({ investigationId: invId, resume: true }, deps);
+  check('…and a reload renders the same feed', JSON.stringify((resumed.lines[0].feed as FeedItem[]).slice(-2)) === JSON.stringify(feed));
+  // The closing row refused once: the stream's own close closes it. Refused twice: the next request's stale close does.
+  refuse = 1;
+  const once = await post({ investigationId: invId, text: 'examine the long-case clock' }, deps);
+  refuse = 2;
+  const broken = await post({ investigationId: invId, text: 'examine the long-case clock' }, deps);
+  now += STALE_TURN_MS + 1;
+  await post({ investigationId: invId, text: 'examine the long-case clock' }, deps);
+  const log = await logOf(s, invId);
+  const closes = log.filter(e => e.payload.kind === 'Narrated').map(e => (e.payload as { text: string }).text);
+  check('a carried turn whose close failed is closed empty, by the stream or by the next request, never with fallback prose',
+    once.kinds.includes('error') && broken.kinds.includes('error') && closes.length >= 4 && closes.slice(-4).every(t => t === '') && consecutive(log.map(e => e.seq)), JSON.stringify(closes));
+}
+
 // ── The exact-command fast path (ADR-0003) ──────────────────────────────────
 
 const opening: CandidateSet = candidates(story, initialState(story, 42));
@@ -393,6 +457,8 @@ const isError = (r: { status: number; kinds: string[] }, status: number) => r.st
   await started.promise;
   const second = await post({ investigationId: invId, text: 'open the clock' }, { store: s, ai: stubAi(), gate: passGate });
   check('a turn while another is narrating: 409 and a single error line', isError(second, 409), `${second.status} ${second.kinds.join(',')}`);
+  const hintWhileBusy = await post({ investigationId: invId, hint: true }, { store: s, ai: stubAi(), gate: passGate });
+  check('a hint while a turn is narrating: 409 too', isError(hintWhileBusy, 409), `${hintWhileBusy.status} ${hintWhileBusy.kinds.join(',')}`);
   release.resolve();
   const done = await first;
   const log = await logOf(s, invId);

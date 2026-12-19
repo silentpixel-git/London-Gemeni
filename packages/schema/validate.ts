@@ -56,7 +56,7 @@ export function validateStory(raw: unknown): ValidationResult {
   };
   dup(story.acts, 'acts'); dup(story.locations, 'locations'); dup(story.objects, 'objects');
   dup(story.persons, 'persons'); dup(story.facts, 'facts'); dup(story.clues, 'clues');
-  dup(story.rules, 'rules'); dup(story.endings, 'endings');
+  dup(story.rules, 'rules'); dup(story.endings, 'endings'); dup(story.hints, 'hints');
 
   const needLocation = (id: Id, at: string) => { if (!locations.has(id)) fail(at, `unknown location "${id}"`); };
   const needObject = (id: Id, at: string) => { if (!objects.has(id)) fail(at, `unknown object "${id}"`); };
@@ -126,6 +126,8 @@ export function validateStory(raw: unknown): ValidationResult {
   }
 
   // ── Objects ──────────────────────────────────────────────────────────────
+  const keyObjects = new Set([...story.locations.flatMap(l => l.exits.map(x => x.lock)), ...story.objects.map(o => o.container?.lock)]
+    .flatMap(l => (l?.kind === 'key' ? [l.object] : [])));
   for (const o of story.objects) {
     const at = `objects/${o.id}`;
     needPlacement(o.placement, at);
@@ -135,6 +137,12 @@ export function validateStory(raw: unknown): ValidationResult {
     if (o.container?.lock) needLock(o.container.lock, `${at}/container`);
     if (o.container && o.container.state === 'locked' && !o.container.lock) fail(`${at}/container`, 'locked container has no lock');
     if (o.container && o.container.state !== 'locked' && o.container.lock) warn(`${at}/container`, 'container has a lock but is not locked');
+    // Scenery is never listed, so nothing the player must find or use may be scenery.
+    if (o.scenery) {
+      const why = [o.item && 'an item', o.hidden && 'hidden until revealed', o.document && 'a document', o.fact && 'a Fact', o.container && 'a container',
+        keyObjects.has(o.id) && 'a key'].filter(Boolean);
+      if (why.length) warn(at, `is scenery but also ${why.join(', ')}: the player is never shown it`);
+    }
   }
 
   // ── Persons and schedules ────────────────────────────────────────────────
@@ -245,6 +253,8 @@ export function validateStory(raw: unknown): ValidationResult {
         if (t.fact) needFact(t.fact, `${at}/fact`);
         if (t.from) needPerson(t.from, `${at}/from`);
         if (t.to) needPerson(t.to, `${at}/to`);
+        // Only the player's answers are judged (ADR-0005 §11): agrees anywhere else can never match.
+        if (t.agrees !== undefined && ((t.from && t.from !== 'player') || t.to === 'player')) fail(`${at}/agrees`, 'agrees judges only the player\'s answers: from must be "player" (or left out) and to must not be "player"');
         break;
       case 'proximity': needPerson(t.person, `${at}/person`); break;
       case 'deduction':
@@ -269,7 +279,20 @@ export function validateStory(raw: unknown): ValidationResult {
       }
       case 'movePerson': needPerson(e.person, at); needLocation(e.location, at); break;
       case 'summonPerson': case 'dismissPerson': needPerson(e.person, at); break;
-      case 'grantFact': needPerson(e.person, at); needFact(e.fact, at); break;
+      case 'grantFact':
+        needPerson(e.person, at); needFact(e.fact, at);
+        if (e.from !== undefined) {
+          needPerson(e.from, at);
+          if (e.from === e.person) fail(at, `"${e.from}" cannot tell a fact to themself`);
+          else if (e.from !== 'player' && e.person !== 'player') fail(at, `"${e.from}" telling "${e.person}" leaves the player out: an attributed grant has the player on one side`);
+          if (e.delayPeriods) fail(at, 'a delayed grant cannot have a teller: when it arrives nobody is telling it');
+        }
+        if (e.silent && e.delayPeriods) fail(at, 'a delayed grant cannot be silent: when it arrives nothing shown says it');
+        if (e.silent && e.person === 'player' && !story.facts.find(f => f.id === e.fact)?.answer
+          && !story.rules.find(r => r.id === ruleId)?.effects.some(x => x.kind === 'playBeat' && x.as)) {
+          warn(at, `silent grant of "${e.fact}", but the Rule shows no Beat word for word: nothing tells the player`);
+        }
+        break;
       case 'setDisposition': needPerson(e.person, at); break;
       case 'playBeat': break;
       case 'cue': break;
@@ -280,6 +303,37 @@ export function validateStory(raw: unknown): ValidationResult {
         break;
     }
   };
+  for (const h of story.hints) checkConditions(h.when, `hints/${h.id}/when`);
+  // A ladder's rung comes before the rung it follows: the first hint that holds is shown, so a rung listed after the
+  // one it needs would never be reached while that one holds.
+  story.hints.forEach((h, i) => {
+    if (!h.after) return;
+    const j = story.hints.findIndex(x => x.id === h.after);
+    if (j < 0) fail(`hints/${h.id}/after`, `no hint "${h.after}"`);
+    else if (j <= i) fail(`hints/${h.id}/after`, `"${h.after}" must be listed after this hint: the ladder runs from its last rung to its first`);
+  });
+  // A hint listed after one that always holds wherever it does (no when, or the same acts alone) is never shown.
+  const actsOf = (h: { when?: { act?: number[] } }) => h.when?.act ?? story.acts.map(a => a.id);
+  const throughout = (h: (typeof story.hints)[number]) => !h.after && (!h.when || Object.keys(h.when).every(k => k === 'act'));
+  story.hints.forEach((h, j) => {
+    const shadow = story.hints.slice(0, j).find(g => throughout(g) && actsOf(h).every(a => actsOf(g).includes(a)));
+    if (shadow) fail(`hints/${h.id}`, `never shown: "${shadow.id}" is listed before it and always holds wherever it does`);
+  });
+  // The lightbulb shows whenever a Story has hints, so every act needs one that holds throughout it, or asking finds nothing.
+  if (story.hints.length) for (const a of story.acts) {
+    const always = story.hints.some(h => !h.after && (!h.when || (Object.keys(h.when).every(k => k === 'act') && (!h.when.act || h.when.act.includes(a.id)))));
+    if (!always) warn('hints', `act ${a.id} has no hint that holds throughout it (no when, or when.act alone): asking there can find nothing`);
+  }
+  // Shown word for word, hints and Beats with `as` never pass the narrator's gate: a real name there is not held back until the introduction.
+  for (const p of story.persons.filter(x => x.alias)) {
+    const named = (t: string) => t.includes(p.name);
+    for (const h of story.hints) if (named(h.text)) warn(`hints/${h.id}/text`, `names "${p.name}", who has an alias: shown as written, it is not held back until the introduction`);
+    // A Fact's question is put to the player in a miss, which the gate refuses whole if it names someone not yet introduced.
+    for (const f of story.facts) if (f.question && named(f.question)) warn(`facts/${f.id}/question`, `names "${p.name}", who has an alias: a press for an answer naming them is refused until the introduction`);
+    for (const r of story.rules) for (const [i, e] of r.effects.entries()) {
+      if (e.kind === 'playBeat' && e.as && e.beats.some(named)) warn(`rules/${r.id}/effects[${i}]`, `names "${p.name}", who has an alias: a Beat shown as written is not held back until the introduction`);
+    }
+  }
   for (const r of story.rules) {
     const at = `rules/${r.id}`;
     checkTrigger(r.trigger, `${at}/trigger`);
@@ -294,10 +348,18 @@ export function validateStory(raw: unknown): ValidationResult {
     // Granting it to a person early is harmless; granting it to the player early is
     // allowed but worth a look, and the prover reports the exact path as EARLY.
     for (const [i, e] of r.effects.entries()) {
-      if (e.kind !== 'grantFact' || e.person !== 'player') continue;
+      if (e.kind !== 'grantFact') continue;
+      // An attributed grant needs the other side here, or it is recorded unattributed.
+      const other = e.from === undefined ? undefined : e.from === 'player' ? e.person : e.from;
+      if (other && other !== 'player' && !r.when?.personsPresent?.includes(other)) {
+        warn(`${at}/effects[${i}]`, `"${other}" may not be present when this fires; an absent teller's grant is recorded unattributed (add when.personsPresent)`);
+      }
+      // The player learns the Fact in being told it, or in telling it.
+      if (e.person !== 'player' && e.from !== 'player') continue;
       const f = facts.get(e.fact);
       if (f && minActOfRule(r) < f.visibleFromAct) {
-        warn(`${at}/effects[${i}]`, `grants the player "${e.fact}" (visible from act ${f.visibleFromAct}) and the rule can fire in act ${minActOfRule(r)}${r.when?.act ? '' : '; add when.act if it cannot'}`);
+        const how = e.from && e.from !== 'player' ? `has "${e.from}" tell the player` : e.from === 'player' ? 'has the player tell' : 'grants the player';
+        warn(`${at}/effects[${i}]`, `${how} "${e.fact}" (visible from act ${f.visibleFromAct}) and the rule can fire in act ${minActOfRule(r)}${r.when?.act ? '' : '; add when.act if it cannot'}`);
       }
     }
     // A clock Rule at its act's start time never fires on entry (the clock starts there, it does not pass it).
@@ -332,6 +394,19 @@ export function validateStory(raw: unknown): ValidationResult {
     if (topicWords(phrase).length === 0) fail(`facts/${f.id}/topics[${i}]`, `"${phrase}" has no word a question can share (only short or common words), so it can never be asked about`);
   });
 
+  // ── A question that does not give its answer away ───────────────────────────
+  // Put to the player again whenever a line does not answer, so a word of the answer the topics do not already hold
+  // would hand them the answer.
+  for (const f of story.facts) {
+    if (!f.question) continue;
+    // Near words count, as an ask's do (sharesTopicWord): "drown" gives away "drowned".
+    const near = (a: string, b: string) => a === b || a.startsWith(b) || b.startsWith(a) || (a.length >= 4 && b.length >= 4 && a.slice(0, 4) === b.slice(0, 4));
+    const own = f.topics.flatMap(t => topicWords(t));
+    const answer = topicWords(f.answer ?? f.statement);
+    const given = topicWords(f.question).filter(w => answer.some(a => near(w, a)) && !own.some(o => near(w, o)));
+    if (given.length) fail(`facts/${f.id}/question`, `gives the answer away: ${[...new Set(given)].map(w => `"${w}"`).join(', ')} is in the answer and not in the topics`);
+  }
+
   // ── One pair, two Rules: using one item on the other fires both ─────────────
   for (const c of story.rules) {
     if (c.trigger.kind !== 'combine') continue;
@@ -360,6 +435,12 @@ export function validateStory(raw: unknown): ValidationResult {
       const beats = r.effects.flatMap(e => e.kind === 'playBeat' ? e.beats : []);
       flagBeat(`rules/${r.id}/effects`, beats, minActOfRule(r) < f.visibleFromAct ? 'fail' : 'warn');
     }
+    for (const h of story.hints) {
+      const from = h.when?.act ? Math.min(...h.when.act) : firstAct;
+      flagBeat(`hints/${h.id}/text`, [h.text], from < f.visibleFromAct ? 'fail' : 'warn');
+    }
+    // A question is put to the player once they hold its Fact, which may be no later than that Fact's act.
+    for (const q of story.facts) if (q.question && q.id !== f.id) flagBeat(`facts/${q.id}/question`, [q.question], q.visibleFromAct < f.visibleFromAct ? 'fail' : 'warn');
   }
 
   return { ok: !issues.some(i => i.level === 'fail'), story, issues };

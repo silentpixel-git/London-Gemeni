@@ -42,6 +42,9 @@ _Avoid_: interactable, takeable, inventory entry
 **Item**:
 An Object that can be carried. The player's inventory is the set of Items they hold.
 
+**Scenery**:
+An Object that can be examined but is not listed as worth the player's attention: not in the objects list, the "You see" line, the Try chips, or the underlined names in the prose. It is there for the room's sake; nothing the player must find should be scenery.
+
 **Period**:
 A named stretch of the day that a Story declares, with its start time. Schedules and conditions refer to Periods; the engine knows nothing about dawn or dusk until a Story names them.
 _Avoid_: time period, time of day
@@ -65,12 +68,15 @@ The condition under which a Rule fires: an action on an Object, a flag becoming 
 A change a Rule makes when it fires: set a flag, reveal or hide an Object, lock or unlock an exit, move or summon a person, give or take an Item, grant a Fact to a person, play a Beat, advance the act.
 
 **Beat**:
-An authored line or set of lines the narrator must carry into prose this turn. A Beat is a constraint on the narration, not the narration itself.
+An authored line or set of lines the narrator must carry into prose this turn. A Beat is a constraint on the narration, not the narration itself. The exception is a Beat shown word for word (`as`: a world event, the narrator's thought, or a `scene`, a passage of the story read as prose): finished text the player reads as written, which the narrator must not repeat or contradict.
+
+**Hint**:
+An authored nudge in the narrator's inner voice that the player asks for. The Story lists them with conditions; the first that holds is shown. Asking is not a turn: no time passes and nothing changes. A hint with `after` is a rung of a ladder: it holds only once the hint it names has been shown.
 
 ### Memory
 
 **Disclosure Ledger**:
-The engine's mechanical record, per person, of which Facts that person has told the player and which the player has told them. Written by the engine when a topic resolves, never by the narrator.
+The engine's mechanical record, per person, of which Facts that person has told the player and which the player has told them. Written by the engine when a topic resolves, or when a Rule grants a Fact `from` a person (a Beat speaking for them), never by the narrator.
 _Also called_: Ledger
 _Avoid_: NPC memory, memory summary
 

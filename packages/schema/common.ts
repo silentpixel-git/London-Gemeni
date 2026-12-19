@@ -73,3 +73,10 @@ export const Conditions = z.object({
   factsKnown: z.array(Id).min(1).optional(),
 }).strict();
 export type Conditions = z.infer<typeof Conditions>;
+
+/**
+ * How a Beat shown word for word appears: something that happens on its own, the narrator's inner voice, or a passage
+ * of the story itself (a set piece, read as prose after the narrator's own, so it never competes for the narrator's words).
+ */
+export const BeatShown = z.enum(['world', 'thought', 'scene']);
+export type BeatShown = z.infer<typeof BeatShown>;

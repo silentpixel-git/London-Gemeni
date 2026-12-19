@@ -1,0 +1,302 @@
+[
+  {
+    "id": "holmes_holiday_dull",
+    "statement": "Holmes resents the holiday: London has taken a holiday from wickedness, and nothing in the street needs explaining.",
+    "knownBy": [
+      "holmes"
+    ],
+    "visibleFromAct": 0,
+    "topics": [
+      "the holiday",
+      "bank holiday",
+      "boredom"
+    ],
+    "voices": {
+      "holmes": "London has taken a holiday from wickedness, Watson. I find I resent it."
+    }
+  },
+  {
+    "id": "holmes_experiment",
+    "statement": "The afternoon's experiment failed a little after seven, when something on the bench went black and stank.",
+    "knownBy": [
+      "holmes"
+    ],
+    "visibleFromAct": 0,
+    "topics": [
+      "the experiment",
+      "your afternoon"
+    ]
+  },
+  {
+    "id": "holmes_opera_glass",
+    "statement": "Holmes's opera glass is French and good; he bought it for the opera and uses it for everything else.",
+    "knownBy": [
+      "holmes"
+    ],
+    "visibleFromAct": 0,
+    "topics": [
+      "the opera glass",
+      "your glass"
+    ],
+    "voices": {
+      "holmes": "The eye is the instrument, Watson. The glass merely brings the street nearer."
+    }
+  },
+  {
+    "id": "holmes_violin",
+    "statement": "Holmes has been at the violin on and off since Saturday.",
+    "knownBy": [
+      "holmes"
+    ],
+    "visibleFromAct": 0,
+    "topics": [
+      "the violin",
+      "your playing"
+    ]
+  },
+  {
+    "id": "holmes_monograph",
+    "statement": "Holmes's monograph upon the ashes of the various tobaccos describes a hundred and forty varieties, with plates.",
+    "knownBy": [
+      "holmes"
+    ],
+    "visibleFromAct": 0,
+    "topics": [
+      "the monograph",
+      "tobacco ash"
+    ],
+    "voices": {
+      "holmes": "A far more useful document than the newspapers allow, Watson, and you have never read past the first page."
+    }
+  },
+  {
+    "id": "holmes_watsons_service",
+    "statement": "Holmes knew Watson for a man back from Afghanistan the day they met, seven years ago, come home by way of India and the base hospital at Peshawar. He has never asked where the wound was, and Watson does not say.",
+    "knownBy": [
+      "holmes"
+    ],
+    "visibleFromAct": 0,
+    "topics": [
+      "afghanistan",
+      "peshawar",
+      "india",
+      "your service"
+    ]
+  },
+  {
+    "id": "holmes_heath_road_dust",
+    "statement": "The man under the lamp walked in from Hampstead to save the fare: his boots are white to the ankle with the dust of the Heath road, after about four miles on foot.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "what you said of the man under the lamp"
+    ],
+    "voices": {
+      "holmes": "The man under the lamp walked in from Hampstead to save the fare. I observe that his boots are white to the ankle with the dust of the Heath road: that is a fact. I infer that he walked, which is not, though I should be very much surprised to be wrong."
+    }
+  },
+  {
+    "id": "holmes_victualler",
+    "statement": "The licensed victualler by the pillar box has kept his daughter out an hour past the time her mother allowed.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "what you said of the victualler"
+    ],
+    "voices": {
+      "holmes": "The licensed victualler by the pillar box has kept his daughter out an hour past the time her mother allowed, and will be made to pay for it."
+    }
+  },
+  {
+    "id": "holmes_observation_vs_inference",
+    "statement": "That the boots are dusty is observed; that the man walked is inferred. Nobody else in London notes the difference.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "your method"
+    ],
+    "voices": {
+      "holmes": "You will note the difference between those two things, Watson, because nobody else in London does."
+    }
+  },
+  {
+    "id": "holmes_heath_road_reasoning",
+    "statement": "The Heath road is sand so pale it dries white on leather, like nothing nearer the city, and four miles on foot work it into the welt of a boot as no cab ride would: hence Hampstead. A man does not walk four miles in his holiday boots, in August, for the pleasure of it.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the man under the lamp",
+      "heath road",
+      "hampstead",
+      "his boots",
+      "the dust",
+      "the fare"
+    ],
+    "voices": {
+      "holmes": "The Heath road is sand, Watson, so pale it dries white on leather, like nothing nearer the city, and four miles on foot on a dry August day work it into the welt of a boot as no cab ride would. Hence Hampstead, and not merely somewhere north. As for the fare: a man does not walk four miles in his holiday boots, in August, for the pleasure of it."
+    }
+  },
+  {
+    "id": "holmes_victualler_reasoning",
+    "statement": "The victualler's coat is good cloth kept rather than replaced, a tradesman's economy; his hands are a cellarman's, broad and scarred across the knuckles from the casks; and he has looked at his watch four times without reading it, a man who knows the hour and would rather not.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the victualler",
+      "the publican",
+      "the victualler's daughter",
+      "the pillar box"
+    ],
+    "voices": {
+      "holmes": "His coat is good cloth, kept rather than replaced: a tradesman's economy. His hands are a cellarman's, broad, and scarred across the knuckles from the casks. And he has looked at his watch four times since I began and put it away without reading it: a man who knows the hour perfectly well and would rather not."
+    }
+  },
+  {
+    "id": "holmes_method_practice",
+    "statement": "The dust on a boot is observation, which Watson might have named himself; that the man walked from Hampstead is inference, built from the dust, and it wants practice before it wants confidence.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "observation",
+      "inference",
+      "the difference"
+    ],
+    "voices": {
+      "holmes": "The dust on a boot is what the eye records: that is observation, and you might have named it yourself. That the man walked from Hampstead is what the mind builds from the dust: that is inference, and it wants practice before it wants confidence."
+    }
+  },
+  {
+    "id": "holmes_the_wager",
+    "statement": "Holmes's wager with Watson: if Watson reads both strangers correctly, Holmes will not touch the violin before midnight; if Watson fails, Watson reads Holmes's monograph on a hundred and forty tobacco ashes, plates and all. Holmes holds him to his first answer.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the wager",
+      "the bet",
+      "the stakes"
+    ],
+    "voices": {
+      "holmes": "Read them both and the violin waits until midnight. Fail, and you read my monograph, plates and all."
+    }
+  },
+  {
+    "id": "watson_reading_soldier",
+    "statement": "Watson's reading of the old fellow by the cab rank, given to Holmes as his answer in the wager.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the old fellow",
+      "the soldier",
+      "the man by the cab rank"
+    ],
+    "answer": "A former soldier: an old army man, long out of the service.",
+    "question": "What is the old fellow by the cab rank, and what has he been?"
+  },
+  {
+    "id": "watson_reading_clergyman",
+    "statement": "Watson's reading of the clergyman across the street, given to Holmes as his answer in the wager.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the clergyman",
+      "the curate",
+      "the man outside the chemist's"
+    ],
+    "answer": "Not a clergyman at all: an actor in costume.",
+    "question": "What is the clergyman across the street, and what has he been about?"
+  },
+  {
+    "id": "holmes_soldier_reading",
+    "statement": "The old fellow by the cab rank, as Holmes read him: about sixty, an infantryman by his stance, Indian service long ago, an old fracture of the left thigh set in a hurry and healed short, a sergeant long out of the army and still standing like one.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the old soldier",
+      "his leg",
+      "the ribbon"
+    ],
+    "voices": {
+      "holmes": "Infantry; India, and long ago; the left thigh healed short; a sergeant."
+    }
+  },
+  {
+    "id": "holmes_soldier_grandchild",
+    "statement": "The old soldier is waiting for a grandchild: his eyes go along the crowd low down, never at the faces, and he has put on his best coat, in August, for somebody.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the grandchild",
+      "where his eyes go",
+      "his best coat"
+    ],
+    "voices": {
+      "holmes": "Look where his eyes go, Watson: low along the crowd, never at the faces. He is not looking for a man. And he has put on his best coat, in August, for somebody."
+    }
+  },
+  {
+    "id": "soldier_put_right",
+    "statement": "Watson misread the old fellow; Holmes put him right: an old soldier, infantry, India long ago, the left thigh healed short.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "where i went wrong"
+    ],
+    "voices": {
+      "holmes": "No, Watson. An old soldier: infantry, India long ago, the left thigh healed short."
+    }
+  },
+  {
+    "id": "holmes_actor_reading",
+    "statement": "The clergyman across the street is an actor in costume: greasepaint not quite wiped from the hairline, and a part in a paper wrapper that he is still getting by heart.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the clergyman in costume",
+      "the actor",
+      "greasepaint",
+      "his part",
+      "the paint on his face",
+      "the play in his hand"
+    ],
+    "voices": {
+      "holmes": "An actor, Watson, in his costume: greasepaint not quite wiped from the hairline, and a part he is still getting by heart."
+    }
+  },
+  {
+    "id": "actor_found_through_glass",
+    "statement": "Watson read the actor correctly before Holmes said a word. Holmes conceded it.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the point you conceded"
+    ],
+    "voices": {
+      "holmes": "You have it exactly, and before I said a word."
+    }
+  },
+  {
+    "id": "actor_shown_through_glass",
+    "statement": "Watson misread the clergyman; Holmes made him look again, and he saw the greasepaint and the play. A point to Holmes.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "the point you won"
+    ],
+    "voices": {
+      "holmes": "You saw a black coat, Watson, and believed it."
+    }
+  },
+  {
+    "id": "holmes_invisible_in_a_crowd",
+    "statement": "We see what asks to be seen. A man who asks nothing of anybody might pass under the window every evening for a year and never once be looked at.",
+    "knownBy": [],
+    "visibleFromAct": 0,
+    "topics": [
+      "being noticed",
+      "what asks to be seen"
+    ],
+    "voices": {
+      "holmes": "We see what asks to be seen."
+    }
+  }
+]

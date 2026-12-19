@@ -8,7 +8,7 @@ import { Story } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
 import { buildNarrationContext, initialState, resolveTurn, tick } from '../packages/engine';
 import { fixedRng } from '../packages/engine/rng';
-import { gateNarration } from '../packages/ai/gate';
+import { gateNarration, ParagraphStream, paragraphed, withoutShown } from '../packages/ai/gate';
 
 const raw = loadStoryDir(join('packages', 'schema', 'fixtures', 'toy')) as Record<string, unknown>;
 raw.narrator = { name: 'Inspector Marsh', aliases: ['the inspector'], voice: ['first person, past tense'] };
@@ -70,5 +70,58 @@ check(verdict('Fine.', [{ key: 'clock_grain', subject: 'hall_clock', text: 'The 
 check(!verdict('It had been ten days since the light failed.').ok, 'a spelled number is matched whole: "ten" is not earned by a context word that contains it',
   JSON.stringify(verdict('It had been ten days since the light failed.')));
 
+// A line shown word for word after the prose must not be told twice (seen live: the lamplighter).
+{
+  const LAMP = 'Across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time.';
+  const prose = 'I reached for the monograph upon the shelf. As I turned the leaves, across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time.\n\n"Well?" said Holmes.';
+  const out = withoutShown(prose, [LAMP]);
+  check(out === 'I reached for the monograph upon the shelf.\n\n"Well?" said Holmes.', 'a sentence restating a shown line is dropped, the paragraphs kept', JSON.stringify(out));
+  check(withoutShown('The lamps were lit across the street.', [LAMP]) === 'The lamps were lit across the street.', 'a short shared phrase is not an echo');
+  check(withoutShown(LAMP, [LAMP]) === LAMP, 'prose that is nothing but the echo is kept rather than emptied');
+  check(withoutShown(prose, []) === prose, 'no shown lines, no change');
+  const L = 'The lamplighter came along the far pavement with his pole.';
+  const mr = withoutShown('Mr. Kemp watched the street from the step. Mr. Kemp saw the lamplighter came along the far pavement with his pole.', [L]);
+  check(mr === 'Mr. Kemp watched the street from the step.', 'an abbreviation is not a sentence end: no stray "Mr." is left', JSON.stringify(mr));
+  const q = withoutShown('"I saw him. The lamplighter came along the far pavement with his pole," she said. Holmes nodded.', [L]);
+  check(q === 'Holmes nodded.', 'a quotation and its attribution go together, never leaving a quote unclosed', JSON.stringify(q));
+  const it = withoutShown('I rose. *The lamplighter came along the far pavement with his pole.* Holmes took the letter from the drawer.', [L]);
+  check(it === 'I rose. Holmes took the letter from the drawer.', 'an italic sentence end is a sentence end', JSON.stringify(it));
+  const stock = 'On the other side of the room Holmes produced the letter from the drawer and laid it open.';
+  check(withoutShown(stock, ['On the other side of the road a dog barked twice.']) === stock, 'a stock phrase shared with a shown line is not an echo: it covers too little of the sentence');
+  const voiced = '"The lamp was lit at nine and not a minute after," said the housekeeper.';
+  check(withoutShown(voiced, ['She had said the lamp was lit at nine and not a minute after, and I believed her.'], ['The lamp was lit at nine and not a minute after.']) === voiced,
+    'a line the narrator was given to say (a beat, a Fact\'s voice) is not an echo, even when a thought repeats it');
+  const spaced = 'One line.\nAnother line.';
+  check(withoutShown(spaced, [L]) === spaced, 'nothing echoes: the prose is returned exactly, spacing and all');
+}
+
+// ── Paragraphs ───────────────────────────────────────────────────────────────
+{
+  // Two paragraphs a narrator wrote on the preview, each a single block.
+  const opening = 'It had been a close and airless bank holiday, the sort of day that empties London of everyone who can afford to be emptied and leaves the rest of us to sit in our shirtsleeves and resent them. Both windows of our sitting room at 221B Baker Street stood open to the street. The holiday came up off the pavement in barrel-organs, a brass band somewhere off, and under it the murmur of a hundred thousand people with nothing to do, while the chemistry bench under the far window remained blackened and stinking from Holmes\'s afternoon experiment. He stood at the open window with his little opera glass at his eye, looking down into the crowd, and had not yet said a word.';
+  const split = paragraphed(opening).split('\n\n');
+  check(split.length === 2 && split[0].endsWith('open to the street.') && split[1].startsWith('The holiday came up'),
+    'a paragraph that has reached 50 words breaks before its next sentence', JSON.stringify(split));
+  const speech = 'The open window looked down on Baker Street, packed with the holiday from kerb to kerb. Holmes spoke without turning from the window, his voice level in the dusk. “The licensed victualler by the pillar box has kept his daughter out an hour past the time her mother allowed, and will be made to pay for it.” He continued without a pause, gesturing toward the thoroughfare below. “The man under the lamp walked in from Hampstead to save the fare. I observe that his boots are white to the ankle. I infer that he walked.” He lowered the little opera glass and set it on the mantel, adding, “You will note the difference between those two things, Watson.”';
+  const parts = paragraphed(speech).split('\n\n');
+  check(parts.length === 3 && parts[0].endsWith('pay for it.”') && parts[1].startsWith('He continued') && parts[1].endsWith('he walked.”') && parts[2].startsWith('He lowered'),
+    'when speech ends and the prose moves on, a new paragraph; each speech keeps the line that leads into it', JSON.stringify(parts));
+  const short = '“Admirable,” said Holmes. He lit his pipe.';
+  check(paragraphed(short) === short, 'an attribution after the speech is not a new paragraph, nor is a short paragraph split');
+  check(paragraphed(`${speech}\n\n${short}`).split('\n\n').length === 4 && paragraphed(paragraphed(speech)) === paragraphed(speech), 'existing paragraphs are kept, and it settles: applied twice, nothing more changes');
+  check(paragraphed('') === '', 'empty prose stays empty');
+  const runOn = 'Holmes leaned back. "The first point is the boots. They are white to the ankle.\n\n"The second point is the hat. It is new. It is cheap. It was bought today." He smiled. I rose. I went out. I came back.';
+  check(paragraphed(runOn).split('\n\n').length === 3 && paragraphed(runOn).includes('bought today."\n\nHe smiled.'),
+    'speech running on into a new paragraph, its quote left open, does not hold the quote open for the rest', JSON.stringify(paragraphed(runOn)));
+  // Streamed: each break is decided as the sentence before it ends, so the stream shows the final paragraphs as it goes.
+  const whole = `  ${opening}\n\n${speech} ${short}\n\n“Yes.” “No,” said I.  `;
+  const streamed = (size: number) => { const p = new ParagraphStream(); let out = ''; for (let i = 0; i < whole.length; i += size) out += p.push(whole.slice(i, i + size)); return out + p.end(); };
+  check([1, 2, 3, 7, 13, 50, whole.length].every(n => streamed(n) === paragraphed(whole)), 'streamed in chunks of any size, the paragraphs are the final ones', JSON.stringify([streamed(3), paragraphed(whole)]));
+  const live = new ParagraphStream();
+  const first = live.push('He rose. “Come, Watson.”');
+  check(!first.includes('\n') && live.push(' He took his hat.') === '\n\nHe took his hat.' && live.end() === '', 'a break is sent as soon as the next sentence begins, never later', JSON.stringify(first));
+}
+
 console.log(`\n${fails === 0 ? 'OK' : `${fails} FAILURE(S)`}`);
+
 process.exit(fails === 0 ? 0 : 1);

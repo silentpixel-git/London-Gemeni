@@ -38,7 +38,7 @@ When evaluating any new feature, ask: *does this belong in the engine (determini
 ### Player experience principles
 
 **Principle 1 — Momentum with resistance**
-A main puzzle should slow the player down for minutes, not sessions. Companion hints (Holmes, in Whitechapel) arrive readily and escalate — nudge, stronger nudge, near-solution — so nobody is permanently stuck. The calibration target: *"I saw it myself just before Holmes said it."* Dead ends still feel like bugs; resistance feels like the game. Every gating puzzle ships with hint-ladder coverage (`hints.ts`) before it ships.
+A main puzzle should slow the player down for minutes, not sessions. Companion hints (Holmes, in Whitechapel) arrive readily and escalate — nudge, stronger nudge, near-solution — so nobody is permanently stuck. The calibration target: *"I saw it myself just before Holmes said it."* Dead ends still feel like bugs; resistance feels like the game. Every gating puzzle ships with hint-ladder coverage (the Story's `hints.json`, first match wins, most specific first) before it ships.
 
 **Principle 2 — Trust the player**
 Do not over-explain. The narrator does not say "you need to examine 5 objects before you can deduce." The game reveals its systems through play. Players who pay attention should feel smart; players who don't should still progress.
@@ -71,6 +71,8 @@ When a new mechanic is proposed, check:
 **Feedback text**: All player-facing text (blocked action messages, help, UI labels) should be in the narrator's voice or period-appropriate neutral text. Never system voice: no "ERROR", no "INVALID INPUT", no "ACTION UNAVAILABLE."
 
 **Journal**: The journal is the narrator's private record, not a game tracker. Entries should read like notes a careful observer would make, not like achievement unlocks.
+
+**Typography**: Playfair Display (`font-serif`) is for real headings only: the title lockup, modal mastheads, panel and section headings, the location heading. Everything else is Lato (`font-sans`, the default): names in lists, clue summaries, quotes, document text, signatures, status and loading lines, and prose, including its blockquotes. A name inside a list is a label, not a heading; give it weight (`font-bold`), not the display face. Mixing the two faces within one level of the hierarchy reads as noise.
 
 **Clock**: The in-game clock is canonical and immersive. It advances with investigation progress, not real time. Visible but not prominent — a detail for attentive players, not a pressure mechanic.
 

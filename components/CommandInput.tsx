@@ -9,8 +9,8 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Send, Eye, Search, Glasses, Compass, Brain, Microscope, type LucideIcon } from 'lucide-react';
-import { GameHistoryItem } from '../types';
+import { Send, Lightbulb, Eye, Search, Glasses, Compass, Brain, Microscope, type LucideIcon } from 'lucide-react';
+import type { FeedItem } from '../packages/schema/view.js';
 import { zoomFade } from './motionTokens';
 import { Tooltip } from './Tooltip';
 
@@ -43,7 +43,7 @@ const PROMPTS_MOBILE = [
 interface CommandInputProps {
   isLoading: boolean;
   isGameOver: boolean;
-  history: GameHistoryItem[];
+  history: FeedItem[];
   onAction: (userAction: string) => Promise<void>;
   /** Lets the feed keep typed text clear of the dock (chips + input). */
   dockRef?: React.Ref<HTMLDivElement>;
@@ -51,6 +51,8 @@ interface CommandInputProps {
   prefill?: { text: string; nonce: number } | null;
   /** "Try" chips — each sends its command when clicked. Empty hides the row. */
   suggestions?: string[];
+  /** Asks for a hint; absent when the Story has none to give now, which hides the button. */
+  onHint?: () => Promise<void>;
 }
 
 export const CommandInput: React.FC<CommandInputProps> = ({
@@ -61,6 +63,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
   dockRef,
   prefill,
   suggestions = [],
+  onHint,
 }) => {
   const reducedMotion = useReducedMotion();
   const [input, setInput] = useState('');
@@ -99,18 +102,15 @@ export const CommandInput: React.FC<CommandInputProps> = ({
     await onAction(value);
   };
 
-  const isStreaming =
-    isLoading &&
-    history.length > 0 &&
-    history[history.length - 1].role === 'assistant' &&
-    history[history.length - 1].text === '';
+  const last = history.at(-1);
+  const isStreaming = isLoading && last?.kind === 'prose' && last.text === '';
 
   return (
     <div
       className="absolute bottom-0 inset-x-0 z-[4] pointer-events-none px-4 pt-10 pb-[calc(16px+env(safe-area-inset-bottom,0px))] desk:px-16 desk:pt-12 desk:pb-[calc(24px+env(safe-area-inset-bottom,0px))]"
       style={{ background: 'linear-gradient(to top, rgb(var(--lb-bg)) 72%, rgb(var(--lb-bg) / 0))' }}
     >
-      <div ref={dockRef} data-flip className="max-w-3xl mx-auto flex flex-col gap-2.5 pointer-events-auto">
+      <div ref={dockRef} data-flip className="max-w-[684px] mx-auto flex flex-col gap-2.5 pointer-events-auto">
       {/* "Try" — things here not yet tried; a click sends the command. */}
       {suggestions.length > 0 && !isLoading && (
         <div className="flex flex-wrap items-center gap-2">
@@ -137,7 +137,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
             {reducedMotion ? (
               <>
                 <loadingVariant.icon size={14} className="shrink-0" />
-                <span className="text-sm italic font-serif">{loadingVariant.text}</span>
+                <span className="text-sm italic">{loadingVariant.text}</span>
               </>
             ) : (
               // All messages render stacked; the lb-rot-* CSS loop shows one
@@ -151,7 +151,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
                     style={{ '--lb-slot': `${((k - loadingStart + LOADING_VARIANTS.length) % LOADING_VARIANTS.length) * 3.1}s` } as React.CSSProperties}
                   >
                     <Icon size={14} className="lb-rot-icon shrink-0" />
-                    <span className="text-sm italic font-serif lb-ink-mask lb-rot-txt">{text}</span>
+                    <span className="text-sm italic lb-ink-mask lb-rot-txt">{text}</span>
                   </span>
                 ))}
               </span>
@@ -160,7 +160,8 @@ export const CommandInput: React.FC<CommandInputProps> = ({
         )}
         </AnimatePresence>
 
-        <div className="relative flex items-center">
+        <div className="flex items-center gap-2">
+        <div className="relative flex-1 flex items-center">
           <input
             ref={inputRef}
             type="text"
@@ -185,6 +186,20 @@ export const CommandInput: React.FC<CommandInputProps> = ({
               </button>
             </Tooltip>
           </div>
+        </div>
+        {onHint && (
+          <Tooltip label="Gather your thoughts" side="top">
+            <button
+              type="button"
+              onClick={() => { void onHint(); }}
+              disabled={isLoading}
+              aria-label="Gather your thoughts"
+              className="flex-none w-12 h-12 grid place-items-center rounded-full border border-lb-border bg-lb-paper text-lb-accent-ink hover:border-lb-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lb-accent pressable pressable-icon disabled:opacity-50"
+            >
+              <Lightbulb size={20} />
+            </button>
+          </Tooltip>
+        )}
         </div>
       </form>
       </div>

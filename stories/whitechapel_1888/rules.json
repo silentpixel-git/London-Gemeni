@@ -1,0 +1,1110 @@
+[
+  {
+    "id": "evening_ends_on_action",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "read",
+        "take",
+        "drop",
+        "open",
+        "close",
+        "use",
+        "combine",
+        "show",
+        "give",
+        "talk",
+        "move"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "closing_heard"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "evening_over"
+      }
+    ]
+  },
+  {
+    "id": "evening_ends_on_tick",
+    "trigger": {
+      "kind": "tick"
+    },
+    "when": {
+      "flagsAll": [
+        "closing_heard"
+      ],
+      "flagsNone": [
+        "evening_over"
+      ]
+    },
+    "once": true,
+    "weight": 1,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "evening_over"
+      }
+    ]
+  },
+  {
+    "id": "closing",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "take",
+        "drop",
+        "open",
+        "close",
+        "use",
+        "combine",
+        "show",
+        "give",
+        "talk",
+        "move"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "soldier_read",
+        "clergyman_read"
+      ],
+      "personsPresent": [
+        "holmes"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "beats": [
+          "The light was going, and Holmes had gone back to the window.",
+          "\"You did very well, Watson. Better than you know.\"",
+          "He asked me to describe any one of the some hundreds who had passed under the window since I began, one he had not pointed out. I could not: not one face.",
+          "\"Nor could I. Nor could any constable on any beat in London. We see what asks to be seen. A man who asks nothing of anybody, who dresses as the street dresses and walks as the street walks, might pass under this window every evening for a year and never once be looked at.\""
+        ]
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_invisible_in_a_crowd",
+        "from": "holmes"
+      },
+      {
+        "kind": "setFlag",
+        "flag": "closing_heard"
+      }
+    ]
+  },
+  {
+    "id": "soldier_verdict_right",
+    "trigger": {
+      "kind": "disclosed",
+      "fact": "watson_reading_soldier",
+      "from": "player",
+      "to": "holmes",
+      "agrees": true
+    },
+    "when": {
+      "personsPresent": [
+        "holmes"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "I gave Holmes my reading of the old fellow.",
+          "\"Admirable,\" said Holmes. \"Heels together and chin up: the drill-yard never leaves a man. A skin that has had a hotter sun than ours, and long ago; the ribbon has gone the colour of the coat. And that leg is an old fracture of the thigh, set in a hurry and healed short. Infantry, I should say, and India, and a sergeant by the way he still stands.\"",
+          "He watched the man a moment longer. \"And he is waiting for a grandchild. One to you, Watson.\""
+        ]
+      },
+      {
+        "kind": "grantFact",
+        "person": "holmes",
+        "fact": "holmes_soldier_reading"
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_soldier_grandchild",
+        "from": "holmes",
+        "silent": true
+      },
+      {
+        "kind": "setFlag",
+        "flag": "soldier_read"
+      },
+      {
+        "kind": "setFlag",
+        "flag": "soldier_right"
+      }
+    ]
+  },
+  {
+    "id": "soldier_verdict_wrong",
+    "trigger": {
+      "kind": "disclosed",
+      "fact": "watson_reading_soldier",
+      "from": "player",
+      "to": "holmes",
+      "agrees": false
+    },
+    "when": {
+      "personsPresent": [
+        "holmes"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "I gave Holmes my reading of the old fellow.",
+          "Holmes shook his head. \"Look at him again, Watson. Heels together, chin up, and a ribbon on his coat gone the colour of the cloth. That left leg was broken in the service and set in a hurry. An old soldier: infantry, India, long ago.\"",
+          "\"One to me.\""
+        ]
+      },
+      {
+        "kind": "grantFact",
+        "person": "holmes",
+        "fact": "holmes_soldier_reading"
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "soldier_put_right",
+        "from": "holmes",
+        "silent": true
+      },
+      {
+        "kind": "setFlag",
+        "flag": "soldier_read"
+      }
+    ]
+  },
+  {
+    "id": "clergyman_verdict_right",
+    "trigger": {
+      "kind": "disclosed",
+      "fact": "watson_reading_clergyman",
+      "from": "player",
+      "to": "holmes",
+      "agrees": true
+    },
+    "when": {
+      "personsPresent": [
+        "holmes"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "I gave Holmes my reading of the clergyman.",
+          "Holmes looked at me for so long that I began to fear some fresh error. \"Greasepaint at the hairline, not quite wiped away,\" he said at last, \"and a part in a paper wrapper, got by heart on a street corner. An actor, and you had him before I said a word.\"",
+          "He sat down rather heavily in his chair. \"I begin to think I shall have to find another occupation.\""
+        ]
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_actor_reading",
+        "from": "holmes",
+        "silent": true
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "actor_found_through_glass",
+        "from": "holmes",
+        "silent": true
+      },
+      {
+        "kind": "setFlag",
+        "flag": "clergyman_read"
+      },
+      {
+        "kind": "setFlag",
+        "flag": "clergyman_right"
+      }
+    ]
+  },
+  {
+    "id": "wager_won_on_soldier",
+    "trigger": {
+      "kind": "flag",
+      "flag": "soldier_right"
+    },
+    "when": {
+      "flagsAll": [
+        "clergyman_right"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "wager_won"
+      }
+    ]
+  },
+  {
+    "id": "wager_won_on_clergyman",
+    "trigger": {
+      "kind": "flag",
+      "flag": "clergyman_right"
+    },
+    "when": {
+      "flagsAll": [
+        "soldier_right"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "wager_won"
+      }
+    ]
+  },
+  {
+    "id": "clergyman_verdict_wrong",
+    "trigger": {
+      "kind": "disclosed",
+      "fact": "watson_reading_clergyman",
+      "from": "player",
+      "to": "holmes",
+      "agrees": false
+    },
+    "when": {
+      "personsPresent": [
+        "holmes"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "I gave Holmes my reading of the clergyman.",
+          "\"Ah,\" said Holmes, very gently. \"Look again, through the glass. Not at his coat: at the line of his hair beside the ear, and at the book.\"",
+          "I looked, and saw the paint left at his hairline and the play in his hand. Holmes took the glass back to the mantel.",
+          "\"An actor, Watson, in his costume, getting his part by heart. You saw a black coat, and believed it. One to me.\""
+        ]
+      },
+      {
+        "kind": "moveObject",
+        "object": "opera_glass",
+        "placement": {
+          "kind": "location",
+          "location": "baker_street"
+        }
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_actor_reading",
+        "from": "holmes",
+        "silent": true
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "actor_shown_through_glass",
+        "from": "holmes",
+        "silent": true
+      },
+      {
+        "kind": "setFlag",
+        "flag": "clergyman_read"
+      }
+    ]
+  },
+  {
+    "id": "soldier_described",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_soldier"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "The old fellow at the kerb by the cab rank, just under the window: about sixty, in a decent coat too heavy for August; heels together, chin up; a stick in his right hand that he leans on more than he would wish.",
+          "When he moves to let a perambulator by, the left leg swings stiff from the hip and comes down a little short, the knee hardly bending. His skin has gone to old leather under some hotter sun than ours, long ago, and his eyes go along the crowd low down, never at the faces."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "soldier_examined_with_glass",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_soldier"
+      ]
+    },
+    "when": {
+      "hasItems": [
+        "opera_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "Through the glass, a faded campaign ribbon showed on the old fellow's coat, worn so long it had gone the colour of the cloth."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_described",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_clergyman"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "The clergyman across the street outside the chemist's: a long black coat and a white tie; the coat shiny at the seams, the cuffs turned, a good hat gone to the bad.",
+          "He holds a small book open, his lips moving, and now and then looks up over the heads of the crowd as a man repeating something to himself. His face is half-lost under the brim of his hat in the failing light."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_glass_again",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "use",
+        "combine"
+      ],
+      "target": [
+        "opera_glass",
+        "street_clergyman"
+      ],
+      "secondary": [
+        "opera_glass",
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "clergyman_seen_through_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "giveItem",
+        "object": "opera_glass"
+      },
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "Through Holmes's opera glass I looked across the street at the clergyman.",
+          "His face had been wiped in a hurry and not quite clean: along his hairline, beside the ear, the cloth had missed a line of colour, laid on, not his own, and too even to be dirt.",
+          "And the book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "glass_on_clergyman",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "use",
+        "combine"
+      ],
+      "target": [
+        "opera_glass",
+        "street_clergyman"
+      ],
+      "secondary": [
+        "opera_glass",
+        "street_clergyman"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "clergyman_seen_through_glass"
+      }
+    ]
+  },
+  {
+    "id": "clergyman_examined_glass_again",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "hasItems": [
+        "opera_glass"
+      ],
+      "flagsAll": [
+        "clergyman_seen_through_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "Through Holmes's opera glass I looked across the street at the clergyman.",
+          "His face had been wiped in a hurry and not quite clean: along his hairline, beside the ear, the cloth had missed a line of colour, laid on, not his own, and too even to be dirt.",
+          "And the book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_read_through_glass",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "read"
+      ],
+      "target": [
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "hasItems": [
+        "opera_glass"
+      ],
+      "flagsAll": [
+        "clergyman_seen_through_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "Even through the glass I could not make out the words, only the shape of them: a name in capitals, a few lines of speech, another name."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_examined_with_glass",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "read"
+      ],
+      "target": [
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "hasItems": [
+        "opera_glass"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "clergyman_seen_through_glass"
+      }
+    ]
+  },
+  {
+    "id": "clergyman_through_glass",
+    "trigger": {
+      "kind": "flag",
+      "flag": "clergyman_seen_through_glass"
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "giveItem",
+        "object": "opera_glass"
+      },
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "Through Holmes's opera glass I looked across the street at the clergyman.",
+          "His face had been wiped in a hurry and not quite clean: along his hairline, beside the ear, the cloth had missed a line of colour, laid on, not his own, and too even to be dirt.",
+          "And the book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_read_by_eye",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "read"
+      ],
+      "target": [
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "flagsNone": [
+        "clergyman_seen_through_glass"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "beats": [
+          "At that distance, in that light, I could not make out a line of it."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clergyman_examined_by_eye",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "street_clergyman"
+      ]
+    },
+    "when": {
+      "flagsNone": [
+        "clergyman_seen_through_glass",
+        "clergyman_read"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "To the naked eye, from there, there was nothing more to be made of him. I thought of Holmes's opera glass."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "glass_on_soldier",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "use",
+        "combine"
+      ],
+      "target": [
+        "opera_glass",
+        "street_soldier"
+      ],
+      "secondary": [
+        "opera_glass",
+        "street_soldier"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "giveItem",
+        "object": "opera_glass"
+      },
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "Through the glass, a faded campaign ribbon showed on the old fellow's coat, worn so long it had gone the colour of the cloth."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "glass_on_crowd",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "use",
+        "combine"
+      ],
+      "target": [
+        "opera_glass",
+        "crowd"
+      ],
+      "secondary": [
+        "opera_glass",
+        "crowd"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "giveItem",
+        "object": "opera_glass"
+      },
+      {
+        "kind": "playBeat",
+        "beats": [
+          "The glass brought the street up close: straw hats, a child on a man's shoulders, a sailor arguing with a cabman."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "glass_on_window",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "use",
+        "combine"
+      ],
+      "target": [
+        "opera_glass",
+        "open_window"
+      ],
+      "secondary": [
+        "opera_glass",
+        "open_window"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "giveItem",
+        "object": "opera_glass"
+      },
+      {
+        "kind": "playBeat",
+        "beats": [
+          "Through the glass the far side of Baker Street jumped forward: the chemist's window, a lamp-post, a dog asleep in a doorway."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "glass_returned",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "give"
+      ],
+      "target": [
+        "opera_glass"
+      ],
+      "person": [
+        "holmes"
+      ]
+    },
+    "when": {
+      "personsPresent": [
+        "holmes"
+      ],
+      "flagsNone": [
+        "evening_over"
+      ]
+    },
+    "once": false,
+    "effects": [
+      {
+        "kind": "moveObject",
+        "object": "opera_glass",
+        "placement": {
+          "kind": "location",
+          "location": "baker_street"
+        }
+      },
+      {
+        "kind": "playBeat",
+        "beats": [
+          "Holmes set it back on the mantel without looking at it. \"You may want it yet.\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wager_on_exchange",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "read",
+        "take",
+        "drop",
+        "open",
+        "close",
+        "use",
+        "combine",
+        "show",
+        "give",
+        "talk",
+        "ask",
+        "deduce",
+        "move"
+      ]
+    },
+    "when": {
+      "flagsAll": [
+        "demonstration_given"
+      ],
+      "flagsNone": [
+        "wager_offered"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "wager_offered"
+      }
+    ]
+  },
+  {
+    "id": "wager",
+    "trigger": {
+      "kind": "flag",
+      "flag": "wager_offered"
+    },
+    "when": {
+      "personsPresent": [
+        "holmes"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "scene",
+        "beats": [
+          "When he had done, I called it a very good parlour trick. Holmes turned from the window with a look I had learned, in seven years, to distrust.",
+          "\"Very well,\" he said. \"A wager. Two people in the street below.\" He pointed them out: the old fellow on the kerb by the cab rank, just under the window, and the clergyman across the street outside the chemist's, his face half-lost under the brim of his hat.",
+          "\"Tell me what each of them is, and what he has been. Read them both correctly, and I give you my word that I shall not touch the violin before midnight. Fail, and you shall read my monograph upon the ashes of the various tobaccos, all hundred and forty varieties of it, and you shall not skip the plates. Tell me when you have one of them; I shall hold you to your first answer. Take your time. I have nothing whatever else to do.\""
+        ]
+      },
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "The violin silent until midnight was a prize worth having. The forfeit did not bear thinking about."
+        ]
+      },
+      {
+        "kind": "revealObject",
+        "object": "street_soldier"
+      },
+      {
+        "kind": "revealObject",
+        "object": "street_clergyman"
+      },
+      {
+        "kind": "setDisposition",
+        "person": "holmes",
+        "disposition": "warm"
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_the_wager",
+        "from": "holmes",
+        "silent": true
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "watson_reading_soldier",
+        "silent": true
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "watson_reading_clergyman",
+        "silent": true
+      }
+    ]
+  },
+  {
+    "id": "monograph_before_wager",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "read"
+      ],
+      "target": [
+        "tobacco_monograph"
+      ]
+    },
+    "when": {
+      "flagsNone": [
+        "wager_offered"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "I had opened it once, on a wet Sunday, and never got past the first page."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "monograph_after_wager",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine"
+      ],
+      "target": [
+        "tobacco_monograph"
+      ]
+    },
+    "when": {
+      "flagsNone": [
+        "closing_heard"
+      ],
+      "factsKnown": [
+        "holmes_the_wager"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "thought",
+        "beats": [
+          "I had opened it once, on a wet Sunday, and never got past the first page. I had no intention of touching it again unless the terms of a wager obliged me to."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lamplighter",
+    "trigger": {
+      "kind": "clock",
+      "atMinutes": 1185,
+      "act": [
+        0
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "as": "world",
+        "beats": [
+          "Across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time."
+        ]
+      },
+      {
+        "kind": "cue",
+        "sound": "lamplighter"
+      }
+    ]
+  },
+  {
+    "id": "holmes_turns_on_action",
+    "trigger": {
+      "kind": "action",
+      "verb": [
+        "examine",
+        "read",
+        "take",
+        "drop",
+        "open",
+        "close",
+        "use",
+        "combine",
+        "show",
+        "give",
+        "talk",
+        "ask",
+        "deduce",
+        "move"
+      ]
+    },
+    "when": {
+      "flagsNone": [
+        "demonstration_given"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "setFlag",
+        "flag": "demonstration_given"
+      }
+    ]
+  },
+  {
+    "id": "demonstration",
+    "trigger": {
+      "kind": "flag",
+      "flag": "demonstration_given"
+    },
+    "when": {
+      "personsPresent": [
+        "holmes"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "moveObject",
+        "object": "opera_glass",
+        "placement": {
+          "kind": "location",
+          "location": "baker_street"
+        }
+      },
+      {
+        "kind": "cue",
+        "sound": "glass_down"
+      },
+      {
+        "kind": "playBeat",
+        "beats": [
+          "Holmes spoke without turning from the window.",
+          "He read the street below for me: the licensed victualler and his daughter by the pillar box, and the man under the lamp.",
+          "He lowered the little opera glass and set it on the mantel."
+        ]
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_victualler",
+        "from": "holmes"
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_heath_road_dust",
+        "from": "holmes"
+      },
+      {
+        "kind": "grantFact",
+        "person": "player",
+        "fact": "holmes_observation_vs_inference",
+        "from": "holmes"
+      },
+      {
+        "kind": "grantFact",
+        "person": "holmes",
+        "fact": "holmes_victualler_reasoning"
+      },
+      {
+        "kind": "grantFact",
+        "person": "holmes",
+        "fact": "holmes_heath_road_reasoning"
+      },
+      {
+        "kind": "grantFact",
+        "person": "holmes",
+        "fact": "holmes_method_practice"
+      }
+    ]
+  },
+  {
+    "id": "coda_won",
+    "trigger": {
+      "kind": "flag",
+      "flag": "evening_over"
+    },
+    "when": {
+      "flagsAll": [
+        "wager_won"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "playBeat",
+        "beats": [
+          "Holmes took up the violin from its case, looked at it, and put it down again; and he kept his word until midnight, with the windows open on the street below."
+        ]
+      },
+      {
+        "kind": "endGame",
+        "ending": "prologue_end"
+      }
+    ]
+  },
+  {
+    "id": "coda_lost",
+    "trigger": {
+      "kind": "flag",
+      "flag": "evening_over"
+    },
+    "when": {
+      "flagsNone": [
+        "wager_won"
+      ]
+    },
+    "once": true,
+    "effects": [
+      {
+        "kind": "cue",
+        "sound": "pages_riffle"
+      },
+      {
+        "kind": "playBeat",
+        "beats": [
+          "Holmes took down his monograph on a hundred and forty tobaccos and laid it in my lap with great tenderness, and I read it, plates and all, with the windows open on the street, until it was quiet. It was the first time I had got past the first page."
+        ]
+      },
+      {
+        "kind": "endGame",
+        "ending": "prologue_end"
+      }
+    ]
+  }
+]

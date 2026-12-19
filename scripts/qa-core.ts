@@ -8,12 +8,15 @@
  * Run: npx tsx scripts/qa-core.ts     Exit 1 on any FAIL.
  */
 import { join } from 'node:path';
-import { Story, type EventPayload, type Selection } from '../packages/schema';
+import { Story, validateStory, type EventPayload, type Selection } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
-import { buildNarrationContext, candidates, fallbackProse, initialState, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
+import { buildNarrationContext, candidates, fallbackProse, personsPresent, shownCarries, initialState, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
 import { suggestionsFor } from '../services/viewFormat';
-import { confineSelection } from '../packages/ai/selection';
+import { confineSelection, fromSelector, repairSelectionReply, settleAnswer } from '../packages/ai/selection';
+import { buildSelectPrompt } from '../packages/ai/prompts';
+import type { Ai, Judgement } from '../packages/ai/types';
 import { fixedRng } from '../packages/engine/rng';
+import { prove } from '../packages/engine/prover';
 
 const story = Story.parse(loadStoryDir(join('packages', 'schema', 'fixtures', 'toy')));
 
@@ -116,10 +119,42 @@ section('open / take / examine / drop');
   check(has(es, e => e.kind === 'Opened'), 'open → Opened');
   check(fired(es, 'open_clock_knowing'), 'action rule with flag condition fires');
   check(candidates(story, s).objects.some(o => o.id === 'brass_key' && o.where === 'here'), 'key inside the open clock is now offered as here');
-  check(has(go('examine the key', { verb: 'examine', target: 'brass_key' }), e => e.kind === 'Examined'), 'examine → Examined');
+  const examined = go('examine the key', { verb: 'examine', target: 'brass_key' });
+  check(has(examined, e => e.kind === 'Examined'), 'examine → Examined');
+  // A Rule that shows the Object's own description on examine: the narrator is not handed it to tell as well.
+  const keyBeats = story.objects.find(o => o.id === 'brass_key')!.beats;
+  const shownCtx = buildNarrationContext(story, s, [...examined, { kind: 'BeatQueued', rule: 'any', beats: keyBeats, as: 'scene' }], 'compact');
+  check(keyBeats.length > 0 && keyBeats.every(b => shownCtx.shown.includes(b) && !shownCtx.beats.includes(b)) && buildNarrationContext(story, s, examined, 'compact').beats.includes(keyBeats[0]),
+    'a line shown word for word is not also a beat to tell; examined without the scene, the description is the narrator\'s');
+  // Such a turn is carried whole by what it shows: the narrator is not called to retell it.
+  const prior = s;
+  const scene: EventPayload = { kind: 'BeatQueued', rule: 'any', beats: keyBeats, as: 'scene' };
+  const noop: EventPayload = { kind: 'ObjectPlaced', object: 'brass_key', placement: prior.objects.brass_key.placement, hidden: false };
+  const moved: EventPayload = { kind: 'ObjectPlaced', object: 'brass_key', placement: { kind: 'inventory' }, hidden: false };
+  check(shownCarries(story, prior, [...examined, scene]) && shownCarries(story, prior, [...examined, scene, noop]),
+    'an examine whose description is shown word for word needs no narration (a placement that changes nothing is no news)');
+  check(!shownCarries(story, prior, examined) && !shownCarries(story, prior, [...examined, { ...scene, beats: keyBeats.slice(1) }]) && !shownCarries(story, prior, [scene]),
+    '…but without the scene, with only part of it, or with nothing examined, the narrator tells it');
+  check(!shownCarries(story, prior, [...examined, scene, moved]) && !shownCarries(story, prior, [...examined, scene, { kind: 'BeatQueued', rule: 'any', beats: ['A clock strikes.'] }]),
+    '…and anything else the turn did (a thing moved, a beat to tell) is still the narrator\'s');
+  {
+    // The examine's minutes carry the clock past a period boundary: the housekeeper's schedule takes her offstage
+    // with no PersonMoved. Someone leaving is the narrator's to tell, so the turn is not carried.
+    const late: State = { ...startInvestigation(story, 1).state, act: 1, location: 'garden', clock: 1378 };
+    const r = resolveTurn(story, late, { text: 'examine the rose', selection: { kind: 'intent', verb: 'examine', target: 'rose' } });
+    const roseScene: EventPayload = { kind: 'BeatQueued', rule: 'any', beats: story.objects.find(o => o.id === 'rose')!.beats, as: 'scene' };
+    const evs = [...r.events.slice(0, r.events.findIndex(e => e.kind === 'Examined') + 1), roseScene, ...r.events.slice(r.events.findIndex(e => e.kind === 'Examined') + 1)];
+    const present = (x: State) => personsPresent(story, x).join();
+    check(present(late) !== present(r.state) && !shownCarries(story, late, evs), 'an examine during which someone comes or goes on their schedule is still narrated', `${present(late)} → ${present(r.state)}`);
+  }
   check(has(go('take the key', { verb: 'take', target: 'brass_key' }), e => e.kind === 'Taken') && where('brass_key').kind === 'inventory', 'take → carried');
   check(has(go('drop the key', { verb: 'drop', target: 'brass_key' }), e => e.kind === 'Dropped') && where('brass_key').kind === 'location', 'drop → lies here');
+  const miss = () => resolveTurn(story, s, { text: 'polish the key on the moon', selection: { kind: 'none' } });
+  const held = buildNarrationContext(story, s, miss().events, 'compact').objectsVisible;
+  check(held.find(o => o.id === 'brass_key')?.carried === undefined && held.find(o => o.id === 'hall_clock')?.carried === undefined, 'an object lying here is not marked carried');
   go('take key', { verb: 'take', target: 'brass_key' });
+  const inHand = buildNarrationContext(story, s, miss().events, 'compact').objectsVisible;
+  check(inHand.find(o => o.id === 'brass_key')?.carried === true, 'the narration context marks what the player carries, so a miss cannot put it out of reach', JSON.stringify(inHand));
   check(has(go('close the clock', { verb: 'close', target: 'hall_clock' }), e => e.kind === 'Closed'), 'close → Closed');
   check(has(go('examine the housekeeper', { verb: 'examine', target: 'housekeeper' }), e => e.kind === 'Examined' && e.object === 'housekeeper'), 'a present person can be examined');
 }
@@ -213,7 +248,7 @@ section('clock rule');
   check(has(es, e => e.kind === 'TickResolved' && e.minutes === 30), 'wait is a 30-minute tick');
   go('wait', { verb: 'wait' }); go('wait', { verb: 'wait' }); go('wait', { verb: 'wait' }); go('wait', { verb: 'wait' }); // past 00:00
   check(fired(log.slice(-40), 'midnight_bells'), 'clock rule fired when the clock passed midnight');
-  check(has(log.slice(-40), e => e.kind === 'BeatQueued' && e.asQuote === true), 'its beat is a quote');
+  check(has(log.slice(-40), e => e.kind === 'BeatQueued' && e.as === 'world'), 'its beat is shown as a world event');
   check(present().length === 0, 'housekeeper offstage in late_night by schedule');
 }
 
@@ -366,6 +401,304 @@ section('the prose\'s world, on this Story');
   check(w.location !== 'study' && garden.beats.every(b => buildNarrationContext(story, letter.state, letter.events, 'full', 'study').beats.includes(b))
     && !garden.beats.some(b => buildNarrationContext(story, letter.state, letter.events, 'full', w.location).beats.includes(b)),
     'an act that brings the player somewhere new is narrated as an arrival there; begun in place, it is not');
+}
+
+// ── Telling and asking at the seam ───────────────────────────────────────────
+// A topic offered as "tell" (the player knows it, the person does not) is the player telling.
+// The selector says whether the line tells; a question about that subject is an ask with no topic.
+section('telling and asking');
+{
+  const knows = Story.parse({ ...story, facts: story.facts.map(f => (f.id === 'letter_confession' ? { ...f, knownBy: ['player'] } : f)) });
+  let w: State = startInvestigation(knows, 42).state;
+  const set = candidates(knows, w);
+  check(set.topics.some(t => t.person === 'housekeeper' && t.fact === 'letter_confession' && t.direction === 'tell'), 'the player\'s own Fact is offered to her as a tell topic');
+  const asked = confineSelection({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'letter_confession' }, set, 'what do you make of the letter?');
+  check(JSON.stringify(asked) === '{"kind":"intent","verb":"ask","person":"housekeeper"}', 'a question about a tell subject keeps no topic: it is an ask, not the player telling');
+  const told = confineSelection({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'letter_confession', telling: true }, set, 'tell her about the letter');
+  check(told.kind === 'intent' && told.topic === 'letter_confession', 'the same subject, told, keeps its topic');
+  const unnamed = confineSelection({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'letter_confession', telling: true }, set, 'it was the gardener who did it');
+  check(unnamed.kind === 'intent' && unnamed.topic === 'letter_confession', 'a told answer need not name its subject to count');
+  const accuseThing = confineSelection({ kind: 'intent', verb: 'deduce', facts: ['letter_confession'], person: 'mat' }, set, 'i accuse the mat');
+  check(accuseThing.kind === 'none', 'a deduction naming a thing as its suspect is no deduction: it could otherwise fire into an ending');
+  const offTopic = confineSelection({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'letter_confession', telling: true, agrees: false }, set, 'i am sure it will rain');
+  check(offTopic.kind === 'intent' && offTopic.topic === undefined, 'a telling line that shares no word with the subject or its answer does not use the answer up');
+  const leak = confineSelection({ kind: 'flavour', subject: 'the blackmail demand that names the gardener' }, set, 'look around the hall');
+  check(leak.kind === 'none', 'a flavour subject that would show the player a hidden answer becomes none');
+  const ownWords = confineSelection({ kind: 'flavour', subject: 'the gardener' }, set, 'think about the gardener');
+  check(ownWords.kind === 'flavour', 'the player\'s own words are never a leak');
+  const plain = confineSelection({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock' }, set, 'ask her about the key');
+  check(plain.kind === 'intent' && plain.topic === 'key_in_clock', 'an ordinary ask needs no telling');
+  const object = confineSelection({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'mat' }, set, 'ask her about the mat');
+  check(JSON.stringify(object) === '{"kind":"intent","verb":"ask","person":"housekeeper"}', 'an Object given as a topic is the designed deflection, not a rejected line');
+  const lens = confineSelection({ kind: 'intent', verb: 'examine', target: 'hall_clock', secondary: 'mat' }, set, 'look at the clock through the mat');
+  check(JSON.stringify(lens) === '{"kind":"intent","verb":"use","target":"mat","secondary":"hall_clock"}', 'examining something with an object at hand is using that object on it');
+  const byLamp = confineSelection({ kind: 'intent', verb: 'read', target: 'hall_clock', secondary: 'mat' }, set, 'read the clock by the mat');
+  check(byLamp.kind === 'intent' && byLamp.verb === 'read' && byLamp.target === 'hall_clock', 'reading something by or with another object is still reading it');
+  const both = { ...set, persons: [...set.persons, { id: 'gardener', name: 'The Gardener', description: [] }],
+    topics: [...set.topics.filter(t => t.fact !== 'key_in_clock'), { person: 'gardener', fact: 'key_in_clock', phrase: 'the key', direction: 'ask' as const }] };
+  const wrongPerson = confineSelection({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock' }, both, 'ask her about the key');
+  check(JSON.stringify(wrongPerson) === '{"kind":"intent","verb":"ask","person":"housekeeper"}', 'a topic offered only for someone else is the designed deflection, not a rejected line');
+  const r = resolveTurn(knows, w, { text: 'tell her about the letter', selection: told }, fixedRng([0]));
+  w = r.state;
+  check(has(r.events, e => e.kind === 'FactDisclosed' && e.from === 'player' && e.to === 'housekeeper'), 'telling her discloses it to her');
+  check(!candidates(knows, w).topics.some(t => t.person === 'housekeeper' && t.fact === 'letter_confession'),
+    'once told, she is never offered as telling it back: a person does not repeat to the player what the player told them');
+  check(JSON.stringify(repairSelectionReply({ kind: 'ask', person: 'housekeeper', topic: 'key_in_clock' })) === '{"kind":"intent","verb":"ask","person":"housekeeper","topic":"key_in_clock"}',
+    'a reply that puts the verb in "kind" is read as that intent');
+  check(JSON.stringify(repairSelectionReply({ kind: 'none', reason: 'x' })) === '{"kind":"none","reason":"x"}', 'a well-formed reply is left alone');
+}
+
+// ── A told answer is judged ──────────────────────────────────────────────────
+// Telling a person a Fact the player holds (an answer, a reading) carries whether what the line claims agrees
+// with the Fact's statement; the selector judges it server side, and disclosed Rules may branch on it.
+section('a told answer is judged');
+{
+  const judged = Story.parse({
+    ...story,
+    facts: story.facts.map(f => (f.id === 'letter_confession' ? { ...f, knownBy: ['player'] } : f)),
+    rules: [...story.rules,
+      { id: 'told_right', trigger: { kind: 'disclosed', fact: 'letter_confession', from: 'player', agrees: true }, once: true, effects: [{ kind: 'playBeat', beats: ['Right.'] }] },
+      { id: 'told_wrong', trigger: { kind: 'disclosed', fact: 'letter_confession', from: 'player', agrees: false }, once: true,
+        effects: [{ kind: 'playBeat', beats: ['Wrong.'] }, { kind: 'grantFact', person: 'player', fact: 'master_was_afraid' }] }],
+    clues: [...story.clues, { id: 'clue_afraid', name: 'Afraid', fact: 'master_was_afraid', summary: 'He was afraid.' }],
+  });
+  const w0: State = startInvestigation(judged, 42).state;
+  const set = candidates(judged, w0);
+  const entry = set.topics.find(t => t.person === 'housekeeper' && t.fact === 'letter_confession' && t.direction === 'tell');
+  check(entry?.answer === judged.facts.find(f => f.id === 'letter_confession')!.statement, 'a tell topic carries its answer (here the statement), for the selector to judge against');
+  check(set.topics.filter(t => t.direction === 'ask').every(t => t.answer === undefined), 'an ask topic does not: nothing a person knows is shown before it is told');
+  const withAnswer = Story.parse({ ...judged, facts: judged.facts.map(f => (f.id === 'letter_confession' ? { ...f, answer: 'It was the gardener.' } : f)) });
+  check(candidates(withAnswer, startInvestigation(withAnswer, 42).state).topics.find(t => t.fact === 'letter_confession')?.answer === 'It was the gardener.',
+    'a Fact\'s own answer, when it has one, is what the selector judges against; its statement stays what is narrated');
+  const tell = (agrees?: boolean) => resolveTurn(judged, w0, { text: 'tell her', selection: { kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'letter_confession', telling: true, ...(agrees === undefined ? {} : { agrees }) } }, fixedRng([0]));
+  const right = tell(true), wrong = tell(false), plain = tell();
+  check(has(right.events, e => e.kind === 'FactDisclosed' && e.agrees === true) && fired(right.events, 'told_right') && !fired(right.events, 'told_wrong'), 'an agreeing answer fires the Rule that waits for one');
+  check(has(wrong.events, e => e.kind === 'FactDisclosed' && e.agrees === false) && fired(wrong.events, 'told_wrong') && !fired(wrong.events, 'told_right'), 'a contrary answer fires the other');
+  check(fired(plain.events, 'told_right') && has(plain.events, e => e.kind === 'FactDisclosed' && e.agrees === true), 'an answer not judged is taken as agreeing');
+  const untold = confineSelection({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', agrees: false }, set, 'ask her about the key');
+  check(untold.kind === 'intent' && untold.agrees === undefined, 'agrees means nothing on a line that does not tell: dropped');
+  const contrary = wrong.state;
+  check(contrary.knows.housekeeper?.letter_confession === true && contrary.ledger.housekeeper?.contrary?.includes('letter_confession') === true
+    && !contrary.ledger.housekeeper?.heard.includes('letter_confession'),
+    'a contrary answer: she knows the subject was answered, and her Ledger records the player\'s contrary claim, not the Fact');
+  check(!buildNarrationContext(judged, contrary, wrong.events, 'full').ledger.some(l => l.heard.length > 0),
+    'the narrator is never told she heard the right answer the player did not give');
+  check(!candidates(judged, contrary).topics.some(t => t.fact === 'letter_confession'), 'and the answered subject is offered in neither direction: the first answer holds');
+  const fails = (trigger: object) => validateStory({ ...story, rules: [...story.rules, { id: 'probe', trigger, once: true, effects: [{ kind: 'playBeat', beats: ['x'] }] }] })
+    .issues.filter(i => i.level === 'fail' && i.at.startsWith('rules/probe/')).length;
+  check(fails({ kind: 'disclosed', fact: 'key_in_clock', from: 'housekeeper', agrees: false }) === 1, 'validator: only the player\'s answers are judged, so agrees on another teller can never fire');
+  check(fails({ kind: 'disclosed', fact: 'key_in_clock', to: 'player', agrees: true }) === 1, 'validator: nor on a disclosure to the player');
+  check(fails({ kind: 'disclosed', fact: 'key_in_clock', from: 'player', agrees: false }) === 0, 'validator: agrees on the player\'s answer is fine');
+  const p = prove(judged);
+  check(p.lines.find(l => l.goal.id === 'clue_afraid')?.reachable === true, 'the prover offers the contrary answer too: a Clue only a wrong answer gives is REACHABLE');
+}
+
+// ── Settling a told answer at the endpoint ───────────────────────────────────
+// A question never tells; a told answer is judged by the AI's judge when it has one, and one that cannot be judged
+// commits nothing (ADR-0005 §11).
+section('settling a told answer');
+{
+  const knows = Story.parse({ ...story, facts: story.facts.map(f => (f.id === 'letter_confession' ? { ...f, knownBy: ['player'], answer: 'The gardener wrote it.' } : f)) });
+  const set = candidates(knows, startInvestigation(knows, 42).state);
+  const told = { kind: 'intent' as const, verb: 'ask' as const, person: 'housekeeper', topic: 'letter_confession', telling: true };
+  const q1 = confineSelection(told, set, 'is it the gardener who wrote it?');
+  const q2 = confineSelection(told, set, 'I wonder whether the gardener wrote the letter');
+  check(q1.kind === 'intent' && q1.topic === undefined && !q1.telling && q2.kind === 'intent' && q2.topic === undefined,
+    'a line put as a question never tells, whatever the selector says');
+  const stray = confineSelection({ ...told, facts: ['key_in_clock'] } as Selection, set, 'the gardener wrote it');
+  check(stray.kind === 'intent' && stray.topic === 'letter_confession' && !('facts' in stray), 'a field the verb never reads (facts on an ask) is dropped, not the answer');
+  const looked = confineSelection({ kind: 'intent', verb: 'look', target: 'hall_clock' }, set, 'look at the clock');
+  check(JSON.stringify(looked) === '{"kind":"intent","verb":"examine","target":"hall_clock"}', 'look with a target is examining it');
+  const around = confineSelection({ kind: 'intent', verb: 'look', target: 'room' }, set, 'look around the room');
+  check(JSON.stringify(around) === '{"kind":"intent","verb":"look"}', 'look with a word that names nothing is still a look, never a miss');
+  const lookThrough = confineSelection({ kind: 'intent', verb: 'look', target: 'hall_clock', secondary: 'mat' }, set, 'look at the clock through the mat');
+  check(JSON.stringify(lookThrough) === '{"kind":"intent","verb":"use","target":"mat","secondary":"hall_clock"}', 'look at X through Y, given as look, is Y used on X');
+  const quoted = [`"Did the gardener write it?" I ask.`, `say "was it the gardener who wrote it?"`, `(is it the gardener?)`];
+  check(quoted.every(line => { const q = confineSelection(told, set, line); return q.kind === 'intent' && q.topic === undefined; }),
+    'a question inside quotation marks or brackets is still a question');
+  const statements = ['Holmes, who else but the gardener wrote it', 'When I saw the ink I knew: the gardener wrote the letter',
+    'Do not be absurd, the gardener wrote the letter', 'Whether you like it or not, the gardener wrote it', 'What a fool I was. The gardener wrote it.'];
+  check(statements.every(line => { const q = confineSelection(told, set, line); return q.kind === 'intent' && q.topic === 'letter_confession'; }),
+    'a statement that opens with a question word is still a statement');
+  const vocative = confineSelection(told, set, 'Mrs Hale, was it the gardener');
+  check(vocative.kind === 'intent' && vocative.topic === undefined, 'a question addressed by name is a question, whoever is named');
+  const judging = (verdict: Judgement | null | 'throw'): Ai => ({
+    select: async () => ({ kind: 'none' }), narrate: async function* () { /* unused */ },
+    judge: async () => { if (verdict === 'throw') throw new Error('down'); return verdict; },
+  });
+  const right = await settleAnswer(told, set, 'the gardener wrote it', [], judging('right'));
+  const wrong = await settleAnswer({ ...told, agrees: true }, set, 'the cook wrote it', [], judging('wrong'));
+  const failed = await settleAnswer(told, set, 'the gardener wrote it', [], judging('throw'));
+  const unknown = await settleAnswer(told, set, 'the gardener wrote it', [], judging(null));
+  const noJudge = await settleAnswer(told, set, 'the gardener wrote it', [], { select: async () => ({ kind: 'none' }), narrate: async function* () { /* unused */ } });
+  check(right.kind === 'intent' && right.agrees === true && wrong.kind === 'intent' && wrong.agrees === false, 'the judge decides: its verdict replaces the selector\'s');
+  check([failed, unknown, noJudge].every(x => x.kind === 'none' && !!x.reason && /again/.test(x.reason)),
+    'an answer that cannot be judged (judge down, off the subject, or no judgement at all) commits nothing, and the miss says it may be given again');
+  check(!buildSelectPrompt({ text: 'x', candidates: set, recentTexts: [] }).user.includes('The gardener wrote it.'),
+    'the selector is never shown a hidden answer: it picks the subject by what the line names, and the judge alone decides');
+  const selectorJudged = await settleAnswer({ ...told, agrees: false }, set, 'the cook wrote it', [], { select: async () => ({ kind: 'none' }), narrate: async function* () { /* unused */ } });
+  check(selectorJudged.kind === 'intent' && selectorJudged.agrees === false, 'with no judge, a judgement already on the Selection (a recorded one) stands');
+  // Two subjects the player may answer on: the line is about the first one it names, whichever the selector chose.
+  const twoSubjects = { ...set, topics: [...set.topics,
+    { person: 'housekeeper', fact: 'master_was_afraid', phrase: 'the master', direction: 'tell' as const, answer: 'He was afraid.' }] };
+  const asked: string[] = [];
+  const recordingJudge: Ai = { select: async () => ({ kind: 'none' }), narrate: async function* () { /* unused */ },
+    judge: async input => { asked.push(input.answer); return 'wrong'; } };
+  const swapped = await settleAnswer({ ...told }, twoSubjects, 'the master wrote it', [], recordingJudge);
+  check(swapped.kind === 'intent' && swapped.topic === 'master_was_afraid' && asked[0] === 'He was afraid.',
+    'an answer about the subject the line names is judged on that subject, even when the selector chose the other one');
+  const answerNamed = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', telling: true }, set, 'the letter was written by the gardener, with the study key', [], judging('right'));
+  check(answerNamed.kind === 'intent' && answerNamed.topic === 'letter_confession' && answerNamed.agrees === true,
+    'a telling line that names a subject the player answers on is an answer on it, even when the selector chose a subject the person can be asked', JSON.stringify(answerNamed));
+  const keyFirst = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', telling: true }, set, 'I am certain the study key was hidden in the clock, the letter said as much', [], judging('wrong'));
+  check(keyFirst.kind === 'intent' && keyFirst.topic === 'key_in_clock' && keyFirst.agrees === undefined,
+    'a line about a subject they can be asked that mentions an answer subject only after it stays where it is: the answer is not spent', JSON.stringify(keyFirst));
+  const onKey = { kind: 'intent' as const, verb: 'ask' as const, person: 'housekeeper', topic: 'key_in_clock', telling: true };
+  const offSubject = await settleAnswer(onKey, set, 'the letter and the study key, I found them both', [], judging(null));
+  const notAnAnswer = await settleAnswer(onKey, set, 'the letter and the study key, I found them both', [], judging('unanswered'));
+  check(JSON.stringify(offSubject) === JSON.stringify(onKey) && JSON.stringify(notAnAnswer) === JSON.stringify(onKey),
+    'a line moved onto an answer subject that the judge does not rule right or wrong goes on as the selector chose it: no miss, no press, no answer spent');
+  const cabRank = { ...set, topics: [...set.topics, { person: 'housekeeper', fact: 'master_was_afraid', phrase: 'the cab rank', direction: 'tell' as const, answer: 'He was afraid.' }] };
+  const oneWord = await settleAnswer(onKey, cabRank, 'the cab was late, and the study key was in the clock', [], judging('wrong'));
+  const wholePhrase = await settleAnswer(onKey, cabRank, 'the cab rank is empty, and the study key was in the clock', [], judging('wrong'));
+  check(oneWord.kind === 'intent' && oneWord.topic === 'key_in_clock' && wholePhrase.kind === 'intent' && wholePhrase.topic === 'master_was_afraid', 'a line is moved onto an answer subject only by one of its phrases whole, never one word of it', JSON.stringify(oneWord));
+  const toldNothing = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock', telling: true }, set, 'I am sure the study key was in the clock', [], judging('throw'));
+  check(toldNothing.kind === 'intent' && toldNothing.topic === 'key_in_clock' && toldNothing.agrees === undefined, 'a telling line about a subject they can be asked, naming no answer, is left as it is and never judged');
+  const plainAsk = await settleAnswer({ kind: 'intent', verb: 'ask', person: 'housekeeper', topic: 'key_in_clock' }, set, 'ask her about the key', [], judging('throw'));
+  check(plainAsk.kind === 'intent' && plainAsk.topic === 'key_in_clock', 'an ordinary ask is never sent to the judge');
+  check(JSON.stringify(fromSelector({ kind: 'none', reason: 'he is not a cab driver' })) === '{"kind":"none"}', 'a none reason written by the selector never reaches the narrator');
+
+  // A line that names the subject without answering commits nothing: the person presses for an answer, in the Fact's
+  // question when it has one (docs/puzzle-contract.md).
+  const asking = Story.parse({ ...knows, facts: knows.facts.map(f => (f.id === 'letter_confession' ? { ...f, question: 'Who wrote the letter?' } : f)) });
+  const askingSet = candidates(asking, startInvestigation(asking, 42).state);
+  const questions: Array<string | undefined> = [];
+  const unanswering: Ai = { select: async () => ({ kind: 'none' }), narrate: async function* () { /* unused */ },
+    judge: async input => { questions.push(input.question); return 'unanswered'; } };
+  const pressed = await settleAnswer(told, askingSet, 'let me tell you about the letter', [], unanswering);
+  const pressedPlain = await settleAnswer(told, set, 'let me tell you about the letter', [], judging('unanswered'));
+  const hale = askingSet.persons.find(p => p.id === 'housekeeper')!.name;
+  check(pressed.kind === 'none' && pressed.reason === `${hale} presses for an answer: Who wrote the letter?` && questions[0] === 'Who wrote the letter?',
+    'a line that does not answer is a miss in which the person presses for an answer with the Fact\'s question; the judge is given the question', JSON.stringify(pressed));
+  check(pressedPlain.kind === 'none' && /presses for an answer/.test(pressedPlain.reason ?? ''), 'without a question, the person still presses for an answer');
+  check(!buildSelectPrompt({ text: 'x', candidates: askingSet, recentTexts: [] }).user.includes('Who wrote the letter?'), 'the question is for the judge alone, like the answer');
+  const before = startInvestigation(asking, 42).state;
+  const after = resolveTurn(asking, before, { text: 'let me tell you about the letter', selection: pressed }).state;
+  check(!after.knows.housekeeper?.letter_confession && candidates(asking, after).topics.some(t => t.fact === 'letter_confession' && t.direction === 'tell'),
+    'a non-answer is nobody\'s first answer: nothing is disclosed and the subject is still the player\'s to answer');
+  const pressEvents = resolveTurn(asking, before, { text: 'let me tell you about the letter', selection: pressed }).events;
+  check(pressEvents.some(e => e.kind === 'IntentRejected' && e.inWorld === true)
+    && fallbackProse(asking, buildNarrationContext(asking, after, pressEvents, 'compact')).includes('Who wrote the letter?'),
+    'the press for an answer is said in the world: even the fallback prose puts the question');
+}
+
+// ── An Object used on itself is no use ───────────────────────────────────────
+section('use on itself');
+{
+  let w: State = startInvestigation(story, 42).state;
+  const r = resolveTurn(story, w, { text: 'use the mat on the mat', selection: { kind: 'intent', verb: 'use', target: 'mat', secondary: 'mat' } }, fixedRng([0]));
+  w = r.state;
+  check(has(r.events, e => e.kind === 'IntentRejected' && e.reason === 'it cannot be used on itself') && !has(r.events, e => e.kind === 'Used') && w.clock === startInvestigation(story, 42).state.clock,
+    'using an Object on itself is refused, as combining it with itself is, so no Rule listing it in both slots fires');
+  check(JSON.stringify(confineSelection({ kind: 'intent', verb: 'use', target: 'mat', secondary: 'mat' }, candidates(story, startInvestigation(story, 42).state)))
+    === '{"kind":"intent","verb":"use","target":"mat"}',
+    'the selector reads a duplicated secondary as a plain use, never as a use on itself');
+}
+
+// ── An attributed grant: a Rule's Beat speaks for a person ───────────────────
+// grantFact with `from` records the grant as that person telling it, exactly as an
+// answered ask does: the Ledger, who heard the turn, the Clue. Built on a copy of
+// the toy Story so the fixture (and everything keyed on it) is unchanged.
+section('attributed grant');
+{
+  const told = Story.parse({
+    ...story,
+    rules: [...story.rules, {
+      id: 'housekeeper_volunteers', trigger: { kind: 'action', verb: ['look'] }, when: { personsPresent: ['housekeeper'] }, once: true,
+      effects: [
+        { kind: 'grantFact', person: 'player', fact: 'letter_confession', from: 'housekeeper' },
+        { kind: 'grantFact', person: 'player', fact: 'master_was_afraid' },
+      ],
+    }, {
+      id: 'confession_heard', trigger: { kind: 'disclosed', fact: 'letter_confession', from: 'housekeeper' }, once: true,
+      effects: [{ kind: 'playBeat', beats: ['She lowers her voice.'] }],
+    }],
+  });
+  let w: State = startInvestigation(told, 42).state;
+  const r = resolveTurn(told, w, { text: 'look around', selection: { kind: 'intent', verb: 'look' } }, fixedRng([0]));
+  w = r.state;
+  const at = (pred: (e: EventPayload) => boolean) => r.events.findIndex(pred);
+  const teaches = at(e => e.kind === 'FactLearned' && e.person === 'housekeeper' && e.fact === 'letter_confession');
+  const discloses = at(e => e.kind === 'FactDisclosed' && e.from === 'housekeeper' && e.to === 'player' && e.fact === 'letter_confession');
+  check(discloses >= 0 && !has(r.events, e => e.kind === 'FactLearned' && e.person === 'player' && e.fact === 'letter_confession'),
+    'a grant with `from` is a disclosure from that person, not a bare learning');
+  check(teaches >= 0 && teaches < discloses && w.knows.housekeeper?.letter_confession === true,
+    'the teller learns it first if they did not know it: nobody tells what they do not know');
+  check(w.ledger.housekeeper?.told.includes('letter_confession') === true, 'the Ledger records it as told by her, as an ask would');
+  check(has(r.events, e => e.kind === 'ClueDiscovered' && e.clue === 'clue_letter'), 'and its Clue is discovered');
+  check(w.involved.includes('housekeeper'), 'the turn involves her, so she hears its prose');
+  check(fired(r.events, 'confession_heard'), 'and a disclosed Rule on that Fact from her fires, as on an ask');
+  check(has(r.events, e => e.kind === 'Spoke' && e.person === 'housekeeper' && e.fact === 'letter_confession') && w.persons.housekeeper.introduced,
+    'she speaks it (Spoke), so a self-introducing teller is introduced, as on an ask');
+
+  // The same grant, but the player already knows the Fact: still told, as an ask still tells.
+  const knew = Story.parse({ ...told, facts: told.facts.map(f => (f.id === 'letter_confession' ? { ...f, knownBy: ['player'] } : f)) });
+  const k = resolveTurn(knew, startInvestigation(knew, 42).state, { text: 'look around', selection: { kind: 'intent', verb: 'look' } }, fixedRng([0]));
+  check(has(k.events, e => e.kind === 'FactDisclosed' && e.from === 'housekeeper' && e.fact === 'letter_confession')
+    && k.state.ledger.housekeeper?.told.includes('letter_confession') === true && fired(k.events, 'confession_heard'),
+    'a player who already knows it is still told: the Ledger records it and the disclosed Rule fires');
+
+  // The player tells a person: the other direction, as an ask on a "tell" topic.
+  const tells = Story.parse({
+    ...story,
+    facts: story.facts.map(f => (f.id === 'letter_confession' ? { ...f, knownBy: ['player'] } : f)),
+    rules: [...story.rules, { id: 'player_confides', trigger: { kind: 'action', verb: ['look'] }, once: true,
+      effects: [{ kind: 'grantFact', person: 'housekeeper', fact: 'letter_confession', from: 'player' }] }],
+  });
+  const t = resolveTurn(tells, startInvestigation(tells, 42).state, { text: 'look around', selection: { kind: 'intent', verb: 'look' } }, fixedRng([0]));
+  check(has(t.events, e => e.kind === 'FactDisclosed' && e.from === 'player' && e.to === 'housekeeper')
+    && t.state.ledger.housekeeper?.heard.includes('letter_confession') === true && t.state.knows.housekeeper?.letter_confession === true,
+    'from the player to a person: the Ledger records that she heard it');
+
+  // A teller who is not here cannot tell: the grant is recorded unattributed, and nobody absent hears the turn.
+  const gone = Story.parse({
+    ...story,
+    rules: [...story.rules, { id: 'told_from_afar', trigger: { kind: 'action', verb: ['look'] }, once: true,
+      effects: [{ kind: 'dismissPerson', person: 'housekeeper' }, { kind: 'grantFact', person: 'player', fact: 'letter_confession', from: 'housekeeper' }] }],
+  });
+  const g = resolveTurn(gone, startInvestigation(gone, 42).state, { text: 'look around', selection: { kind: 'intent', verb: 'look' } }, fixedRng([0]));
+  check(has(g.events, e => e.kind === 'FactLearned' && e.person === 'player' && e.fact === 'letter_confession')
+    && !has(g.events, e => e.kind === 'FactDisclosed') && !g.state.involved.includes('housekeeper') && !g.state.ledger.housekeeper,
+    'an absent teller: the player learns it, attributed to no one, and she does not hear the turn');
+  check(has(r.events, e => e.kind === 'FactLearned' && e.person === 'player' && e.fact === 'master_was_afraid')
+    && !w.ledger.housekeeper?.told.includes('master_was_afraid'),
+    'a grant without `from` is unchanged: learned, attributed to no one');
+  const issues = (effect: object) => validateStory({ ...story, rules: [...story.rules, { id: 'probe', trigger: { kind: 'tick' }, weight: 1, once: true, effects: [effect] }] })
+    .issues.filter(i => i.level === 'fail' && i.at.startsWith('rules/probe/'));
+  check(issues({ kind: 'grantFact', person: 'player', fact: 'master_was_afraid', from: 'housekeeper', delayPeriods: 1 }).length === 1,
+    'validator: a delayed grant cannot be attributed (a rumour arrives, nobody is telling it then)');
+  check(issues({ kind: 'grantFact', person: 'housekeeper', fact: 'master_was_afraid', from: 'housekeeper' }).length === 1,
+    'validator: nobody tells themself');
+  check(issues({ kind: 'grantFact', person: 'player', fact: 'master_was_afraid', from: 'nobody_here' }).length === 1,
+    'validator: the teller must be a person in the Story');
+  check(issues({ kind: 'grantFact', person: 'player', fact: 'master_was_afraid', from: 'housekeeper' }).length === 0,
+    'validator: an attributed grant to the player from a person is fine');
+  const twoPeople = Story.parse({ ...story, persons: [...story.persons, { ...story.persons[0], id: 'gardener', name: 'The Gardener', alias: undefined, introduction: undefined }] });
+  check(validateStory({ ...twoPeople, rules: [...twoPeople.rules, { id: 'probe', trigger: { kind: 'tick' }, weight: 1, once: true,
+    effects: [{ kind: 'grantFact', person: 'housekeeper', fact: 'master_was_afraid', from: 'gardener' }] }] })
+    .issues.filter(i => i.level === 'fail' && i.at.startsWith('rules/probe/')).length === 1,
+    'validator: an attributed grant has the player on one side (between two people, nobody tells the player anything)');
+  const warns = (rule: object) => validateStory({ ...story, rules: [...story.rules, rule] }).issues.filter(i => i.level === 'warn' && i.at.startsWith('rules/probe'));
+  check(warns({ id: 'probe', trigger: { kind: 'tick' }, weight: 1, once: true, effects: [{ kind: 'grantFact', person: 'player', fact: 'letter_confession', from: 'housekeeper' }] })
+    .some(i => i.message.includes('present')),
+    'validator: warns when the Rule does not require the teller present');
+  check(warns({ id: 'probe', trigger: { kind: 'tick' }, weight: 1, once: true, when: { personsPresent: ['housekeeper'] },
+    effects: [{ kind: 'grantFact', person: 'player', fact: 'letter_confession', from: 'housekeeper' }] }).length === 0,
+    'validator: no warning once the Rule requires the teller present');
+  check(warns({ id: 'probe', trigger: { kind: 'tick' }, weight: 1, once: true, when: { personsPresent: ['housekeeper'] },
+    effects: [{ kind: 'grantFact', person: 'housekeeper', fact: 'gardener_fled', from: 'player' }] })
+    .some(i => i.message.includes('gardener_fled')),
+    'validator: a grant from the player warns early like a grant to the player (the player learns it in telling it)');
 }
 
 // ── Coverage ─────────────────────────────────────────────────────────────────

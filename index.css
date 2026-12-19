@@ -16,6 +16,7 @@
   --lb-paper:    255 255 255;   /* #FFFFFF  pure white cards      */
   --lb-primary:   41  51  81;   /* #293351  deep Victorian navy   */
   --lb-accent:   205 123   0;   /* #CD7B00  aged brass / amber    */
+  --lb-accent-ink: 152  90   0; /* #985A00  brass dark enough for text */
   --lb-muted:    146 157 191;   /* #929DBF  slate blue-grey       */
   --lb-border:   197 203 221;   /* #C5CBDD  periwinkle separator  */
   color-scheme: light;          /* native UI (scrollbars) follows theme */
@@ -27,6 +28,7 @@
   --lb-paper:     30  35  48;   /* #1e2330  dark card surface     */
   --lb-primary:  228 221 212;   /* #e4ddd4  warm ivory text       */
   --lb-accent:   212 146  10;   /* #d4920a  brighter brass        */
+  --lb-accent-ink: 224 165  58; /* #E0A53A  brass light enough for text */
   --lb-muted:     94 106 136;   /* #5e6a88  dimmed slate          */
   --lb-border:    42  48  64;   /* #2a3040  dark separator        */
   color-scheme: dark;
@@ -38,6 +40,7 @@
   --lb-paper:   250 241 230;   /* #FAF1E6  soft cream card        */
   --lb-primary:  58  46  42;   /* #3A2E2A  warm brown ink         */
   --lb-accent:  194  96  24;   /* #C26018  burnt-orange sunset    */
+  --lb-accent-ink: 150  68  12; /* #96440C  sunset dark enough for text */
   --lb-muted:   150 120 110;   /* #96786E  warm taupe             */
   --lb-border:  214 190 168;   /* #D6BEA8  warm sand separator    */
   color-scheme: light;
@@ -49,6 +52,7 @@
   --lb-paper:    26  32  48;   /* #1A2030  dark blue card         */
   --lb-primary: 214 220 232;   /* #D6DCE8  moonlight ivory        */
   --lb-accent:  196 150  70;   /* #C49646  gaslamp brass          */
+  --lb-accent-ink: 222 184 112; /* #DEB870  brass light enough for text */
   --lb-muted:    96 108 138;   /* #606C8A  dimmed slate           */
   --lb-border:   38  46  66;   /* #262E42  dark separator         */
   color-scheme: dark;
@@ -139,10 +143,21 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse,
   .animate-bounce,
-  .animate-in {
+  .lb-in-fade, .lb-in-fade-fast, .lb-in-zoom, .lb-in-pop, .lb-in-drop {
     animation: none !important;
   }
 }
+
+/* Entrances: a fade, a small zoom, or a short drop from above. */
+.lb-in-fade      { animation: lb-in-fade .3s; }
+.lb-in-fade-fast { animation: lb-in-fade .15s; }
+.lb-in-zoom      { animation: lb-in-zoom .3s; }
+.lb-in-pop       { animation: lb-in-pop .15s ease-out; }
+.lb-in-drop      { animation: lb-in-drop .3s ease-out; }
+@keyframes lb-in-fade { from { opacity: 0; } }
+@keyframes lb-in-zoom { from { transform: scale(.95); } }
+@keyframes lb-in-pop  { from { opacity: 0; transform: scale(.95); } }
+@keyframes lb-in-drop { from { opacity: 0; transform: translateY(-1rem); } }
 
 /* ── Watson's diary: tab panels ────────────────────────────────────────────
    All panels share one grid cell so a tab change never resizes the card.

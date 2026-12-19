@@ -1,0 +1,5 @@
+[
+  { "id": "hatch_trick", "when": { "location": ["tower_stair"], "flagsNone": ["hatch_trick_known"] }, "text": "The hatch will not answer to strength alone. Someone on this rock must know its trick." },
+  { "id": "ask_the_cook", "when": { "act": [0, 1] }, "text": "The cook has been here longest. She may know what the log does not say." },
+  { "id": "light_the_lamp", "when": { "act": [2] }, "text": "The lamp is the thing now. Everything else can wait until it burns." }
+]

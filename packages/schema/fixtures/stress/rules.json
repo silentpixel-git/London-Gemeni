@@ -7,6 +7,8 @@
     "effects": [ { "kind": "cue", "sound": "chest_creak" } ] },
   { "id": "jetty_foghorn", "trigger": { "kind": "leave", "location": "jetty" }, "once": false,
     "effects": [ { "kind": "cue", "sound": "foghorn_far" } ] },
+  { "id": "first_thought", "trigger": { "kind": "enter", "location": "jetty" }, "when": { "act": [0] }, "once": true,
+    "effects": [ { "kind": "playBeat", "as": "thought", "beats": ["Three dark nights, and nobody on the mainland thought to ask why."] } ] },
   { "id": "loft_first_look", "trigger": { "kind": "enter", "location": "net_loft" }, "once": false,
     "effects": [ { "kind": "playBeat", "beats": ["Dust turns slowly in a bar of light from the louvres."] } ] },
   { "id": "orrin_rumor_to_maud", "trigger": { "kind": "disclosed", "fact": "cargo_was_barrels", "from": "orrin", "to": "player" }, "once": true,
@@ -45,7 +47,7 @@
   { "id": "hatch_swells", "trigger": { "kind": "enter", "location": "tower_stair" }, "once": true,
     "effects": [
       { "kind": "lockExit", "location": "tower_stair", "exit": "to_lamp_room", "lock": { "kind": "key", "object": "hatch_pin" } },
-      { "kind": "playBeat", "beats": ["Damp has swollen the hatch tight in its frame."], "asQuote": true }
+      { "kind": "playBeat", "beats": ["Damp has swollen the hatch tight in its frame."], "as": "world" }
     ] },
   { "id": "free_hatch", "trigger": { "kind": "action", "verb": ["use"], "target": ["hatch_hinge"] }, "when": { "location": ["tower_stair"], "flagsAll": ["hatch_trick_known"] }, "once": true,
     "effects": [
@@ -59,7 +61,7 @@
   { "id": "orrin_ducks_into_loft", "trigger": { "kind": "clock", "atMinutes": 960, "act": [1] }, "once": true,
     "effects": [
       { "kind": "movePerson", "person": "orrin", "location": "net_loft" },
-      { "kind": "playBeat", "beats": ["Through the window you see the boatman running for the net loft ahead of a wall of rain."], "asQuote": true }
+      { "kind": "playBeat", "beats": ["Through the window you see the boatman running for the net loft ahead of a wall of rain."], "as": "world" }
     ] },
   { "id": "orrin_seen_in_loft", "trigger": { "kind": "proximity", "person": "orrin" }, "when": { "act": [1], "location": ["net_loft"] }, "once": true,
     "effects": [ { "kind": "setFlag", "flag": "orrin_at_loft" } ] },
@@ -104,18 +106,18 @@
   { "id": "ship_lost_at_ten", "trigger": { "kind": "clock", "atMinutes": 1320, "act": [2] }, "once": true,
     "effects": [ { "kind": "dismissPerson", "person": "oilskin_woman" }, { "kind": "endGame", "ending": "ship_lost" } ] },
   { "id": "tick_gulls", "trigger": { "kind": "tick" }, "when": { "location": ["jetty"] }, "once": false, "weight": 3,
-    "effects": [ { "kind": "playBeat", "beats": ["A gull lands on the chest, looks at you, and leaves."], "asQuote": true } ] },
+    "effects": [ { "kind": "playBeat", "beats": ["A gull lands on the chest, looks at you, and leaves."], "as": "world" } ] },
   { "id": "tick_kettle", "trigger": { "kind": "tick" }, "when": { "location": ["kitchen"] }, "once": false, "weight": 2,
-    "effects": [ { "kind": "playBeat", "beats": ["The kettle begins to sing on the range."], "asQuote": true } ] },
+    "effects": [ { "kind": "playBeat", "beats": ["The kettle begins to sing on the range."], "as": "world" } ] },
   { "id": "tick_maud_climbs", "trigger": { "kind": "tick" }, "when": { "act": [1], "location": ["tower_stair"] }, "once": true, "weight": 2,
     "effects": [
       { "kind": "summonPerson", "person": "maud" },
       { "kind": "playBeat", "beats": ["Maud comes up the stair behind you, breathing hard, and says she wants to see for herself."] }
     ] },
   { "id": "tick_fog_bell", "trigger": { "kind": "tick" }, "when": { "weather": ["fog"] }, "once": false, "weight": 1,
-    "effects": [ { "kind": "playBeat", "beats": ["A buoy bell tolls far out in the fog."], "asQuote": true } ] },
+    "effects": [ { "kind": "playBeat", "beats": ["A buoy bell tolls far out in the fog."], "as": "world" } ] },
   { "id": "tick_lens_dull", "trigger": { "kind": "tick" }, "when": { "location": ["lamp_room"], "flagsNone": ["lens_polished"] }, "once": false, "weight": 1,
-    "effects": [ { "kind": "playBeat", "beats": ["The unlit lens swallows what little light there is."], "asQuote": true } ] },
+    "effects": [ { "kind": "playBeat", "beats": ["The unlit lens swallows what little light there is."], "as": "world" } ] },
   { "id": "tick_lamp_hum", "trigger": { "kind": "tick" }, "when": { "location": ["lamp_room"], "flagsAll": ["lamp_primed"] }, "once": false, "weight": 1,
-    "effects": [ { "kind": "playBeat", "beats": ["The primed burner gives off a sharp smell of paraffin."], "asQuote": true } ] }
+    "effects": [ { "kind": "playBeat", "beats": ["The primed burner gives off a sharp smell of paraffin."], "as": "world" } ] }
 ]

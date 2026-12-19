@@ -239,7 +239,7 @@
         "beats": [
           "Midnight, from a church somewhere beyond the wall."
         ],
-        "asQuote": true
+        "as": "world"
       }
     ]
   },
@@ -262,7 +262,7 @@
         "beats": [
           "A cat crosses the hall without looking at you."
         ],
-        "asQuote": true
+        "as": "world"
       }
     ]
   },
@@ -284,7 +284,7 @@
         "beats": [
           "Fog presses at the window glass."
         ],
-        "asQuote": true
+        "as": "world"
       }
     ]
   },
@@ -346,7 +346,7 @@
         "beats": [
           "Somewhere in the house a door slams, and a lock drops."
         ],
-        "asQuote": true
+        "as": "world"
       }
     ]
   },

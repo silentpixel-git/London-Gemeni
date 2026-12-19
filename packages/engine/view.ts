@@ -3,11 +3,14 @@
 //
 // feedOf groups the log by its closing rows: a turn's group runs to its
 // Narrated (Observations follow it and belong to the same turn). Groups not
-// yet closed are left out, as is a Narrated with no text (a quiet Tick).
+// yet closed are left out, as is a Narrated with no text (a quiet Tick, or a turn its shown lines carry).
 // A group's prose carries the location heading on an arrival (opening, Moved,
 // Looked, or an act that put the player somewhere new) and the act heading
-// whenever an act begins.
-import type { Diary, EventPayload, FeedItem, Id, PlayerView, Story } from '../schema/index.js';
+// whenever an act begins. Beats shown word for word follow the prose, in log
+// order, a world event with the clock it happened at; they stand even when the
+// prose is empty (a quiet Tick that only rang a bell). A HintShown is a block
+// of its own, outside any turn.
+import type { BeatShown, Diary, EventPayload, FeedItem, Id, PlayerView, Story } from '../schema/index.js';
 import { apply, currentAct, currentPeriod, initialState, inventory, personsPresent, visibleObjects, type State } from './state.js';
 
 export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
@@ -15,10 +18,27 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
   let s = initialState(story, 0);
   let group: EventPayload[] = [];
   let groupFrom = s.location;
+  let shown: Array<{ as: BeatShown; text: string; at?: number }> = [];
+  /** The clock as each Rule fired: a clock Rule fires once the clock has run past its time, before its own Effects. */
+  const firedAt: Record<Id, number> = {};
   for (const e of events) {
     if (group.length === 0) groupFrom = s.location;
     s = apply(story, s, e);
     if (e.kind === 'ObservationRecorded') continue;
+    if (e.kind === 'HintShown') {
+      const h = story.hints.find(x => x.id === e.hint);
+      if (h) feed.push({ kind: 'hint', text: h.text });
+      continue;
+    }
+    if (e.kind === 'RuleFired') firedAt[e.rule] = s.clock;
+    if (e.kind === 'BeatQueued' && e.as) {
+      // A clock Rule's event happened at its authored time, which the clock had passed when it fired (a Tick is
+      // shorter than a day). Anything else is stamped with the turn's closing clock, the time its heading shows.
+      const t = story.rules.find(r => r.id === e.rule)?.trigger;
+      const fired = firedAt[e.rule];
+      const at = t?.kind === 'clock' && fired !== undefined ? fired - (((fired - t.atMinutes) % 1440) + 1440) % 1440 : undefined;
+      shown.push({ as: e.as, text: e.beats.join('\n\n'), ...(at !== undefined ? { at } : {}) });
+    }
     if (e.kind !== 'Narrated') { group.push(e); continue; }
     const has = (k: EventPayload['kind']) => group.some(g => g.kind === k);
     const said = group.find(g => g.kind === 'TurnReceived');
@@ -28,18 +48,65 @@ export function feedOf(story: Story, events: EventPayload[]): FeedItem[] {
       const entry = has('InvestigationStarted') || has('ActEntered');
       // An act that begins where the player already stands is a new chapter, not an arrival.
       const scene = has('InvestigationStarted') || has('Moved') || has('Looked') || (has('ActEntered') && s.location !== groupFrom);
+      const marks = marksIn(story, s, e.text);
       feed.push({
         kind: 'prose',
         text: e.text,
-        ...(scene ? { location: story.locations.find(l => l.id === s.location)!.name } : {}),
-        ...(entry ? { actHeading: `${act.name} · ${act.dateLabel}` } : {}),
+        ...(scene ? { location: story.locations.find(l => l.id === s.location)!.name, clock: s.clock } : {}),
+        ...(entry ? { act: { id: act.id, name: act.name, dateLabel: act.dateLabel } } : {}),
+        ...(scene ? { here: { persons: personsPresent(story, s).map(id => personLabel(story, s, id)), objects: listedObjects(story, s).map(id => objectOf(story, id).name) } } : {}),
+        ...(marks.length ? { marks } : {}),
       });
     }
+    // Shown with nothing else (a quiet Tick's bell): a moment of its own, not a coda to prose.
+    const alone = !said && !e.text.trim();
+    feed.push(...shown.map((x): FeedItem => {
+      const lone = alone ? { alone: true as const } : {};
+      if (x.as === 'scene') {
+        const marks = marksIn(story, s, x.text);
+        return { kind: 'prose', text: x.text, shown: true, ...lone, ...(marks.length ? { marks } : {}) };
+      }
+      return x.as === 'world' ? { kind: 'world', text: x.text, clock: x.at ?? s.clock, ...lone } : { kind: 'thought', text: x.text, ...lone };
+    }));
+    shown = [];
     const ended = group.find(g => g.kind === 'GameEnded');
     if (ended?.kind === 'GameEnded') feed.push({ kind: 'ending', name: story.endings.find(x => x.id === ended.ending)!.name });
     group = [];
   }
   return feed;
+}
+
+const objectOf = (story: Story, id: Id) => story.objects.find(o => o.id === id)!;
+const personLabel = (story: Story, s: State, id: Id) => {
+  const p = story.persons.find(x => x.id === id)!;
+  return s.persons[id].introduced ? p.name : p.alias ?? p.name;
+};
+const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The Objects here the player is shown as worth their attention: scenery can be examined but is not listed. */
+function listedObjects(story: Story, s: State): Id[] {
+  return visibleObjects(s, s.location).filter(id => !objectOf(story, id).scenery);
+}
+
+/**
+ * Where the prose names an Object the player could examine then (listed here, or carried): its first mention, by its name
+ * (with or without a leading article) or an alias of two words or more after its article, the longer words where two start together,
+ * never overlapping. A one-word alias is a parser word ("can", "log", "match") and too often means something else.
+ */
+function marksIn(story: Story, s: State, text: string): Array<{ phrase: string; name: string }> {
+  const found = [...listedObjects(story, s), ...inventory(s)].flatMap(id => {
+    const o = objectOf(story, id);
+    const words = new Set([o.name, o.name.replace(/^(the|a|an)\s+/i, ''), ...(o.aliases ?? []).filter(a => /\s/.test(a.trim().replace(/^(the|a|an)\s+/i, '')))]);
+    return [...words].flatMap(w => [...text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(w)}(?![\\p{L}\\p{N}])`, 'giu'))]
+      .map(m => ({ id, name: o.name, phrase: m[0], at: m.index!, end: m.index! + m[0].length })));
+  }).sort((a, b) => a.at - b.at || b.phrase.length - a.phrase.length);
+  const done = new Set<Id>();
+  const marks: typeof found = [];
+  for (const m of found) {
+    if (done.has(m.id) || marks.some(x => m.at < x.end && m.end > x.at)) continue;
+    marks.push(m); done.add(m.id);
+  }
+  return marks.map(({ phrase, name }) => ({ phrase, name }));
 }
 
 export function playerView(story: Story, events: EventPayload[]): PlayerView {
@@ -97,7 +164,7 @@ export function playerView(story: Story, events: EventPayload[]): PlayerView {
     location: { id: loc.id, name: loc.name },
     inventory: inventory(s).map(id => ({ id, name: objName(id) })),
     persons: personsPresent(story, s).map(id => ({ id, name: label(id), ...(spoken.has(`${id}@${s.location}`) ? { spokenTo: true as const } : {}) })),
-    objects: visibleObjects(s, s.location).map(id => {
+    objects: listedObjects(story, s).map(id => {
       const o = s.objects[id];
       return {
         id,
@@ -109,6 +176,9 @@ export function playerView(story: Story, events: EventPayload[]): PlayerView {
     }),
     exits: loc.exits.map(x => ({ id: x.id, name: x.names[0], to: story.locations.find(l => l.id === x.to)!.name, ...(visited.has(x.to) ? { visited: true as const } : {}) })),
     ended: ending ? { id: ending.id, name: ending.name } : null,
+    // Whether the Story offers hints at all, not whether one holds now: a button that came and went with the
+    // conditions would tell the player that something unseen had changed. Each act has a hint that always holds (qa:story).
+    hint: !ending && story.hints.length > 0,
     ambience: {
       bed: act.ambience?.[loc.id] ?? loc.ambience ?? null,
       weather: story.weathers.find(w => w.id === act.weather)?.ambience ?? null,

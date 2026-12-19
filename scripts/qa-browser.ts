@@ -127,7 +127,7 @@ async function wire(context: BrowserContext, lastInvestigation?: string) {
 
 // ── The page ────────────────────────────────────────────────────────────────
 
-const feedText = (page: Page) => page.locator('div.max-w-3xl.mx-auto').nth(1).innerText();
+const feedText = (page: Page) => page.locator('[data-feed]').innerText();
 const sidebarText = (page: Page) => page.locator('aside[aria-label="Case sidebar"]').innerText();
 
 async function settle(page: Page) {
@@ -226,6 +226,18 @@ try {
       if (k === 'TurnReceived' || k === 'IntentRejected' || k === 'IntentSelected' || k === 'OpenBlocked' || k === 'Opened' || k === 'Taken') console.log('   ', e.turn, JSON.stringify(e.payload));
     }
   }
+  // A world event: waiting in the kitchen sets the kettle singing, shown word for word under the clock.
+  for (const line of ['kitchen', 'wait']) await say(pageA, line);
+  check('a world event is shown word for word after the turn\'s prose', (await feedText(pageA)).includes('The kettle begins to sing on the range.'));
+  await shot(pageA, '2a-world');
+
+  // A hint: the lightbulb asks, the hint lands in the feed in the narrator's voice, and nothing else moves.
+  const clockBefore = (await sidebarText(pageA)).match(/\d+\.\d\d [ap]m/)?.[0];
+  await pageA.getByRole('button', { name: 'Gather your thoughts' }).click();
+  await pageA.getByText('The cook has been here longest').first().waitFor({ timeout: 10000 });
+  await settle(pageA);
+  check('the lightbulb shows a hint in the feed, and the clock does not move', (await sidebarText(pageA)).match(/\d+\.\d\d [ap]m/)?.[0] === clockBefore, clockBefore);
+  await shot(pageA, '2b-hint');
   check('no page errors while playing', errors.length === 0, errors.join('\n'));
 
   // The diary
@@ -260,6 +272,9 @@ try {
     `A ${finalA.length} chars, B ${(await feedText(pageB)).length} chars`);
   check('…and the sidebar identically', (await sidebarText(pageB)) === sideA);
   await shot(pageB, '4-second-browser');
+  await pageB.setViewportSize({ width: 390, height: 844 });
+  await pageB.waitForTimeout(300);
+  await shot(pageB, '5-phone');
 
   // Reload in the first browser: resume, not a new game
   await pageA.reload();

@@ -2,55 +2,125 @@
  * components/NarrativeFeed.tsx
  *
  * Scrollable narrative history — the main reading area of the game.
- * Renders the title lockup and the feed: the player's lines and the
- * narrated prose, each prose block under its scene and act headers. An
- * ending arrives as a feed block like any other.
+ * Renders the title lockup and the feed: the player's lines, the narrated
+ * prose under its scene and act headers (a scene entry closes on who is
+ * here and what lies here), the world's events and the narrator's thoughts
+ * shown word for word, hints, and an ending, each a feed block.
  */
 
 import React, { useRef } from 'react';
-import { MapPin } from 'lucide-react';
+import { Clock, MapPin } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { EASE_OUT, DUR_PANEL } from './motionTokens';
-import { StoryRenderer } from './StoryRenderer';
+import { StoryRenderer, curlQuotes } from './StoryRenderer';
 import { TypewriterBlock } from './TypewriterBlock';
-import { GameHistoryItem } from '../types';
+import type { FeedItem } from '../packages/schema/view.js';
 import { useFeedFollow } from '../hooks/gameState/useFeedFollow';
+import { formatClock } from '../services/viewFormat';
 
 interface NarrativeFeedProps {
-  history: GameHistoryItem[];
-  actualLastUserIdx: number;
+  history: FeedItem[];
   scrollRef: React.RefObject<HTMLDivElement>;
   /** The command dock's form: the feed never types text underneath it. */
   dockRef: React.RefObject<HTMLElement>;
+  /** Who tells the story (PlayerView.narrator), for the hint's label; null for a second-person narrator. */
+  narrator: string | null;
+  /** Puts a command in the input without sending it (a marked thing, a name, a chip). */
+  onPrefill: (text: string) => void;
 }
 
+const bare = (name: string) => name.replace(/^(the|a|an)\s+/i, '');
+const listed = (names: string[]) => names.length < 2 ? names[0] ?? '' : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+/** A scene entry's close: the people here, then the things here as chips. Each puts its command in the input. */
+function HereLine({ persons, objects, onPrefill }: { persons: string[]; objects: string[]; onPrefill: (text: string) => void }) {
+  if (!persons.length && !objects.length) return null;
+  const link = 'appearance-none bg-transparent p-0 m-0 [font:inherit] cursor-pointer rounded-[2px] hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lb-accent';
+  return (
+    <div className="mt-[1.3em] pt-[1em] border-t border-lb-border font-sans text-[16px] leading-[1.55] grid gap-[0.5em]">
+      {persons.length > 0 && (
+        <p className="m-0 text-lb-primary">
+          {persons.map((p, i) => (
+            <React.Fragment key={p}>
+              {i > 0 && (i === persons.length - 1 ? ' and ' : ', ')}
+              <button type="button" onClick={() => onPrefill(`talk to ${p}`)} className={`${link} font-bold text-lb-accent-ink`}>
+                {/* An alias opens the sentence ("the woman in oilskins"): capitalised here, as it is said. */}
+                {i === 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p}
+              </button>
+            </React.Fragment>
+          ))}
+          {persons.length === 1 ? ' is here.' : ' are here.'}
+        </p>
+      )}
+      {objects.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-lb-primary/75">You see</span>
+          {objects.map(o => (
+            <button
+              key={o}
+              type="button"
+              onClick={() => onPrefill(`examine ${o}`)}
+              className="pressable rounded-full border border-lb-border bg-lb-paper px-[0.75em] py-[0.15em] text-[0.92em] leading-[1.5] text-lb-primary hover:border-lb-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lb-accent"
+            >
+              {bare(o)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The narrator's inner voice: a brass bar and the thought face, in italic. A hint carries its label. */
+function Thought({ text, label }: { text: string; label?: string }) {
+  return (
+    <blockquote className="m-0 max-w-[38em] border-l-[3px] border-lb-accent pl-[1.1em] py-[0.15em] font-thought italic text-[18.7px] leading-[1.6] text-lb-primary">
+      {label && <span className="block mb-[0.2em] font-sans not-italic text-[14px] text-lb-primary/75">{label}</span>}
+      {curlQuotes(text)}
+    </blockquote>
+  );
+}
+
+type Scene = { location?: string; clock?: number; act?: { id: number; name: string; dateLabel: string } };
+
 /**
- * Deterministic scene chrome above the narrated prose: the act heading (scene
- * entries only) and the pin + location-name header (any full-mode turn). Data
- * comes from engine-verified fields on the history item — the AI has no hand
- * in it. Renders immediately; the prose typewrites below.
+ * Deterministic scene chrome above the narrated prose, from engine-verified
+ * feed fields (the AI has no hand in it). An act opens as a chapter: its name
+ * as a heading, its number and date under it, then the pin, place and time.
+ * Any later arrival gets a running head instead: a rule, the place on the left,
+ * the time on the right. Renders immediately; the prose typewrites below.
  */
-function SceneHeader({ actHeading, location }: { actHeading?: string; location?: string }) {
+function SceneHeader({ location, clock, act, first }: Scene & { first: boolean }) {
   const reducedMotion = useReducedMotion();
-  if (!actHeading && !location) return null;
+  if (!act && !location) return null;
+  const time = clock === undefined ? null : formatClock(clock);
   return (
     <motion.div
       initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: DUR_PANEL, ease: EASE_OUT }}
-      className="mb-6 flex flex-col gap-6">
-      {actHeading && (
-        <h4 className="m-0 pt-2 text-sm leading-normal font-bold tracking-[0.2em] uppercase text-lb-primary opacity-80 font-sans">
-          {actHeading}
-        </h4>
-      )}
-      {location && (
-        <div className="flex items-center gap-2">
-          <MapPin size={18} className="text-lb-accent shrink-0" />
-          <span className="font-sans font-bold text-lb-primary text-[18px]">
-            {location}
-          </span>
-        </div>
+      // A chapter opening mid-feed (a new act after the player's line) stands clear of what came before.
+      className={act && !first ? 'mt-14 mb-7' : 'mb-7'}>
+      {act ? (
+        <>
+          <h2 className="m-0 font-serif font-normal text-[28px] desk:text-[32px] leading-[1.15] tracking-[-0.01em] text-lb-primary">
+            {act.name}
+          </h2>
+          <p className="m-0 mt-1.5 font-sans text-[15px] text-lb-primary/70">Act {act.id}, {act.dateLabel}</p>
+          {location && (
+            <p className="m-0 mt-5 font-sans text-[16px] desk:text-[18px] leading-[1.3] text-lb-primary">
+              {/* Inline, not flex: a flex row takes its baseline from the icon, and the time then sits on the icon's foot. */}
+              <MapPin aria-hidden size="0.95em" className="inline text-lb-accent align-[-0.13em] mr-[0.4em]" />
+              <span className="font-bold">{location}</span>
+              {time && <span className="ml-2.5 text-[0.85em] text-lb-primary/70 whitespace-nowrap">{time}</span>}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="m-0 pt-2 border-t border-lb-border flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-sans text-[15px] desk:text-[16px]">
+          <span className="font-bold text-lb-primary">{location}</span>
+          {time && <span className="text-lb-primary/70 whitespace-nowrap">{time}</span>}
+        </p>
       )}
     </motion.div>
   );
@@ -58,15 +128,31 @@ function SceneHeader({ actHeading, location }: { actHeading?: string; location?:
 
 export function NarrativeFeed({
   history,
-  actualLastUserIdx,
   scrollRef,
   dockRef,
+  narrator,
+  onPrefill,
 }: NarrativeFeedProps) {
+  const examine = (name: string) => onPrefill(`examine ${name}`);
   const reducedMotion = useReducedMotion();
   const contentRef = useRef<HTMLDivElement>(null);
   // Every block types in below the last
   // and is followed line by line, so the reader always starts at its first line.
   const follow = useFeedFollow(scrollRef, contentRef, dockRef, history.length);
+  const lastPlayerIdx = history.map(h => h.kind).lastIndexOf('player');
+  // A scene entry's who-is-here line closes its turn: after the world events and thoughts shown with that prose.
+  const hereAt = new Map<number, { persons: string[]; objects: string[] }>();
+  history.forEach((item, i) => {
+    if (item.kind !== 'prose' || !item.here) return;
+    let j = i;
+    const follows = (x: FeedItem) => (x.kind === 'world' || x.kind === 'thought' || (x.kind === 'prose' && x.shown)) && !x.alone;
+    while (j + 1 < history.length && follows(history[j + 1])) j++;
+    hereAt.set(j, item.here);
+  });
+  const hereLine = (i: number) => {
+    const h = hereAt.get(i);
+    return h ? <HereLine persons={h.persons} objects={h.objects} onPrefill={onPrefill} /> : null;
+  };
 
   return (
   <div
@@ -74,7 +160,7 @@ export function NarrativeFeed({
     className="flex-1 overflow-y-auto px-4 desk:px-16"
   >
     {/* Title lockup */}
-    <div className="max-w-3xl mx-auto pt-8 desk:pt-14 mb-12 flex flex-col gap-1.5" data-flip>
+    <div className="max-w-[684px] mx-auto pt-8 desk:pt-14 mb-12 flex flex-col gap-1.5" data-flip>
       <h1 className="m-0 font-serif font-normal text-[clamp(44px,7vw,76px)] leading-[1.05] tracking-[-0.01em] text-lb-primary text-balance">
         London Bleeds
       </h1>
@@ -83,67 +169,74 @@ export function NarrativeFeed({
       </p>
     </div>
 
-    {/* History */}
-    <div ref={contentRef} className="max-w-3xl mx-auto" data-flip>
+    {/* History: the prose measure, 38em of 18px, so headers, bubbles and the dock end where the prose does */}
+    <div ref={contentRef} className="max-w-[684px] mx-auto" data-flip data-feed>
       <AnimatePresence initial={false}>
-        {history.map((msg, index) => {
-          const isAI = msg.role === 'assistant';
-          const isLast = index === history.length - 1;
-          const isLatestUser = index === actualLastUserIdx;
-
-          // User command line
-          if (!isAI && msg.role !== 'system') {
+        {history.map((item, index) => {
+          // The player's line: a bubble on the right, the conversational side, so the prose on the left reads as the
+          // answer. Not italic and not a heading. The text keeps the prose's colour (the accent is too faint for words).
+          if (item.kind === 'player') {
             return (
               <motion.div
                 key={index}
-                initial={isLatestUser ? { y: 12, opacity: 0 } : { opacity: 1 }}
+                initial={index === lastPlayerIdx ? { y: 12, opacity: 0 } : { opacity: 1 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={reducedMotion ? { duration: 0 } : { duration: 0.25, ease: EASE_OUT }}
-                className="my-6"
+                className="mt-12 desk:mt-14 mb-5 flex justify-end max-w-[38em] text-[18px]"
               >
-                <div className="pl-6 border-l-[3px] border-lb-accent">
-                  {/* Same type ramp as the narration in StoryRenderer — the
-                      player's command should read at the weight of the prose it
-                      answers, not shrink away from it. */}
-                  <span className="text-lb-accent font-sans font-bold text-[16px] desk:text-[18px] leading-[1.6] [overflow-wrap:anywhere]">
-                    {msg.text}
-                  </span>
-                </div>
+                <p className="m-0 max-w-[80%] bg-lb-primary/[0.06] border border-lb-border rounded-[18px_18px_4px_18px] px-[1em] py-[0.45em] font-sans text-[0.88em] leading-[1.45] text-lb-primary [overflow-wrap:anywhere]">
+                  <span className="sr-only">You: </span>{curlQuotes(item.text)}
+                </p>
               </motion.div>
             );
           }
 
-          // Latest AI message — typewriter animation while streaming
-          if (isLast && isAI && (msg.text !== '' || msg.actHeading || msg.location)) {
+          // Shown word for word. After the turn's prose they sit a paragraph or so below it; alone, a turn's gap; straight
+          // after the player's line (a turn its shown lines carry), the line's own margin is the gap.
+          if (item.kind === 'world' || item.kind === 'thought' || item.kind === 'hint') {
+            const gap = item.kind === 'hint' ? 'mt-10'
+              : item.alone ? 'mt-12 desk:mt-14'
+              : history[index - 1]?.kind === 'player' ? undefined
+              : item.kind === 'thought' ? 'mt-[1.7em]' : 'mt-[1.2em]';
             return (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="mb-6"
-              >
-                <SceneHeader actHeading={msg.actHeading} location={msg.location} />
-                <TypewriterBlock text={msg.text} onProgress={follow} />
+              <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`${gap ?? ''} text-[18px]`}>
+                {item.kind === 'world' ? (
+                  // Something that happened on its own: soft italic, after the clock and the time it happened.
+                  <p className="m-0 max-w-[38em] font-sans italic leading-[1.8] text-lb-primary/[0.82]">
+                    <span className="not-italic text-lb-accent mr-[0.5em] whitespace-nowrap">
+                      <Clock aria-hidden size="0.95em" className="inline align-[-0.12em] mr-[0.35em]" strokeWidth={2} />
+                      <span className="text-[0.8em] text-lb-primary/75">{formatClock(item.clock)}</span>
+                    </span>
+                    {curlQuotes(item.text)}
+                  </p>
+                ) : (
+                  <Thought text={item.text} label={item.kind === 'hint' ? (narrator ? `${narrator} thinks` : 'You think') : undefined} />
+                )}
+                {hereLine(index)}
               </motion.div>
             );
           }
 
-          // Previous AI messages — static render
-          if (isAI && (msg.text !== '' || msg.actHeading || msg.location)) {
-            return (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="mb-6"
-              >
-                <SceneHeader actHeading={msg.actHeading} location={msg.location} />
-                <StoryRenderer text={msg.text} />
-              </motion.div>
-            );
-          }
-
-          return null;
+          const text = item.kind === 'ending' ? `**${item.name}**` : item.text;
+          const scene: Scene = item.kind === 'prose' ? item : {};
+          if (!text && !scene.act && !scene.location) return null;
+          const marks = item.kind === 'prose' ? item.marks : undefined;
+          const here = hereLine(index);
+          // Prose that answers no line of the player's (the world moving on its own, a closed turn's coda) is its own
+          // moment: a turn's gap above it, as a player's line has.
+          // A passage of the story shown after the narrator's prose carries on the same turn: a paragraph's gap. Straight
+          // after the player's line (a turn its shown lines carry), it answers that line as prose would: no gap of its own.
+          const continues = item.kind === 'prose' && item.shown && !item.alone && history[index - 1]?.kind !== 'player';
+          const ownMoment = !continues && index > 0 && history[index - 1].kind !== 'player';
+          // The latest block types in while it streams; earlier ones render whole.
+          return (
+            <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={ownMoment ? 'mt-12 desk:mt-14' : continues ? 'mt-[1.2em]' : undefined}>
+              <SceneHeader location={scene.location} clock={scene.clock} act={scene.act} first={index === 0} />
+              {index === history.length - 1
+                ? <TypewriterBlock text={text} onProgress={follow} marks={marks} onMark={examine} after={here} />
+                : <><StoryRenderer text={text} marks={marks} onMark={examine} />{here}</>}
+            </motion.div>
+          );
         })}
       </AnimatePresence>
 

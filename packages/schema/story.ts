@@ -1,7 +1,7 @@
 // The Story: everything authored for one game, as data. The engine knows no
 // particular Story (ADR-0004).
 import { z } from 'zod';
-import { ClockMinutes, Disposition, Id, Lock, Period, Placement, WeatherState } from './common.js';
+import { ClockMinutes, Conditions, Disposition, Id, Lock, Period, Placement, WeatherState } from './common.js';
 import { Rule } from './rule.js';
 
 const Beats = z.array(z.string().min(1));
@@ -45,6 +45,12 @@ export const StoryObject = z.object({
   item: z.boolean(),
   /** Placed but not yet visible; a revealObject Effect shows it. */
   hidden: z.boolean().optional(),
+  /**
+   * Examinable, but not listed: scenery for the room's sake, kept out of what the player is
+   * shown as worth their attention (the objects list, the "You see" line, the Try chips,
+   * underlined names). Everything else about it is an ordinary Object.
+   */
+  scenery: z.boolean().optional(),
   /** READ shows this text verbatim; examining the Object reads it too. */
   document: z.string().min(1).optional(),
   /** Reading this Object teaches the player this Fact; showing it tells the Fact to the person shown. */
@@ -103,6 +109,18 @@ export const Fact = z.object({
   voices: z.record(Id, z.string().min(1)).optional(),
   /** Words that would leak this Fact if they appeared in a beat visible earlier. */
   spoilerTerms: z.array(z.string().min(1)).optional(),
+  /**
+   * For a Fact the player tells as their answer: the right answer, shown only to the selector to judge a told answer
+   * (ADR-0005 §11), never narrated. Without it the statement is the answer.
+   */
+  answer: z.string().min(1).optional(),
+  /**
+   * For a Fact the player tells as their answer: the question the answer answers, as a line ("What is the old fellow,
+   * and what has he been?"). The judge uses it to tell a line that answers from one that only names the subject; a line
+   * that does not answer commits nothing, and the person puts this question again (docs/puzzle-contract.md). It must
+   * not give the answer away: the validator fails a word of the answer that is not in the Fact's topics.
+   */
+  question: z.string().min(1).optional(),
 }).strict();
 export type Fact = z.infer<typeof Fact>;
 
@@ -135,6 +153,22 @@ export const Ending = z.object({
   beats: Beats.min(1),
 }).strict();
 export type Ending = z.infer<typeof Ending>;
+
+/**
+ * A nudge the player can ask for. The first in authored order whose `when` holds is shown, word for word, in the
+ * narrator's inner voice; order them from the most specific to the most general.
+ */
+export const Hint = z.object({
+  id: Id,
+  when: Conditions.optional(),
+  /**
+   * A rung of a hint ladder: this hint holds only once the hint named here has been shown. List the ladder from its
+   * last rung to its first, so the next rung up comes before the one the player has already seen.
+   */
+  after: Id.optional(),
+  text: z.string().min(1),
+}).strict();
+export type Hint = z.infer<typeof Hint>;
 
 /** Who tells the story and how. Voice lines are authored style constraints, e.g. "first person, past tense". */
 export const Narrator = z.object({
@@ -170,5 +204,6 @@ export const Story = z.object({
   clues: z.array(Clue),
   rules: z.array(Rule),
   endings: z.array(Ending).min(1),
+  hints: z.array(Hint).default([]),
 }).strict();
 export type Story = z.infer<typeof Story>;

@@ -20,11 +20,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeedItem, PlayerView } from '../packages/schema/index.js';
 import { InvestigationRepository, type InvestigationSummary } from '../services/InvestigationRepository';
 import { postTurn, TurnRefused, type TurnBody, type TurnLine } from '../services/turnClient';
-import type { GameHistoryItem } from '../types';
 
 /** The Story a new Investigation starts on. The stress fixture until a real Story is authored for the new engine. */
-export const DEFAULT_STORY: string = import.meta.env.VITE_DEFAULT_STORY || 'stress';
-export const IDLE_TICK_MS = 120_000;
+const DEFAULT_STORY: string = import.meta.env.VITE_DEFAULT_STORY || 'stress';
+const IDLE_TICK_MS = 120_000;
 const MAX_IDLE_TICKS = 3;
 const IDLE_POLL_MS = 5_000;
 const LAST_KEY = 'lb:lastInvestigation';
@@ -42,15 +41,14 @@ function recall(): string | null {
   try { return localStorage.getItem(LAST_KEY); } catch { return null; }
 }
 
-/** The feed (plus the turn in flight) in the shape NarrativeFeed renders. */
-export function historyFrom(feed: FeedItem[], pending: Pending | null): GameHistoryItem[] {
-  const items: GameHistoryItem[] = feed.map(f =>
-    f.kind === 'player' ? { role: 'user', text: f.text }
-    : f.kind === 'prose' ? { role: 'assistant', text: f.text, location: f.location, actHeading: f.actHeading }
-    : { role: 'assistant', text: `**${f.name}**` });
-  if (pending?.player !== undefined) items.push({ role: 'user', text: pending.player });
-  if (pending) items.push({ role: 'assistant', text: pending.text });
-  return items;
+/** The feed plus the turn in flight, as feed items: what NarrativeFeed renders. */
+function historyFrom(feed: FeedItem[], pending: Pending | null): FeedItem[] {
+  if (!pending) return feed;
+  return [
+    ...feed,
+    ...(pending.player !== undefined ? [{ kind: 'player' as const, text: pending.player }] : []),
+    { kind: 'prose', text: pending.text },
+  ];
 }
 
 export function useInvestigation({ userId }: { userId: string | null }) {
@@ -95,7 +93,8 @@ export function useInvestigation({ userId }: { userId: string | null }) {
     setIsBusy(true);
     setError(null);
     const isTick = 'tick' in body;
-    if (!isTick) setPending({ player, text: '' });
+    // A hint is answered whole, in one line: nothing streams, so there is no turn in flight to show.
+    if (!isTick && !('hint' in body)) setPending({ player, text: '' });
     let resync = false;
     let ok = true;
     const onLine = (line: TurnLine) => {
@@ -181,6 +180,12 @@ export function useInvestigation({ userId }: { userId: string | null }) {
     await run({ investigationId: idRef.current, text }, text);
   }, [run]);
 
+  /** Ask for a hint: shown in the feed, costs no time. The view says whether one is on offer. */
+  const hint = useCallback(async () => {
+    if (!idRef.current) return;
+    await run({ investigationId: idRef.current, hint: true });
+  }, [run]);
+
   const remove = useCallback(async (id: string) => {
     try {
       await InvestigationRepository.remove(id);
@@ -238,6 +243,6 @@ export function useInvestigation({ userId }: { userId: string | null }) {
   return {
     investigationId, name, feed, pending, view, isBusy, investigations, error, isReady, cues, diaryNoted, engineOk,
     history: historyFrom(feed, pending),
-    start, send, resume, remove, refreshList, clearError: () => setError(null),
+    start, send, hint, resume, remove, refreshList, clearError: () => setError(null),
   };
 }

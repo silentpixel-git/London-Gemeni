@@ -4,17 +4,16 @@
 // middleware build the deps, scripts/qa-turn.ts passes in-memory ones.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { z } from 'zod';
 import {
-  Id, Story, type EventPayload, type LogEvent, type NarrationContext, type NarrationMode, type NarrationResult,
+  Story, TurnRequest, inCandidateSet, type EventPayload, type Selection, type LogEvent, type NarrationContext, type NarrationMode, type NarrationResult,
 } from '../packages/schema/index.js';
 import { loadStoryDir } from '../packages/schema/load.js';
 import {
-  apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, initialState, personsPresent, playerView, unintroducedNames,
+  apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, hintFor, initialState, personsPresent, playerView, shownCarries, unintroducedNames,
   replay, resolveTurn, startInvestigation, tick, type State,
 } from '../packages/engine/index.js';
-import { gateNarration, type GateVerdict } from '../packages/ai/gate.js';
-import { confineSelection } from '../packages/ai/selection.js';
+import { gateNarration, paragraphed, ParagraphStream, withoutShown, type GateVerdict } from '../packages/ai/gate.js';
+import { confineSelection, fromSelector, settleAnswer } from '../packages/ai/selection.js';
 import type { Ai } from '../packages/ai/types.js';
 import { SeqConflict, type InvestigationStore } from './investigationStore.js';
 
@@ -31,13 +30,6 @@ export interface TurnDeps {
   /** The clock stale-turn recovery reads; QA moves it. */
   now?: () => number;
 }
-
-const TurnRequest = z.union([
-  z.object({ investigationId: z.string().min(1), text: z.string().trim().min(1) }).strict(),
-  z.object({ investigationId: z.string().min(1), tick: z.literal(true) }).strict(),
-  z.object({ investigationId: z.string().min(1), resume: z.literal(true) }).strict(),
-  z.object({ start: z.object({ storyId: Id, name: z.string().trim().min(1) }).strict() }).strict(),
-]);
 
 /** Player lines offered to the selection model for "open it". */
 const RECENT_TEXTS = 4;
@@ -61,11 +53,11 @@ const PREPARE_ATTEMPTS = 3;
 const NDJSON = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' };
 
 export async function handleTurn(request: Request, deps: TurnDeps): Promise<Response> {
-  let body: z.infer<typeof TurnRequest>;
+  let body: TurnRequest;
   try {
     body = TurnRequest.parse(await request.json());
   } catch {
-    return fail(400, 'expected {investigationId, text}, {investigationId, tick: true}, {investigationId, resume: true} or {start: {storyId, name}}');
+    return fail(400, 'expected {investigationId, text}, {investigationId, tick: true}, {investigationId, hint: true}, {investigationId, resume: true} or {start: {storyId, name}}');
   }
   if ('resume' in body) {
     try {
@@ -73,6 +65,15 @@ export async function handleTurn(request: Request, deps: TurnDeps): Promise<Resp
     } catch (err) {
       console.error('api/turn resume:', err);
       return fail(500, 'the investigation could not be loaded');
+    }
+  }
+  if ('hint' in body) {
+    try {
+      return await hint(body.investigationId, deps);
+    } catch (err) {
+      if (err instanceof SeqConflict) return fail(409, LOST_RACE);
+      console.error('api/turn hint:', err);
+      return fail(500, 'the hint could not be shown');
     }
   }
 
@@ -119,7 +120,8 @@ export async function handleTurn(request: Request, deps: TurnDeps): Promise<Resp
         // Close the turn with its fallback line so the Investigation is not left busy.
         if (!closed) {
           const ctx = buildNarrationContext(turn.story, turn.state, turn.events, turn.mode, turn.from);
-          const { rows } = number(turn.story, turn.state, [fallbackNarrated(turn.story, ctx)], turn.seqFrom + turn.events.length);
+          const close = turn.quiet ? QUIET_CLOSE : fallbackNarrated(turn.story, ctx);
+          const { rows } = number(turn.story, turn.state, [close], turn.seqFrom + turn.events.length);
           await deps.store.append(turn.investigationId, rows).catch(e => console.error('api/turn close:', e));
         }
         send({ kind: 'error', message: 'narration failed' });
@@ -140,15 +142,15 @@ interface Prepared {
   prior: EventPayload[];
   seqFrom: number;
   mode: NarrationMode;
-  /** A Tick that changed nothing the player can see: not narrated. */
+  /** A Tick that changed nothing the player can see, or a turn its shown lines carry whole (shownCarries): not narrated. */
   quiet: boolean;
   /** Where the player stood before the turn (none on a start), so an act that moves them reads as an arrival. */
   from?: string;
 }
 
 type Refusal = { status: number; message: string };
-/** A request that resolves a turn (a resume reads only). */
-type TurnBody = Exclude<z.infer<typeof TurnRequest>, { resume: true }>;
+/** A request that resolves a turn (a resume reads only; a hint is not a turn). */
+type TurnBody = Exclude<TurnRequest, { resume: true } | { hint: true }>;
 
 /** Server steps 1–3: everything that can still answer with a plain HTTP error. A lost race for the next seq starts over from a fresh load. */
 async function prepare(body: TurnBody, deps: TurnDeps): Promise<Prepared | Refusal> {
@@ -201,8 +203,14 @@ async function prepareOnce(body: TurnBody, deps: TurnDeps): Promise<Prepared | R
     const set = candidates(story, before);
     const recentTexts = prior.flatMap(e => (e.kind === 'TurnReceived' ? [e.text] : [])).slice(-RECENT_TEXTS);
     // Exact commands skip the model (ADR-0003). The adapter confines too; the endpoint does not trust that it did.
-    const chosen = exactSelection(body.text, set) ?? (await deps.ai.select({ text: body.text, candidates: set, recentTexts }));
-    const selection = confineSelection(chosen, set, body.text);
+    const exact = exactSelection(body.text, set);
+    const reply = exact ?? (await deps.ai.select({ text: body.text, candidates: set, recentTexts }));
+    if (!exact && reply.kind === 'none' && reply.reason) console.info('api/turn select none:', reply.reason);
+    // The selector's own words for a none never reach the narrator; a told answer is judged here (ADR-0005 §11).
+    const chosen = exact ?? fromSelector(reply);
+    const settled = await settleAnswer(confineSelection(chosen, set, body.text), set, body.text, recentTexts, deps.ai);
+    // settleAnswer may move an answer onto another subject; whatever it settles on must still be in the set.
+    const selection: Selection = inCandidateSet(settled, set) ? settled : { kind: 'none', reason: 'selection outside the candidate set' };
     events = resolveTurn(story, before, { text: body.text, selection }).events;
   }
 
@@ -210,8 +218,10 @@ async function prepareOnce(body: TurnBody, deps: TurnDeps): Promise<Prepared | R
   const { rows, state } = number(story, before, events, seqFrom);
   await deps.store.append(body.investigationId, rows);
   const mode = modeFor(events);
-  const quiet = 'tick' in body && mode === 'compact' && state.location === before.location
-    && personsPresent(story, state).join() === personsPresent(story, before).join();
+  const quiet = ('tick' in body && mode === 'compact' && state.location === before.location
+    && personsPresent(story, state).join() === personsPresent(story, before).join())
+    // An examine whose description is shown word for word, and nothing else: the narrator would only retell it.
+    || (mode === 'compact' && shownCarries(story, before, events));
   return { investigationId: body.investigationId, story, state, events, prior, seqFrom, mode, quiet, from: before.location };
 }
 
@@ -227,9 +237,38 @@ async function resume(id: string, deps: TurnDeps): Promise<Response> {
   return new Response(JSON.stringify(line) + '\n', { headers: NDJSON });
 }
 
-/** A turn's last rows are its Narrated and Observations; anything else last means a turn is open. */
+/**
+ * A hint: the Story's first whose conditions hold (a ladder's rung only once the rung before it has been shown),
+ * recorded as HintShown and answered in one `done` line.
+ * Not a turn: no clock, no AI, nothing else changes. Refused while a turn is open, like any request that appends.
+ */
+async function hint(id: string, deps: TurnDeps): Promise<Response> {
+  const inv = await deps.store.load(id);
+  if (!inv) return fail(404, `no investigation ${id}`);
+  const story = deps.loadStory(inv.storyId);
+  if (!story) return fail(500, `the investigation's story ${inv.storyId} is not on this server`);
+  let log = inv.events;
+  if (log.length && !closesTurn(log[log.length - 1].payload)) {
+    const age = inv.headAt === null ? 0 : (deps.now ?? Date.now)() - inv.headAt;
+    if (age < STALE_TURN_MS) return fail(409, BUSY);
+    log = [...log, ...(await closeStaleTurn(story, log, id, deps.store))];
+  }
+  const prior = log.map(e => e.payload);
+  const state = replay(story, prior);
+  const shownHints = new Set(prior.flatMap(e => (e.kind === 'HintShown' ? [e.hint] : [])));
+  const h = state.ended ? null : hintFor(story, state, shownHints);
+  if (!h) return fail(404, 'no hint now');
+  const shown: EventPayload = { kind: 'HintShown', hint: h.id };
+  const { rows } = number(story, state, [shown], (log.at(-1)?.seq ?? -1) + 1);
+  await deps.store.append(id, rows);
+  const after = [...prior, shown];
+  const line = { kind: 'done', narrated: { text: '', beats: [] }, observations: [], view: playerView(story, after), feed: feedOf(story, after).slice(feedOf(story, prior).length) };
+  return new Response(JSON.stringify(line) + '\n', { headers: NDJSON });
+}
+
+/** A turn's last rows are its Narrated and Observations; a HintShown stands alone. Anything else last means a turn is open. */
 function closesTurn(e: EventPayload): boolean {
-  return e.kind === 'Narrated' || e.kind === 'ObservationRecorded';
+  return e.kind === 'Narrated' || e.kind === 'ObservationRecorded' || e.kind === 'HintShown';
 }
 
 /** The turn's Beats and an engine-built line per Event as its whole narration: the fallback when prose cannot be had. */
@@ -255,14 +294,18 @@ export function clientCues(story: Story, events: EventPayload[]): { cues: string
   return { cues: [...cues], diary };
 }
 
-/** Close a turn whose request died before narrating it, with the fallback it would have used. */
+/** The row that closes a turn not narrated: a quiet Tick, or a turn its shown lines carry. */
+const QUIET_CLOSE: EventPayload = { kind: 'Narrated', text: '', beats: [] };
+
+/** Close a turn whose request died before narrating it, as it would have closed: empty if its shown lines carry it, else the fallback. */
 async function closeStaleTurn(story: Story, log: LogEvent[], id: string, store: InvestigationStore): Promise<LogEvent[]> {
   let from = log.length;
   while (from > 0 && !closesTurn(log[from - 1].payload)) from--;
   const open = log.slice(from).map(e => e.payload);
   const state = replay(story, log.map(e => e.payload));
+  const carried = shownCarries(story, replay(story, log.slice(0, from).map(e => e.payload)), open);
   const ctx = buildNarrationContext(story, state, open, modeFor(open));
-  const { rows } = number(story, state, [fallbackNarrated(story, ctx)], log[log.length - 1].seq + 1);
+  const { rows } = number(story, state, [carried ? QUIET_CLOSE : fallbackNarrated(story, ctx)], log[log.length - 1].seq + 1);
   await store.append(id, rows);
   return rows;
 }
@@ -272,8 +315,8 @@ function modeFor(events: EventPayload[]): NarrationMode {
   if (events.some(e => e.kind === 'InvestigationStarted')) return 'opening';
   if (events.some(e => e.kind === 'FlavourRequested')) return 'flavour';
   const substantive = events.some(e =>
-    e.kind === 'ClueDiscovered' || e.kind === 'BeatQueued' || e.kind === 'Moved' || e.kind === 'ActEntered' || e.kind === 'GameEnded'
-    || (e.kind === 'FactDisclosed' && e.to === 'player') || (e.kind === 'FactLearned' && e.person === 'player'));
+    e.kind === 'ClueDiscovered' || (e.kind === 'BeatQueued' && !e.as) || e.kind === 'Moved' || e.kind === 'ActEntered' || e.kind === 'GameEnded'
+    || (e.kind === 'FactDisclosed' && e.to === 'player' && !e.silent) || (e.kind === 'FactLearned' && e.person === 'player' && !e.silent));
   return substantive ? 'full' : 'compact';
 }
 
@@ -282,15 +325,19 @@ function modeFor(events: EventPayload[]): NarrationMode {
  * sent whole in `done.narrated.text`, which is the canonical prose for the
  * turn and replaces whatever streamed. The gate always judges against the
  * original context, since the retry's extra line names the very inventions
- * it rejected and would otherwise license them.
+ * it rejected and would otherwise license them. A sentence that restates a
+ * line shown word for word after the prose is dropped (withoutShown), so the
+ * streamed text can lose a sentence when `done` arrives.
  */
 async function narrateGated(
   story: Story, ctx: NarrationContext, ai: Ai, gate: NonNullable<TurnDeps['gate']>, onDelta: (delta: string) => void,
   unintroduced: string[] = [],
 ): Promise<NarrationResult> {
-  const first = await collect(ai.narrate(ctx), onDelta);
+  // The stream goes out in the paragraphs the final prose will have, so the reader sees each break as it comes.
+  const paragraphs = new ParagraphStream();
+  const first = await collect(ai.narrate(ctx), delta => { const out = paragraphs.push(delta); if (out) onDelta(out); });
   const verdict = first.prose.trim() ? gate(ctx, first, unintroduced) : { ok: false, inventions: [] };
-  if (verdict.ok) return first;
+  if (verdict.ok) return { ...first, prose: paragraphed(withoutShown(first.prose, ctx.shown, ownLines(ctx))) };
   // What the gate caught, so a run of rejections can be read from the function's logs.
   console.warn('api/turn gate rejected:', ctx.mode, verdict.inventions.map(i => i.token).join(', ') || 'empty prose');
   const retryCtx: NarrationContext = verdict.inventions.length
@@ -298,10 +345,13 @@ async function narrateGated(
     : ctx;
   const second = await collect(ai.narrate(retryCtx), () => {});
   const again = second.prose.trim() ? gate(ctx, second, unintroduced) : { ok: false, inventions: [] };
-  if (again.ok) return second;
+  if (again.ok) return { ...second, prose: paragraphed(withoutShown(second.prose, ctx.shown, ownLines(ctx))) };
   console.warn('api/turn gate rejected the retry, falling back:', ctx.mode, again.inventions.map(i => i.token).join(', ') || 'empty prose');
   return { prose: fallbackProse(story, ctx), observations: [] };
 }
+
+/** What the narrator was given to say this turn: a shown line that repeats it does not make it an echo. */
+const ownLines = (ctx: NarrationContext) => [...ctx.beats, ...ctx.facts.flatMap(f => [f.statement, f.voice ?? ''])];
 
 async function collect(chunks: AsyncIterable<{ kind: 'text'; delta: string } | { kind: 'done'; result: NarrationResult }>, onDelta: (delta: string) => void): Promise<NarrationResult> {
   for await (const c of chunks) {

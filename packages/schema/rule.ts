@@ -2,7 +2,7 @@
 // Trigger and Effect are closed unions on purpose (ADR-0004): the prover and
 // the editor can only reason about what they can enumerate.
 import { z } from 'zod';
-import { Conditions, Disposition, Id, Lock, PersonOrPlayer, Placement, Verb, ClockMinutes } from './common.js';
+import { BeatShown, Conditions, Disposition, Id, Lock, PersonOrPlayer, Placement, Verb, ClockMinutes } from './common.js';
 
 export const Trigger = z.discriminatedUnion('kind', [
   /** A built-in verb resolved on a target. Empty arrays mean "any". The verb is the one resolved: examining an Object with a document is a read. */
@@ -25,7 +25,8 @@ export const Trigger = z.discriminatedUnion('kind', [
   /** The two Objects combined, or one used on the other. */
   z.object({ kind: z.literal('combine'), items: z.array(Id).length(2) }).strict(),
   /** A Fact was told. Omitted fields match anything. */
-  z.object({ kind: z.literal('disclosed'), fact: Id.optional(), from: PersonOrPlayer.optional(), to: PersonOrPlayer.optional() }).strict(),
+  /** `agrees`: told by the player, only an answer that agrees (true) or does not (false) with the Fact's answer (`answer ?? statement`, ADR-0005 §11). The validator refuses it on any other teller. */
+  z.object({ kind: z.literal('disclosed'), fact: Id.optional(), from: PersonOrPlayer.optional(), to: PersonOrPlayer.optional(), agrees: z.boolean().optional() }).strict(),
   /**
    * The player and the person come to share a location: the player arrives where
    * the person is, the person arrives where the player is (a Rule, a schedule,
@@ -51,11 +52,21 @@ export const Effect = z.discriminatedUnion('kind', [
   /** Brings the person to wherever the player is. */
   z.object({ kind: z.literal('summonPerson'), person: Id }).strict(),
   z.object({ kind: z.literal('dismissPerson'), person: Id }).strict(),
-  /** The person learns the Fact, optionally after N time-period boundaries; entering any act delivers it at once. */
-  z.object({ kind: z.literal('grantFact'), person: PersonOrPlayer, fact: Id, delayPeriods: z.number().int().min(0).optional() }).strict(),
+  /**
+   * The person learns the Fact, optionally after N time-period boundaries; entering any act delivers it at once.
+   * `from`: someone tells it, as a Rule's Beat speaks for them; the player is on one side (ADR-0005 §9). Recorded as
+   * an answered ask: Spoke, then a disclosure (the Ledger, who hears the turn, the Clue, disclosed Rules), and the
+   * teller learns it first if they did not know it. An absent other side makes it a plain, unattributed grant. Not with a delay.
+   */
+  /** `silent`: learned (and told, with `from`) without the narrator saying it, because a Beat shown word for word in the same Rule says it, or it is only the player's answer to give. */
+  z.object({ kind: z.literal('grantFact'), person: PersonOrPlayer, fact: Id, delayPeriods: z.number().int().min(0).optional(), from: PersonOrPlayer.optional(), silent: z.boolean().optional() }).strict(),
   z.object({ kind: z.literal('setDisposition'), person: Id, disposition: Disposition }).strict(),
-  /** Authored lines the narrator must carry this turn. asQuote renders as a world blockquote. */
-  z.object({ kind: z.literal('playBeat'), beats: z.array(z.string().min(1)).min(1), asQuote: z.boolean().optional() }).strict(),
+  /**
+   * Authored lines for this turn. Without `as` the narrator carries them in its prose. With `as` they are finished
+   * text the player reads word for word, after the turn's prose: 'world' something that happens on its own (shown
+   * with the clock), 'thought' the narrator's inner voice. The narrator never writes those.
+   */
+  z.object({ kind: z.literal('playBeat'), beats: z.array(z.string().min(1)).min(1), as: BeatShown.optional() }).strict(),
   z.object({ kind: z.literal('cue'), sound: Id }).strict(),
   z.object({ kind: z.literal('advanceAct'), act: z.number().int().min(0) }).strict(),
   z.object({ kind: z.literal('endGame'), ending: Id }).strict(),

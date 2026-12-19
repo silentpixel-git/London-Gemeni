@@ -23,13 +23,18 @@ export default {
         'lb-paper':   'rgb(var(--lb-paper)   / <alpha-value>)',
         'lb-primary': 'rgb(var(--lb-primary) / <alpha-value>)',
         'lb-accent':  'rgb(var(--lb-accent)  / <alpha-value>)',
+        // The accent as text: the plain accent is about 3:1 on the page, too faint for words.
+        'lb-accent-ink': 'rgb(var(--lb-accent-ink) / <alpha-value>)',
         'lb-muted':   'rgb(var(--lb-muted)   / <alpha-value>)',
         'lb-border':  'rgb(var(--lb-border)  / <alpha-value>)',
       },
       fontFamily: {
         sans:     ['"Lato"', 'sans-serif'],
+        // Headings only: titles, mastheads, panel and section headings. Never names,
+        // quotes, body or status text (game-direction skill, "Typography").
         serif:    ['"Playfair Display"', 'serif'],
-        playfair: ['"Playfair"', 'serif'],
+        // The narrator's inner voice only: thoughts and hints, in italic.
+        thought:  ['"Source Serif 4"', 'Georgia', 'serif'],
       },
       // Motion vocabulary (tokens: components/motionTokens.ts).
       //   hover/controls: duration-150 ease-out
@@ -43,5 +48,4 @@ export default {
       },
     },
   },
-  plugins: [require('tailwindcss-animate')],
 };
