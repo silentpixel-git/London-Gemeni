@@ -22,7 +22,7 @@
 //   transcript           for each present person: s.transcript[person] ?? []
 //   wordBudget           mode opening 220, full 160, compact 90, flavour 70
 import type { EventPayload, Id, NarrationContext, NarrationMode, Story } from '../schema/index.js';
-import { currentAct, currentPeriod, inventory, personsPresent, visibleObjects, type State } from './state.js';
+import { apply, currentAct, currentPeriod, inventory, personsPresent, visibleObjects, type State } from './state.js';
 
 const BUDGET: Record<NarrationMode, number> = { opening: 220, full: 160, compact: 90, flavour: 70 };
 
@@ -158,7 +158,8 @@ export function buildNarrationContext(story: Story, s: State, turnEvents: EventP
  * examined, each thing examined has its whole description among the shown lines, and nothing else happened that
  * is the narrator's to tell (no beat to tell, no Fact said, no move, no miss). Bookkeeping (a Rule fired, a flag, a
  * cue, the clock) is not news, and nor is a placement that leaves a thing where `before` had it (a Rule giving
- * the player what they already hold). The server does not narrate such a turn.
+ * the player what they already hold). Nor may anyone come or go on their schedule meanwhile. The server does not
+ * narrate such a turn.
  */
 export function shownCarries(story: Story, before: State, turnEvents: EventPayload[]): boolean {
   const shown = turnEvents.flatMap(e => (e.kind === 'BeatQueued' && e.as ? e.beats : []));
@@ -180,7 +181,10 @@ export function shownCarries(story: Story, before: State, turnEvents: EventPaylo
       default: return false;
     }
   }
-  return examined;
+  if (!examined) return false;
+  // The clock an examine costs can cross a period boundary, and a schedule moves people with no event of its own.
+  const after = turnEvents.reduce((x, e) => apply(story, x, e), before);
+  return after.location === before.location && personsPresent(story, after).join() === personsPresent(story, before).join();
 }
 
 /**

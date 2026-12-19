@@ -120,7 +120,8 @@ export async function handleTurn(request: Request, deps: TurnDeps): Promise<Resp
         // Close the turn with its fallback line so the Investigation is not left busy.
         if (!closed) {
           const ctx = buildNarrationContext(turn.story, turn.state, turn.events, turn.mode, turn.from);
-          const { rows } = number(turn.story, turn.state, [fallbackNarrated(turn.story, ctx)], turn.seqFrom + turn.events.length);
+          const close = turn.quiet ? QUIET_CLOSE : fallbackNarrated(turn.story, ctx);
+          const { rows } = number(turn.story, turn.state, [close], turn.seqFrom + turn.events.length);
           await deps.store.append(turn.investigationId, rows).catch(e => console.error('api/turn close:', e));
         }
         send({ kind: 'error', message: 'narration failed' });
@@ -293,14 +294,18 @@ export function clientCues(story: Story, events: EventPayload[]): { cues: string
   return { cues: [...cues], diary };
 }
 
-/** Close a turn whose request died before narrating it, with the fallback it would have used. */
+/** The row that closes a turn not narrated: a quiet Tick, or a turn its shown lines carry. */
+const QUIET_CLOSE: EventPayload = { kind: 'Narrated', text: '', beats: [] };
+
+/** Close a turn whose request died before narrating it, as it would have closed: empty if its shown lines carry it, else the fallback. */
 async function closeStaleTurn(story: Story, log: LogEvent[], id: string, store: InvestigationStore): Promise<LogEvent[]> {
   let from = log.length;
   while (from > 0 && !closesTurn(log[from - 1].payload)) from--;
   const open = log.slice(from).map(e => e.payload);
   const state = replay(story, log.map(e => e.payload));
+  const carried = shownCarries(story, replay(story, log.slice(0, from).map(e => e.payload)), open);
   const ctx = buildNarrationContext(story, state, open, modeFor(open));
-  const { rows } = number(story, state, [fallbackNarrated(story, ctx)], log[log.length - 1].seq + 1);
+  const { rows } = number(story, state, [carried ? QUIET_CLOSE : fallbackNarrated(story, ctx)], log[log.length - 1].seq + 1);
   await store.append(id, rows);
   return rows;
 }

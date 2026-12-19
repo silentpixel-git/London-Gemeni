@@ -10,7 +10,7 @@
 import { join } from 'node:path';
 import { Story, validateStory, type EventPayload, type Selection } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
-import { buildNarrationContext, candidates, fallbackProse, shownCarries, initialState, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
+import { buildNarrationContext, candidates, fallbackProse, personsPresent, shownCarries, initialState, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
 import { suggestionsFor } from '../services/viewFormat';
 import { confineSelection, fromSelector, repairSelectionReply, settleAnswer } from '../packages/ai/selection';
 import { buildSelectPrompt } from '../packages/ai/prompts';
@@ -137,6 +137,16 @@ section('open / take / examine / drop');
     '…but without the scene, with only part of it, or with nothing examined, the narrator tells it');
   check(!shownCarries(story, prior, [...examined, scene, moved]) && !shownCarries(story, prior, [...examined, scene, { kind: 'BeatQueued', rule: 'any', beats: ['A clock strikes.'] }]),
     '…and anything else the turn did (a thing moved, a beat to tell) is still the narrator\'s');
+  {
+    // The examine's minutes carry the clock past a period boundary: the housekeeper's schedule takes her offstage
+    // with no PersonMoved. Someone leaving is the narrator's to tell, so the turn is not carried.
+    const late: State = { ...startInvestigation(story, 1).state, act: 1, location: 'garden', clock: 1378 };
+    const r = resolveTurn(story, late, { text: 'examine the rose', selection: { kind: 'intent', verb: 'examine', target: 'rose' } });
+    const roseScene: EventPayload = { kind: 'BeatQueued', rule: 'any', beats: story.objects.find(o => o.id === 'rose')!.beats, as: 'scene' };
+    const evs = [...r.events.slice(0, r.events.findIndex(e => e.kind === 'Examined') + 1), roseScene, ...r.events.slice(r.events.findIndex(e => e.kind === 'Examined') + 1)];
+    const present = (x: State) => personsPresent(story, x).join();
+    check(present(late) !== present(r.state) && !shownCarries(story, late, evs), 'an examine during which someone comes or goes on their schedule is still narrated', `${present(late)} → ${present(r.state)}`);
+  }
   check(has(go('take the key', { verb: 'take', target: 'brass_key' }), e => e.kind === 'Taken') && where('brass_key').kind === 'inventory', 'take → carried');
   check(has(go('drop the key', { verb: 'drop', target: 'brass_key' }), e => e.kind === 'Dropped') && where('brass_key').kind === 'location', 'drop → lies here');
   const miss = () => resolveTurn(story, s, { text: 'polish the key on the moon', selection: { kind: 'none' } });

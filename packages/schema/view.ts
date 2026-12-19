@@ -60,7 +60,7 @@ export type FeedItem =
      * command. Only words the prose itself shows: the Story's aliases never leave the server.
      */
     marks?: Array<{ phrase: string; name: string }>;
-    /** A passage of the story shown word for word straight after the narrator's prose for the same turn (a `scene` Beat). */
+    /** A passage of the story shown word for word straight after the narrator's prose for the same turn, or straight after the player's line when the shown lines carry the turn (a `scene` Beat). */
     shown?: true;
     /** On a shown passage: the turn showed nothing else (a quiet Tick), so it is a moment of its own. */
     alone?: true;

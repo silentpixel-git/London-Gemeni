@@ -337,6 +337,52 @@ check('gate rejects twice: falls back to the Beats then the engine line, no Obse
   check('quiet Tick: the clock still moved', (quiet.done?.view as PlayerView).clock > (greeted.done?.view as PlayerView).clock);
 }
 
+// ── A turn its shown lines carry ────────────────────────────────────────────
+
+{
+  // An examine whose whole description a Rule shows word for word: the narrator would only retell it.
+  const clock = story.objects.find(o => o.id === 'hall_clock')!;
+  const showClock = { id: 'clock_shown', trigger: { kind: 'action' as const, verb: ['examine' as const], target: ['hall_clock'] }, once: false, effects: [{ kind: 'playBeat' as const, as: 'scene' as const, beats: clock.beats }] };
+  const shownToy = { ...story, rules: [...story.rules, showClock] };
+  const loadShown = (storyId: string) => (storyId === 'toy' ? shownToy : null);
+  let narrations = 0;
+  const counting: Ai = {
+    select: async () => ({ kind: 'intent', verb: 'examine', target: 'hall_clock' }),
+    async *narrate() { narrations++; yield { kind: 'done', result: { prose: 'Prose.', observations: [] } }; },
+  };
+  let now = 1_000_000;
+  let refuse = 0;
+  const base = memoryStore(() => now);
+  // A store that can refuse the row that closes a turn, as a dying function would leave it.
+  const s: InvestigationStore = { ...base, append: async (id, rows) => {
+    if (refuse > 0 && rows.some(r => r.payload.kind === 'Narrated')) { refuse--; throw new Error('store down'); }
+    return base.append(id, rows);
+  } };
+  const deps = { store: s, ai: counting, loadStory: loadShown, gate: () => ({ ok: true, inventions: [] }), now: () => now };
+  const st = await post({ start: { storyId: 'toy', name: 'QA shown' } }, deps);
+  const invId = st.turn?.investigationId as string;
+  const before = narrations;
+  const looked = await post({ investigationId: invId, text: 'examine the long-case clock' }, deps);
+  const feed = (looked.done?.feed ?? []) as FeedItem[];
+  check('a turn its shown lines carry: no narration call, empty prose; its feed is the player\'s line, then the description',
+    looked.status === 200 && wellOrdered(looked.kinds) && narrations === before && looked.done?.narrated.text === ''
+    && feed.length === 2 && feed[0].kind === 'player' && feed[1].kind === 'prose' && feed[1].shown === true && !feed[1].alone && feed[1].text === clock.beats.join('\n\n'),
+    `${looked.kinds.join(',')} narrations ${narrations - before} ${JSON.stringify(feed)}`);
+  const resumed = await post({ investigationId: invId, resume: true }, deps);
+  check('…and a reload renders the same feed', JSON.stringify((resumed.lines[0].feed as FeedItem[]).slice(-2)) === JSON.stringify(feed));
+  // The closing row refused once: the stream's own close closes it. Refused twice: the next request's stale close does.
+  refuse = 1;
+  const once = await post({ investigationId: invId, text: 'examine the long-case clock' }, deps);
+  refuse = 2;
+  const broken = await post({ investigationId: invId, text: 'examine the long-case clock' }, deps);
+  now += STALE_TURN_MS + 1;
+  await post({ investigationId: invId, text: 'examine the long-case clock' }, deps);
+  const log = await logOf(s, invId);
+  const closes = log.filter(e => e.payload.kind === 'Narrated').map(e => (e.payload as { text: string }).text);
+  check('a carried turn whose close failed is closed empty, by the stream or by the next request, never with fallback prose',
+    once.kinds.includes('error') && broken.kinds.includes('error') && closes.length >= 4 && closes.slice(-4).every(t => t === '') && consecutive(log.map(e => e.seq)), JSON.stringify(closes));
+}
+
 // ── The exact-command fast path (ADR-0003) ──────────────────────────────────
 
 const opening: CandidateSet = candidates(story, initialState(story, 42));

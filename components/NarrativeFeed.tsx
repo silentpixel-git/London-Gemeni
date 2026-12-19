@@ -191,13 +191,15 @@ export function NarrativeFeed({
             );
           }
 
-          // Shown word for word. After the turn's prose they sit a paragraph or so below it; alone, a turn's gap.
+          // Shown word for word. After the turn's prose they sit a paragraph or so below it; alone, a turn's gap; straight
+          // after the player's line (a turn its shown lines carry), the line's own margin is the gap.
           if (item.kind === 'world' || item.kind === 'thought' || item.kind === 'hint') {
             const gap = item.kind === 'hint' ? 'mt-10'
               : item.alone ? 'mt-12 desk:mt-14'
+              : history[index - 1]?.kind === 'player' ? undefined
               : item.kind === 'thought' ? 'mt-[1.7em]' : 'mt-[1.2em]';
             return (
-              <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`${gap} text-[18px]`}>
+              <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`${gap ?? ''} text-[18px]`}>
                 {item.kind === 'world' ? (
                   // Something that happened on its own: soft italic, after the clock and the time it happened.
                   <p className="m-0 max-w-[38em] font-sans italic leading-[1.8] text-lb-primary/[0.82]">
@@ -222,8 +224,9 @@ export function NarrativeFeed({
           const here = hereLine(index);
           // Prose that answers no line of the player's (the world moving on its own, a closed turn's coda) is its own
           // moment: a turn's gap above it, as a player's line has.
-          // A passage of the story shown after the narrator's prose carries on the same turn: a paragraph's gap.
-          const continues = item.kind === 'prose' && item.shown && !item.alone;
+          // A passage of the story shown after the narrator's prose carries on the same turn: a paragraph's gap. Straight
+          // after the player's line (a turn its shown lines carry), it answers that line as prose would: no gap of its own.
+          const continues = item.kind === 'prose' && item.shown && !item.alone && history[index - 1]?.kind !== 'player';
           const ownMoment = !continues && index > 0 && history[index - 1].kind !== 'player';
           // The latest block types in while it streams; earlier ones render whole.
           return (

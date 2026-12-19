@@ -3,7 +3,7 @@
 //
 // feedOf groups the log by its closing rows: a turn's group runs to its
 // Narrated (Observations follow it and belong to the same turn). Groups not
-// yet closed are left out, as is a Narrated with no text (a quiet Tick).
+// yet closed are left out, as is a Narrated with no text (a quiet Tick, or a turn its shown lines carry).
 // A group's prose carries the location heading on an arrival (opening, Moved,
 // Looked, or an act that put the player somewhere new) and the act heading
 // whenever an act begins. Beats shown word for word follow the prose, in log

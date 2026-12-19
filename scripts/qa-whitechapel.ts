@@ -373,7 +373,9 @@ section('the puzzle contracts: the question, the evidence shown, the hint ladder
   r.log.push(...none.events); r.s = none.state;
   check(!r.flag('soldier_read') && r.topic('watson_reading_soldier', 'tell'), '…and commits nothing: the old fellow is unread, his answer still to give');
 
+  const exAt = r.s;
   const ex = r.examine('street_soldier');
+  check(shownCarries(story, exAt, ex), 'the first examine of him is carried by the scene too: the narrator is not called');
   check(fired(ex, 'soldier_described') && showsAll(r, ex, objBeats('street_soldier')), 'examining the old fellow shows his description word for word (S1–S6)');
   check(/comes down a little short/.test(objBeats('street_soldier').join(' ')), 'the stride shows the thigh healed short, as Holmes reads it');
   check(!objBeats('street_soldier').some(b => ctxOf(r, ex).beats.includes(b)), '…and the narrator is not handed it to tell again');
