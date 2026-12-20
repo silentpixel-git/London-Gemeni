@@ -94,6 +94,16 @@ check(verdict('Fine.', [{ key: 'clock_grain', subject: 'hall_clock', text: 'The 
   same('She had fifteen keys.', 'fifteen', '…but not as a count', waited);
   same('She came fifteen minutes ago.', 'fifteen', '…nor as how long ago something was', waited);
 
+  same('I looked at nine keys on the table, and after eight men I gave nine to her.', 'nine,eight', 'a preposition alone does not make a number a time');
+  same('She came at nine in the evening, or at 8:35; it struck eight as I rose, and by then it was five and twenty past.', 'five,twenty', 'a time may be followed by the words that follow a time');
+  same('The clock said thirty past eight.', 'thirty', 'a part of the clock\'s number is not the number');
+  const after = (minutes: number) => ({ ...ctx, events: [{ kind: 'ClockAdvanced' as const, minutes }] });
+  same('I waited five hours.', 'five', 'five minutes do not license five hours', after(5));
+  same('I waited five minutes.', 'five', 'nor twenty-five minutes five', after(25));
+  same('I waited twenty-five minutes.', '', '…only twenty-five', after(25));
+  same('I waited three hours, or 180 minutes.', '', 'whole hours may be said as hours', after(180));
+  same('I waited three minutes.', 'three', '…and not as minutes', after(180));
+
   const obs = (text: string) => canonObservations(ctx, [{ key: 'k', subject: 'hall_clock', text }]).length;
   check(obs('Thwaites made the case.') === 0 && obs('The walnut is worn pale.') === 1,
     'an Observation opening with a word that could be a name is not made canon; the prose stands');

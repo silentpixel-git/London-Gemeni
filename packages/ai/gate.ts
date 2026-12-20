@@ -74,45 +74,58 @@ function contextHaystack(ctx: NarrationContext): string {
   return parts.join(' \n ').toLowerCase();
 }
 
-/** 1 to 99 in words: 45 is "forty", "five". */
-const spell = (n: number): string[] => (n < 20 ? [ONES[n]] : [TENS[Math.floor(n / 10)], ONES[n % 10]]).filter(Boolean);
-const figures = (n: number): string[] => [String(n), ...(n < 100 ? spell(n) : [])];
+/** 1 to 99 in words: 45 is "forty five". */
+const spell = (n: number): string => (n < 20 ? ONES[n] : `${TENS[Math.floor(n / 10)]} ${ONES[n % 10]}`.trim());
+const figures = (n: number): string[] => [String(n), ...(n > 0 && n < 100 ? [spell(n)] : [])];
 
-/** The numbers a narrator tells this time of day with: 20:35 is 20, eight and thirty-five, or twenty-five to nine. */
+/** The numbers, each whole, a narrator tells this time of day with: 20:35 is eight, thirty-five, twenty-five to nine, or 8:35. */
 function clockNumbers(minutes: number): Set<string> {
   const m = ((minutes % 1440) + 1440) % 1440;
-  const hour = Math.floor(m / 60), past = m % 60;
-  return new Set([String(hour), ...figures(hour % 12 || 12), ...figures((hour + 1) % 12 || 12), ...(past ? [...figures(past), ...figures(60 - past)] : [])]);
+  const hour = Math.floor(m / 60), past = m % 60, h12 = hour % 12 || 12;
+  const digits = String(past).padStart(2, '0');
+  return new Set([...figures(hour), ...figures(h12), ...figures((hour + 1) % 12 || 12), `${hour} ${digits}`, `${h12} ${digits}`,
+    ...(past ? [...figures(past), ...figures(60 - past), `${spell(h12)} ${spell(past)}`] : [])]);
 }
 
-/** The numbers that say how long the turn took, in minutes, or in hours when whole. */
-function elapsedNumbers(ctx: NarrationContext): Set<string> {
+/** How long the turn took, each with its unit: "15 minute", "fifteen minute", and in hours when whole. */
+function elapsedTimes(ctx: NarrationContext): Set<string> {
   return new Set(ctx.events.flatMap(e => (e.kind === 'ClockAdvanced' || e.kind === 'TickResolved'
-    ? [...figures(e.minutes), ...(e.minutes % 60 === 0 ? figures(e.minutes / 60) : [])] : [])));
+    ? [...figures(e.minutes).map(n => `${n} minute`), ...(e.minutes % 60 === 0 ? figures(e.minutes / 60).map(n => `${n} hour`) : [])] : [])));
 }
+
+/** What may come straight after an hour: "at nine in the evening", "it struck nine as I rose". Any other word is what is counted. */
+const AFTER_HOUR = new Set(['in', 'at', 'on', 'by', 'and', 'or', 'but', 'when', 'as', 'if', 'then', 'before', 'that', 'this', 'tonight',
+  'i', 'you', 'he', 'she', 'it', 'we', 'they', 'the', 'sharp', 'precisely', 'exactly', "o'clock"]);
 
 /**
  * The digit runs and spelled numbers in `text` that `known` does not hold. The clock and the turn's length
  * license their own numbers, but only said as a time: "gone eight" and "fifteen minutes", never "eight keys".
  */
 function unknownNumbers(text: string, known: Set<string>, ctx: NarrationContext): string[] {
-  const clock = clockNumbers(ctx.clock.minutes), elapsed = elapsedNumbers(ctx);
-  const toks = text.toLowerCase().replace(/’/g, "'").match(/\p{L}+(?:'\p{L}+)*|\d+/gu) ?? [];
+  const clock = clockNumbers(ctx.clock.minutes), elapsed = elapsedTimes(ctx);
+  // Words, numbers, and the punctuation that ends what a number could be counting.
+  const toks = text.toLowerCase().replace(/’/g, "'").match(/\p{L}+(?:'\p{L}+)*|\d+|[.,;:!?…—"”)]/gu) ?? [];
   const numeric = (t = '') => /^\d+$/.test(t) || SPELLED.has(t) || ONES.includes(t, 1);
-  const unit = (t = '') => /^(?:minute|hour)s?$/.test(t);
-  return toks.filter((t, i) => {
-    if (!(/^\d+$/.test(t) || SPELLED.has(t)) || known.has(t)) return false;
-    // "twenty-five" is judged by what stands either side of the whole of it.
-    let a = i, b = i;
-    while (numeric(toks[a - 1])) a--;
-    while (numeric(toks[b + 1])) b++;
-    const before = toks[a - 1] ?? '', after = toks[b + 1] ?? '';
-    if (elapsed.has(t) && unit(after) && toks[b + 2] !== 'ago') return false;
-    const told = /^(?:at|gone|after|till|until|struck|strikes?|chimed|chimes)$/.test(before)
-      || (/^(?:past|to)$/.test(before) && (/^(?:quarter|half)$/.test(toks[a - 2] ?? '') || numeric(toks[a - 2]) || unit(toks[a - 2])))
-      || /^(?:o'clock|past|to)$/.test(unit(after) ? toks[b + 2] ?? '' : after);
-    return !(clock.has(t) && told);
-  });
+  const unitOf = (t = '') => /^(minute|hour)s?$/.exec(t)?.[1];
+  const out: string[] = [];
+  for (let i = 0; i < toks.length; i++) {
+    if (!numeric(toks[i])) continue;
+    // "twenty-five" and "8:35" are judged whole, by what stands either side.
+    let end = i + 1;
+    while (numeric(toks[end]) || (toks[end] === ':' && /^\d+$/.test(toks[end - 1]) && /^\d+$/.test(toks[end + 1] ?? ''))) end++;
+    const run = toks.slice(i, end).filter(t => t !== ':');
+    const whole = run.join(' '), before = toks[i - 1] ?? '', before2 = toks[i - 2] ?? '';
+    const unit = unitOf(toks[end]), next = unit ? end + 1 : end, after = toks[next] ?? '';
+    const lasted = !!unit && elapsed.has(`${whole} ${unit}`) && after !== 'ago';
+    const endsHour = !unit && (!after || !/\p{L}/u.test(after) || AFTER_HOUR.has(after));
+    const told = after === "o'clock"
+      || (/^(?:past|to)$/.test(after) && (numeric(toks[next + 1]) || /^(?:midnight|noon|midday)$/.test(toks[next + 1] ?? '') || (toks[next + 1] === 'the' && toks[next + 2] === 'hour')))
+      || (endsHour && /^(?:at|gone|after|till|until|struck|strikes?|chimed|chimes)$/.test(before))
+      || (endsHour && /^(?:past|to)$/.test(before) && (/^(?:quarter|half)$/.test(before2) || numeric(before2) || !!unitOf(before2)));
+    if (!lasted && !(told && clock.has(whole))) out.push(...run.filter(t => (/^\d+$/.test(t) || SPELLED.has(t)) && !known.has(t)));
+    i = end - 1;
+  }
+  return out;
 }
 
 /**
