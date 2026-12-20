@@ -8,7 +8,7 @@ import { Story } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
 import { buildNarrationContext, initialState, resolveTurn, tick } from '../packages/engine';
 import { fixedRng } from '../packages/engine/rng';
-import { gateNarration, ParagraphStream, paragraphed, withoutHandling, withoutShown, withQuestion } from '../packages/ai/gate';
+import { canonObservations, gateNarration, ParagraphStream, paragraphed, withoutHandling, withoutShown, withQuestion } from '../packages/ai/gate';
 import { plainProse, proseSoFar } from '../packages/ai/gemini';
 
 const raw = loadStoryDir(join('packages', 'schema', 'fixtures', 'toy')) as Record<string, unknown>;
@@ -66,6 +66,37 @@ check(verdict('Fine.', [{ key: 'clock_grain', subject: 'hall_clock', text: 'The 
   check(['29', '12', '15'].every(n => v.inventions.some(i => i.token === n)), 'numbers are not licensed by a Tick\'s draw or minutes', JSON.stringify(v.inventions));
   const part = gateNarration({ ...tctx, beats: ['The ledger shows 1290 sacks.'] }, { prose: 'The ledger shows 1290 sacks; 29 were spoiled.', observations: [] });
   check(part.inventions.length === 1 && part.inventions[0].token === '29', 'a number is matched whole, not as part of a longer one', JSON.stringify(part.inventions));
+}
+
+// Name shapes and number words (ported from PR 59; review finding M7).
+{
+  const caught = (prose: string, c = ctx) => gateNarration(c, { prose, observations: [] }).inventions.map(i => i.token).join();
+  const same = (prose: string, want: string, label: string, c = ctx) => check(caught(prose, c) === want, label, JSON.stringify([caught(prose, c), want]));
+  same('You find Mr. Lestrade waiting, and Dr. Abberline.', 'Lestrade,Abberline', 'a title\'s full stop does not hide the name after it');
+  same('It was signed J. Lestrade, and below it MR. Abberline.', 'Lestrade,Abberline', 'nor does an initial\'s, nor a title in capitals');
+  same('"Nor could I. Patience was never his virtue," she said.', '', 'the pronoun "I." ends a sentence; it is not an initial');
+  same('The constable, McCarthy, nodded to Bo and to Élise Müller.', 'McCarthy,Bo,Élise,Müller', 'inner capitals, two letters and accents are all names');
+  same('A card on the mat reads LESTRADE.', 'LESTRADE', 'a name in capitals is caught');
+  same('"Go," Pemberton said. "Who is it?" Abberline asked. “Stop—” Kelly cried.', 'Pemberton,Abberline,Kelly', 'a name saying who spoke is caught, however the speech ended');
+  same('"Who is it?" Nobody answered. "Is it late?" Outside, rain fell. “But I—”\n\nSilence settled.', '', 'an ordinary word opening the sentence after speech passes');
+  same('She said, "Do come in," and then, "It is NOT here. Don\'t ask," and, "Yes, we know."', '', 'ordinary words opening a quotation, or shouted, pass');
+  same('A portrait of George III hangs there.', '', 'a Roman numeral is not a name', { ...ctx, lexicon: [...ctx.lexicon, 'George'] });
+
+  same('Some fourteen casks, sixty gallons, a dozen men, the ninth of the month.', 'fourteen,sixty,dozen,ninth', 'teens, tens, a dozen and ordinals are numbers');
+  same('She called on the 31st and paid 3s 4d.', '31,3,4', 'a number with letters attached is still a number');
+
+  check(ctx.clock.minutes === 1235, 'the turn above is at 20:35', String(ctx.clock.minutes));
+  same('It was gone eight, then thirty-five minutes past eight, and twenty-five to nine by the hall clock.', '', 'the clock\'s time may be told in words');
+  same('It was gone ten when she came.', 'ten', 'an hour other than the clock\'s is an invention');
+  same('She had nine keys, spoke to eight men, and paid five shillings.', 'nine,eight,five', 'the clock\'s numbers are a time, never a count');
+  const waited = { ...ctx, events: [...ctx.events, { kind: 'ClockAdvanced' as const, minutes: 15 }] };
+  same('Fifteen minutes crawl by.', '', 'the minutes a turn took may be said', waited);
+  same('She had fifteen keys.', 'fifteen', '…but not as a count', waited);
+  same('She came fifteen minutes ago.', 'fifteen', '…nor as how long ago something was', waited);
+
+  const obs = (text: string) => canonObservations(ctx, [{ key: 'k', subject: 'hall_clock', text }]).length;
+  check(obs('Thwaites made the case.') === 0 && obs('The walnut is worn pale.') === 1,
+    'an Observation opening with a word that could be a name is not made canon; the prose stands');
 }
 
 check(!verdict('It had been ten days since the light failed.').ok, 'a spelled number is matched whole: "ten" is not earned by a context word that contains it',
