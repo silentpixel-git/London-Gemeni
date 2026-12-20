@@ -7,18 +7,41 @@
 // Story-agnostic on purpose: the only names allowed without context are the
 // Story's narrator and its declared lexicon. Everything else must be earned
 // by the turn.
-import type { NarrationContext, NarrationResult } from '../schema/index.js';
+import type { NarrationContext, NarrationResult, Observation } from '../schema/index.js';
 import { PRESSES } from './selection.js';
 
 /** Vocabulary that is never story-specific: honorifics, calendar words, counting. */
 const GENERIC = new Set([
-  'mr', 'mrs', 'miss', 'ms', 'dr', 'doctor', 'sir', 'madam', 'lord', 'lady', 'master', 'mistress',
+  'mr', 'mrs', 'miss', 'ms', 'dr', 'st', 'doctor', 'sir', 'madam', 'lord', 'lady', 'master', 'mistress',
   'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
   'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
   'god', 'heaven',
 ]);
-const SMALL_COUNTS = new Set(['one', 'two', 'a', 'an', 'single', 'both', 'half', 'first', 'second']);
-const SPELLED = /\b(three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand)\b/gi;
+/** English words capitalised only by position (a quotation's first word) or for stress ("NOT"): never a name. */
+const FUNCTION_WORDS = new Set([
+  'i', 'a', 'an', 'the', 'it', 'its', 'you', 'your', 'we', 'our', 'us', 'he', 'him', 'his', 'she', 'her', 'they', 'them',
+  'their', 'me', 'my', 'this', 'that', 'these', 'those', 'there', 'here', 'what', 'why', 'how', 'who', 'whom', 'whose',
+  'when', 'where', 'which', 'if', 'but', 'and', 'or', 'nor', 'not', 'no', 'yes', 'never', 'now', 'then', 'so', 'well',
+  'oh', 'ah', 'eh', 'ha', 'aye', 'nay', 'come', 'go', 'look', 'listen', 'wait', 'stop', 'hush', 'all', 'some', 'any',
+  'nothing', 'nobody', 'someone', 'somebody', 'everyone', 'everybody', 'neither', 'each',
+  'am', 'is', 'are', 'was', 'were', 'be', 'do', 'does', 'did', 'have', 'has', 'had', 'will', 'would', 'shall', 'should',
+  'can', 'could', 'must', 'let', 'perhaps', 'still', 'only', 'just', 'even', 'indeed', 'quite', 'very', 'please', 'thank',
+  'good', 'after', 'before', 'at', 'in', 'on', 'of', 'to', 'for', 'with', 'by', 'from', 'as', 'up', 'off', 'out', 'down',
+  'once', 'again', 'mind',
+]);
+const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const ORDINALS = ['third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth',
+  'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth',
+  'thirtieth', 'fortieth', 'fiftieth', 'sixtieth', 'seventieth', 'eightieth', 'ninetieth', 'hundredth'];
+const SPELLED = new Set([...ONES.slice(3), ...TENS.slice(2), ...ORDINALS, 'hundred', 'thousand', 'million', 'dozen']);
+/** A title's or an initial's full stop does not end a sentence. Not "I.": the pronoun does ("Nor could I."). */
+const TITLE = /\b(Mr|Mrs|Ms|Dr|St|Rev|Capt|Col|Sgt|Insp|Prof|Messrs)\./gi;
+const INITIAL = /\b([A-HJ-Z])\./g;
+/** A capitalised word of two letters or more, inner capitals and accents included, or a word in capitals; not the stem of "Don't". */
+const NAME = /(?<![\p{L}\d])(\p{Lu}\p{Ll}+(?:\p{Lu}\p{Ll}+)*|\p{Lu}{2,})(?![\p{L}\d]|['’]t\b)/gu;
+const ROMAN = /^[IVXLCDM]+$/;
 
 export interface Invention { kind: 'name' | 'number'; token: string }
 export interface GateVerdict { ok: boolean; inventions: Invention[] }
@@ -51,40 +74,101 @@ function contextHaystack(ctx: NarrationContext): string {
   return parts.join(' \n ').toLowerCase();
 }
 
+/** 1 to 99 in words: 45 is "forty five". */
+const spell = (n: number): string => (n < 20 ? ONES[n] : `${TENS[Math.floor(n / 10)]} ${ONES[n % 10]}`.trim());
+const figures = (n: number): string[] => [String(n), ...(n > 0 && n < 100 ? [spell(n)] : [])];
+
+/** The numbers, each whole, a narrator tells this time of day with: 20:35 is eight, thirty-five, twenty-five to nine, or 8:35. */
+function clockNumbers(minutes: number): Set<string> {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  const hour = Math.floor(m / 60), past = m % 60, h12 = hour % 12 || 12;
+  const digits = String(past).padStart(2, '0');
+  return new Set([...figures(hour), ...figures(h12), ...figures((hour + 1) % 12 || 12), `${hour} ${digits}`, `${h12} ${digits}`,
+    ...(past ? [...figures(past), ...figures(60 - past), `${spell(h12)} ${spell(past)}`] : [])]);
+}
+
+/** How long the turn took, each with its unit: "15 minute", "fifteen minute", and in hours when whole. */
+function elapsedTimes(ctx: NarrationContext): Set<string> {
+  return new Set(ctx.events.flatMap(e => (e.kind === 'ClockAdvanced' || e.kind === 'TickResolved'
+    ? [...figures(e.minutes).map(n => `${n} minute`), ...(e.minutes % 60 === 0 ? figures(e.minutes / 60).map(n => `${n} hour`) : [])] : [])));
+}
+
+/** What may come straight after an hour: "at nine in the evening", "it struck nine as I rose". Any other word is what is counted. */
+const AFTER_HOUR = new Set(['in', 'at', 'on', 'by', 'and', 'or', 'but', 'when', 'as', 'if', 'then', 'before', 'that', 'this', 'tonight',
+  'i', 'you', 'he', 'she', 'it', 'we', 'they', 'the', 'sharp', 'precisely', 'exactly', "o'clock"]);
+
 /**
- * Proper nouns and numeric specifics in `prose` that appear nowhere in the
- * context, each matched whole. Sentence-initial words are skipped:
- * capitalisation there is grammar, not a name, and was the dominant false
- * positive before.
+ * The digit runs and spelled numbers in `text` that `known` does not hold. The clock and the turn's length
+ * license their own numbers, but only said as a time: "gone eight" and "fifteen minutes", never "eight keys".
  */
-function findInventions(prose: string, ctx: NarrationContext): Invention[] {
-  const hay = contextHaystack(ctx);
-  // Whole words: "Ned" is not earned by "opened", nor "ten" by "often". A name may differ
+function unknownNumbers(text: string, known: Set<string>, ctx: NarrationContext): string[] {
+  const clock = clockNumbers(ctx.clock.minutes), elapsed = elapsedTimes(ctx);
+  // Words, numbers, and the punctuation that ends what a number could be counting.
+  const toks = text.toLowerCase().replace(/’/g, "'").match(/\p{L}+(?:'\p{L}+)*|\d+|[.,;:!?…—"”)]/gu) ?? [];
+  const numeric = (t = '') => /^\d+$/.test(t) || SPELLED.has(t) || ONES.includes(t, 1);
+  const unitOf = (t = '') => /^(minute|hour)s?$/.exec(t)?.[1];
+  const out: string[] = [];
+  for (let i = 0; i < toks.length; i++) {
+    if (!numeric(toks[i])) continue;
+    // "twenty-five" and "8:35" are judged whole, by what stands either side.
+    let end = i + 1;
+    while (numeric(toks[end]) || (toks[end] === ':' && /^\d+$/.test(toks[end - 1]) && /^\d+$/.test(toks[end + 1] ?? ''))) end++;
+    const run = toks.slice(i, end).filter(t => t !== ':');
+    const whole = run.join(' '), before = toks[i - 1] ?? '', before2 = toks[i - 2] ?? '';
+    const unit = unitOf(toks[end]), next = unit ? end + 1 : end, after = toks[next] ?? '';
+    const lasted = !!unit && elapsed.has(`${whole} ${unit}`) && after !== 'ago';
+    const endsHour = !unit && (!after || !/\p{L}/u.test(after) || AFTER_HOUR.has(after));
+    const told = after === "o'clock"
+      || (/^(?:past|to)$/.test(after) && (numeric(toks[next + 1]) || /^(?:midnight|noon|midday)$/.test(toks[next + 1] ?? '') || (toks[next + 1] === 'the' && toks[next + 2] === 'hour')))
+      || (endsHour && /^(?:at|gone|after|till|until|struck|strikes?|chimed|chimes)$/.test(before))
+      || (endsHour && /^(?:past|to)$/.test(before) && (/^(?:quarter|half)$/.test(before2) || numeric(before2) || !!unitOf(before2)));
+    if (!lasted && !(told && clock.has(whole))) out.push(...run.filter(t => (/^\d+$/.test(t) || SPELLED.has(t)) && !known.has(t)));
+    i = end - 1;
+  }
+  return out;
+}
+
+/**
+ * Sentences, each with whether its first word is exempt from the name check: grammar capitalises it. Not when
+ * speech was cut off or ended in a question or a cry and that word says who spoke ("Who is it?" Pemberton asked).
+ */
+function openings(text: string): { text: string; exempt: boolean }[] {
+  const parts = text.replace(TITLE, '$1').replace(INITIAL, '$1')
+    .split(/(?<=[.!?…—]["”’')]*)\s+|\s*\n\s*\n\s*/).map(p => p.trim()).filter(Boolean);
+  return parts.map((p, i) => ({ text: p, exempt: !(i > 0 && /[?!…—]["”]$/.test(parts[i - 1]) && attributes(p)) }));
+}
+
+/**
+ * Proper nouns and numeric specifics in `prose` that appear nowhere in the context, each matched whole. The
+ * first word of a sentence is skipped (`openings`), since nothing tells a name there from any other word;
+ * `strict` checks it too.
+ */
+function findInventions(prose: string, ctx: NarrationContext, strict = false): Invention[] {
+  // Whole words: "Ned" is not earned by "opened", nor "ten" by "often", nor "29" by "1290". A name may differ
   // from the context's word by a plural or possessive s ("the Keeper's" for "The Keepers'").
-  const words = new Set(hay.match(/[a-z]+/g) ?? []);
+  const words = new Set(contextHaystack(ctx).match(/\p{L}+|\d+/gu) ?? []);
   const earned = (w: string) => words.has(w) || words.has(`${w}s`) || (w.endsWith('s') && words.has(w.slice(0, -1)));
   const found = new Map<string, Invention>();
   const text = prose.replace(/[*_#>]/g, ' ');
 
-  for (const sentence of text.split(/(?<=[.!?"”])\s+/)) {
-    const body = sentence.trim().replace(/^[^\s]+\s*/, '');
-    for (const m of body.matchAll(/\b([A-Z][a-z]{2,})\b/g)) {
-      const lower = m[1].toLowerCase();
-      if (GENERIC.has(lower) || earned(lower)) continue;
-      found.set(`name:${lower}`, { kind: 'name', token: m[1] });
+  for (const sentence of openings(text)) {
+    const body = sentence.exempt && !strict ? sentence.text.replace(/^\S+\s*/, '') : sentence.text;
+    for (const [, name] of body.matchAll(NAME)) {
+      const lower = name.toLowerCase();
+      if (GENERIC.has(lower) || FUNCTION_WORDS.has(lower) || ROMAN.test(name) || earned(lower)) continue;
+      found.set(`name:${lower}`, { kind: 'name', token: name });
     }
   }
-  // Whole numbers only: "29" is not earned by a context that says "1290".
-  const numbers = new Set(hay.match(/\d+/g) ?? []);
-  for (const m of text.matchAll(/\b(\d+)\b/g)) {
-    if (!numbers.has(m[1])) found.set(`num:${m[1]}`, { kind: 'number', token: m[1] });
-  }
-  for (const m of text.matchAll(SPELLED)) {
-    const lower = m[1].toLowerCase();
-    if (SMALL_COUNTS.has(lower) || words.has(lower)) continue;
-    found.set(`num:${lower}`, { kind: 'number', token: m[1] });
-  }
+  for (const token of unknownNumbers(text, words, ctx)) found.set(`num:${token}`, { kind: 'number', token });
   return [...found.values()];
+}
+
+/**
+ * The Observations fit to become canon, which license their own words on every later turn: one whose first word
+ * could be a name is dropped, and the prose it came with stands.
+ */
+export function canonObservations(ctx: NarrationContext, observations: Observation[]): Observation[] {
+  return observations.filter(o => findInventions(o.text, ctx, true).length === 0);
 }
 
 /**

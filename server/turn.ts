@@ -12,7 +12,7 @@ import {
   apply, buildNarrationContext, candidates, exactSelection, fallbackProse, feedOf, hintFor, initialState, personsPresent, playerView, shownCarries, unintroducedNames,
   replay, resolveTurn, startInvestigation, tick, type State,
 } from '../packages/engine/index.js';
-import { gateNarration, paragraphed, ParagraphStream, withoutHandling, withoutShown, withQuestion, type GateVerdict } from '../packages/ai/gate.js';
+import { canonObservations, gateNarration, paragraphed, ParagraphStream, withoutHandling, withoutShown, withQuestion, type GateVerdict } from '../packages/ai/gate.js';
 import { confineSelection, fromSelector, settleAnswer } from '../packages/ai/selection.js';
 import type { Ai } from '../packages/ai/types.js';
 import { SeqConflict, type InvestigationStore } from './investigationStore.js';
@@ -342,7 +342,7 @@ async function narrateGated(
   const first = await collect(ai.narrate(ctx), delta => { if (!live) return; const out = paragraphs.push(delta); if (out) onDelta(out); });
   const verdict = first.prose.trim() ? gate(ctx, first, unintroduced) : { ok: false, inventions: [] };
   const told = verdict.ok ? withoutHandling(first.prose, ctx) : null;
-  if (told !== null) return { ...first, prose: paragraphed(withQuestion(withoutShown(told, ctx.shown, ownLines(ctx)), ctx)) };
+  if (told !== null) return { observations: canonObservations(ctx, first.observations), prose: paragraphed(withQuestion(withoutShown(told, ctx.shown, ownLines(ctx)), ctx)) };
   // What the gate caught, so a run of rejections can be read from the function's logs.
   console.warn('api/turn gate rejected:', ctx.mode, verdict.inventions.map(i => i.token).join(', ') || (verdict.ok ? 'handles what was only examined' : 'empty prose'));
   const retryCtx: NarrationContext = verdict.inventions.length
@@ -351,7 +351,7 @@ async function narrateGated(
   const second = await collect(ai.narrate(retryCtx), () => {});
   const again = second.prose.trim() ? gate(ctx, second, unintroduced) : { ok: false, inventions: [] };
   const retold = again.ok ? withoutHandling(second.prose, ctx) : null;
-  if (retold !== null) return { ...second, prose: paragraphed(withQuestion(withoutShown(retold, ctx.shown, ownLines(ctx)), ctx)) };
+  if (retold !== null) return { observations: canonObservations(ctx, second.observations), prose: paragraphed(withQuestion(withoutShown(retold, ctx.shown, ownLines(ctx)), ctx)) };
   console.warn('api/turn gate rejected the retry, falling back:', ctx.mode, again.inventions.map(i => i.token).join(', ') || (again.ok ? 'handles what was only examined' : 'empty prose'));
   return { prose: fallbackProse(story, ctx), observations: [] };
 }
