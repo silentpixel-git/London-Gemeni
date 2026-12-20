@@ -159,8 +159,11 @@ These are the takes the owner picked for the prototype. They are copied into `pu
 |---|---|---|
 | `ambient/holiday-street.mp3` | Baker Street during the Prologue only (sound id `holiday_street`, which a Story's act 0 `ambience` map gives Baker Street). Later acts keep `baker-street.mp3`. | live |
 | `sfx/lamplighter.wav` | Once, after the second command of the Prologue at Baker Street. It is the street below, heard through the window. Trim 0.8. | live |
-| `sfx/glass-down.mp3` | Holmes sets the opera glass on the mantel. | registered; wire it when The Wager is built |
-| `sfx/pages-riffle.mp3` | Watson opens the monograph (the losing branch). | registered; wire it when The Wager is built |
+| `sfx/glass-down.mp3` | Holmes sets the opera glass on the mantel. | live |
+| `sfx/pages-riffle.mp3` | Watson opens the monograph (the losing branch). | live |
+
+The later Act 0 sounds (the door bell, Mr. Kemp's arrival, the violin, the opera glass, the band, the retort) are
+in `docs/act0-sound-spec.md`.
 
 The prototype's pickup, violin-pluck and bell files are the same files as the game's `item-pickup`, `clue-discovered` and `act-bell`. As in the prototype:
 - the clue sound lands about 1.8 s into the turn;

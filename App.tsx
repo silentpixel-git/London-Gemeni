@@ -37,7 +37,7 @@ const sumTotals = (t: Record<DiaryTab, number>) => t.evidence + t.persons + t.do
 
 // ── Inner app (has access to Supabase context) ──────────────────────────────
 
-const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
+const AppContent: React.FC<{ entry: Entry; onMainMenu: () => void }> = ({ entry, onMainMenu }) => {
   const { user, isGuest, isAuthReady, isNewUser, userProfile, authError, logout } = useSupabase();
   // Open by default on desktop (lg+); closed on smaller devices where the
   // sidebar is an overlay drawer that would otherwise cover the game.
@@ -253,6 +253,7 @@ const AppContent: React.FC<{ entry: Entry }> = ({ entry }) => {
         onOpenInvestigations={openInvestigations}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onOpenEditProfile={handleOpenEditProfile}
+        onMainMenu={onMainMenu}
         onLogout={logout}
       />
 
@@ -329,11 +330,15 @@ const App: React.FC = () => {
     window.history.replaceState({ ...window.history.state, playing: true }, '');
     setEntry(action);
   };
+  const mainMenu = () => {
+    window.history.replaceState({ ...window.history.state, playing: false }, '');
+    setEntry(null);
+  };
 
   return (
     <ErrorBoundary>
       <SupabaseProvider autoGuest={!!entry}>
-        {entry ? <AppContent entry={entry} /> : <FrontPage onPlay={play} />}
+        {entry ? <AppContent entry={entry} onMainMenu={mainMenu} /> : <FrontPage onPlay={play} />}
       </SupabaseProvider>
     </ErrorBoundary>
   );

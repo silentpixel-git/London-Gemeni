@@ -1025,7 +1025,7 @@ No new Clue. He is the next act's business.
 
 ### Sound
 
-None for the bell. The only bell in the game is a distant church bell.
+See `docs/act0-sound-spec.md`, which gives the bell, Mr. Kemp's arrival and five other moments a sound.
 
 ### The golden, red first
 

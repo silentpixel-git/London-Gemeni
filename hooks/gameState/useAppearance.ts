@@ -26,9 +26,9 @@ function useStored<T extends string | boolean>(key: string, decode: (raw: string
 export function useAppearance({ user, userProfile, clock }: { user: User | null; userProfile: UserProfile | null; clock: number | undefined }) {
   // Single appearance choice — defaults to dark, as index.html and the profiles column do.
   const [themeMode, setThemeMode] = useStored<ThemeMode>('lb-appearance', r => (r === 'light' || r === 'auto' ? r : 'dark'));
-  // Atmosphere audio — default off.
-  const [soundEffects, setSoundEffects] = useStored('lb-sound-effects', r => r === 'on');
-  const [ambientAudio, setAmbientAudio] = useStored('lb-ambient-audio', r => r === 'on');
+  // Atmosphere audio — default on.
+  const [soundEffects, setSoundEffects] = useStored('lb-sfx', r => r !== 'off');
+  const [ambientAudio, setAmbientAudio] = useStored('lb-ambience', r => r !== 'off');
   // "Try" suggestion chips above the command line — default on.
   const [showSuggestions, setShowSuggestions] = useStored('lb-show-suggestions', r => r !== 'off');
   const theme = themeMode === 'auto' ? autoTheme(clock) : themeMode;
