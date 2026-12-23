@@ -1,5 +1,7 @@
 # Act 0 puzzle contracts: the two readings
 
+**For `stories/whitechapel_1888`.** The World Story version of Act 0 has its own, in `docs/act0-open-wager-score.md` §5.
+
 **Signed off** by the owner on 2026-12-14, with decisions A–D as recommended; the sharper glass
 clue (C5, C6 below) was chosen on 2026-12-16. In data since then: the deltas are
 `docs/act0-wager-score.md` §8g. The format is `docs/puzzle-contract.md`. "Today" means the data at

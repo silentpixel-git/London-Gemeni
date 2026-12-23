@@ -1,6 +1,6 @@
 # Act 0, The Wager, as a World Story: narrative spec
 
-**Status:** decisions settled by the owner (chat, 2026-12-23): 1 to 4 and 6 to 9 as recommended, 5 changed to an interruption. **Awaiting sign-off #1 on one part only: "If the wager is not finished", below.** No story data exists. The mechanical score follows once that part is approved.
+**Status:** signed off (#1) by the owner in chat, 2026-12-23: decisions 1 to 4 and 6 to 9 as recommended, 5 changed to an interruption, and that scene approved the same day. No story data exists. The mechanical score is `docs/act0-open-wager-score.md`.
 
 **Classification:** rework of Act 0 for the engine in ADR-0006. The story is the same: the bank holiday, Holmes bored at the window, the wager, the two strangers, the speech, Mr. Kemp at the bell. What changes is how much of it is written in advance.
 
@@ -56,7 +56,7 @@ The diary entry *What Asks to Be Seen* changes with the third. The act's last li
 
 ## If the wager is not finished
 
-This is the part to approve. The words in quotation blocks are new, or are approved lines in a new order.
+Approved 2026-12-23. The words in quotation blocks are new, or are earlier approved lines in a new order.
 
 **The warning.** On the first turn past eight with either stranger unanswered, Holmes remarks that the light is going, that he has had no answer, or only one, and that the wager cannot outlast the light. Live prose, once.
 
