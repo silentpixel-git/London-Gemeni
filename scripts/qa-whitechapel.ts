@@ -196,6 +196,10 @@ const win = new Run(7);
   const set = candidates(story, win.s);
   const question = confineSelection({ kind: 'intent', verb: 'ask', person: 'holmes', topic: 'watson_reading_clergyman' }, set, 'what do you make of the clergyman, Holmes?');
   check(question.kind === 'intent' && question.topic === undefined, 'asking Holmes about the clergyman is a question, not Watson\'s answer');
+  const lost = ([['soldier', 'The old fellow was a soldier, has a war wound.'], ['soldier', 'He is an old soldier, was wounded in India'], ['soldier', 'an old soldier, has a bad leg'],
+    ['clergyman', 'The clergyman is an actor, is learning his part'], ['clergyman', 'the clergyman is an actor, is he not']] as const)
+    .filter(([who, line]) => { const t = confineSelection({ kind: 'intent', verb: 'ask', person: 'holmes', topic: `watson_reading_${who}`, telling: true }, set, line); return !(t.kind === 'intent' && t.telling && t.topic); });
+  check(lost.length === 0, 'an answer with a second clause after a comma reaches the judge', lost.map(l => l[1]).join(' | '));
   const answer = confineSelection({ kind: 'intent', verb: 'ask', person: 'holmes', topic: 'watson_reading_soldier', telling: true }, set, 'tell Holmes the old fellow is a cab driver');
   check(answer.kind === 'intent' && answer.topic === 'watson_reading_soldier', 'telling Holmes anything about the old fellow, even a wrong guess, is the answer');
   const through = confineSelection({ kind: 'intent', verb: 'examine', target: 'street_clergyman', secondary: 'opera_glass' }, set, 'look at the clergyman through the glass');

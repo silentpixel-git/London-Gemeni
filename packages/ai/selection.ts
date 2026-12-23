@@ -69,8 +69,8 @@ export function fromSelector(sel: Selection): Selection {
 
 /**
  * A line put as a question: with its quotation marks, brackets and closing punctuation set aside, it ends in a
- * question mark (perhaps with a speech tag after it), or (after any form of address, "Mrs Hale, …") it opens with an
- * auxiliary verb ("is it…", "did he…") or "I wonder".
+ * question mark (perhaps with a speech tag after it), or (after any form of address, "Mrs Hale, …") it opens with a
+ * verb put before its subject ("is it…", "did he…") or "I wonder".
  * Words like what, when or whether often open a statement ("What a fool I was. It was the gardener."), so they count
  * only with the question mark.
  */
@@ -82,11 +82,24 @@ function isQuestion(text: string): boolean {
     const after = t.slice(q + 1).replace(/["'”’)\]]/g, '').replace(/[.!]+$/, '').trim().toLowerCase();
     if (after === '' || /^(i|he|she|we|they|you)\s+(ask|asked|say|said|wonder|wondered|enquire|enquired)$/.test(after)) return true;
   }
-  // An auxiliary verb opening the first clause, after any quotation mark or form of address ("Mrs Hale, was it…").
-  const clause = t.toLowerCase().replace(/^["'“‘(\[]+/, '').replace(/^[a-z][a-z.' ]{0,30},\s*/, '');
-  if (/^i wonder\b/.test(clause)) return true;
-  return /^(is|are|was|were|did|does|has|have|had|can|could|would|should|shall|will|might|may)\s/.test(clause) && !/^\w+\s+not\b/.test(clause);
+  // A question opened by a verb, after any quotation mark or form of address ("Mrs Hale, was it…").
+  const line = t.toLowerCase().replace(/^["'“‘(\[]+/, '');
+  const comma = line.indexOf(',');
+  const address = comma > 0 && /^[a-z][a-z.' ]{0,30}$/.test(line.slice(0, comma)) && !NO_ADDRESS.test(line.slice(0, comma));
+  const clause = address ? line.slice(comma + 1).trim() : line;
+  return /^i wonder\b/.test(clause) || INVERTED.test(clause);
 }
+
+/** Words no form of address holds: "Mrs Hale", "my dear Hale", but never "the stranger is a smuggler" or "he wrote it". */
+const NO_ADDRESS = /\b(a|an|the|he|she|it|they|is|are|was|were|has|have|had|must|could|would|might|may)\b/;
+/**
+ * A verb put before its subject, which is what makes a question ("was it…", "is the gardener…", "did he…"). An answer
+ * that runs on or leaves its subject out opens with the same verb and no subject: "was wounded in India", "has a bad leg".
+ */
+const INVERTED = new RegExp('^((did|does)\\s+(?!not\\b)'
+  + '|(is|are|was|were|has|have|had|can|could|would|should|shall|will|might|may)\\s+(i|you|he|she|it|we|they|there|this|that|these|those)\\b'
+  // "has the look of a soldier" is an answer.
+  + '|(is|are|was|were|can|could|would|should|shall|will|might|may)\\s+(the|his|her|my|our|your|their)\\b)');
 
 /**
  * The endpoint's last step before the engine (ADR-0005 §11). A told answer on a topic offered only as "tell" is
