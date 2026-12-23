@@ -1,26 +1,26 @@
 # Act 0, The Wager, as a World Story: narrative spec
 
-**Status:** awaiting sign-off #1. No story data exists for it. The mechanical score follows once this is approved.
+**Status:** decisions settled by the owner (chat, 2026-12-23): 1 to 4 and 6 to 9 as recommended, 5 changed to an interruption. **Awaiting sign-off #1 on one part only: "If the wager is not finished", below.** No story data exists. The mechanical score follows once that part is approved.
 
 **Classification:** rework of Act 0 for the engine in ADR-0006. The story is the same: the bank holiday, Holmes bored at the window, the wager, the two strangers, the speech, Mr. Kemp at the bell. What changes is how much of it is written in advance.
 
 **Sources:** the approved text in `stories/whitechapel_1888/`, `docs/act0-wager-spec.md`, `docs/act0-wager-score.md`, `docs/act0-puzzle-contracts.md` and `docs/act0-kemp-ending-spec.md`. Where they differ from this, this wins.
 
-**Reviewed by:** `story-integrity-reviewer` and a pass against the `historian` reference. Their must-fixes are in.
+**Reviewed by:** `story-integrity-reviewer` and a pass against the `historian` reference. Their must-fixes are in, those on the interruption included.
 
 ## What a player should find
 
-They can look for anyone in Baker Street, and there is someone. They can read that person aloud and Holmes will argue the point, or ask Holmes to read them. They can call down from the window and be answered. If they do nothing, somebody rings, shouts or complains. Whatever they do, the wager waits, the two strangers are what they are, and the evening ends with Mr. Kemp.
+They can look for anyone in Baker Street, and there is someone. They can read that person aloud and Holmes will argue the point, or ask Holmes to read them. They can call down from the window and be answered. If they do nothing, somebody rings, shouts or complains. Whatever they do, the two strangers are what they are, and the evening ends with Mr. Kemp, whether or not the wager is finished.
 
-## For sign-off
+## Decisions
 
-One "approved" takes all nine as recommended. Otherwise name the ones to change.
+All settled 2026-12-23. The reasons are kept for whoever reads this next.
 
 1. **Holmes reads someone new every game in his opening demonstration.** The victualler, his daughter and the man from Hampstead go. *Recommended:* it shows at once that the street is alive. The cost: some evenings his reading will be weaker than the written one.
 2. **Mrs. Hudson and callers may come up.** The old spec closed the cast to Holmes and Watson. *Recommended:* people can only approach you if someone can climb the stairs.
 3. **Watson stays in the sitting room.** He can call down and people can come up, but he cannot go into the street. *Recommended for this act:* the wager is about reading from a window. Walking about is needed for Act 1 anyway.
 4. **The two strangers may not be asked what they are.** If Watson tries, Holmes stops him: "The terms were that you should read him, Watson, not interview him." *Recommended:* otherwise the quickest way to win is to shout the question.
-5. **The light is the wager's clock.** At about eight Holmes remarks that it is going. At about a quarter past he asks for whatever answers are outstanding, and a refusal, or none when asked again, counts as wrong. *Recommended:* today a player who ignores the wager never reaches Mr. Kemp. Without a clock the act has no end for them, and "the light was going" becomes untrue.
+5. **Mr. Kemp interrupts an unfinished wager.** *Changed by the owner.* At about eight Holmes remarks that the light is going. At about a quarter past, if either stranger is still unanswered, Holmes breaks off: there is a man at the door. The wager is neither won nor lost. Without this a player who ignores the wager never reaches Mr. Kemp.
 6. **"He is not a real clergyman" is not yet an answer.** Holmes asks what he is, then. *Recommended.* This is open question A in the puzzle contracts.
 7. **Watson no longer reaches the answer by himself.** On 19 December you had him conclude aloud ("He must be an old soldier. I had better tell Holmes"), because a playtest found that step too hard. *Recommended, though it reverses you:* the reading is the game. Watson may say what a sign reminds him of, never what the man is, and the hints go all the way for anyone who asks.
 8. **Six lines of approved text change**, because free play can make them untrue. They are listed below.
@@ -37,6 +37,7 @@ One "approved" takes all nine as recommended. Otherwise name the ones to change.
 | The wager is paid, and Holmes sees the man below | the next turn |
 | The bell, then "At last," said Holmes | the next turn |
 | Mr. Kemp is shown in; the act ends, **The Windows Left Open** | the next turn |
+| *Instead of the closing speech and the payment:* the wager is broken off | the first turn past a quarter past eight with either stranger unanswered, and at least one turn after Holmes's warning; the bell follows on the next turn, as above |
 
 On each of these turns the player's own line is answered first, in live prose, and the set text follows. After the bell that live passage is a sentence or two.
 
@@ -53,12 +54,43 @@ On each of these turns the player's own line is answered first, in live prose, a
 
 The diary entry *What Asks to Be Seen* changes with the third. The act's last line stays exactly as you fixed it. It is untrue only in a game where the player has tried to shut a window.
 
+## If the wager is not finished
+
+This is the part to approve. The words in quotation blocks are new, or are approved lines in a new order.
+
+**The warning.** On the first turn past eight with either stranger unanswered, Holmes remarks that the light is going, that he has had no answer, or only one, and that the wager cannot outlast the light. Live prose, once.
+
+**The interruption.** On the first turn past a quarter past eight, if either is still unanswered. The player always has at least one turn between the warning and this.
+
+> The light was all but gone when Holmes, at the window, put up his hand.
+>
+> "The wager must keep, Watson. Look down, at our own door."
+>
+> From beside him I saw a heavy man of fifty or so, well dressed and wretchedly carried, on the pavement below with his hat in his hand.
+>
+> "There is a man who does not belong to the holiday at all. He has walked a very great distance today, and none of it for pleasure. He has passed our door three times since I have been standing here. I set you to look at two men this evening, and said nothing of a third, who was no part of the wager."
+>
+> He did not take his eyes from the pavement. "I marked him because he wants something of us. We see what asks to be seen. A man who asks nothing of anybody, who dresses as the street dresses and walks as the street walks, might pass under this window every evening for a year and never once be looked at."
+>
+> He nodded at the door below. "Twice he has put his hand to the bell, and taken it away again."
+
+Then the bell on the next turn, and Mr. Kemp shown in on the one after, word for word as in the other two endings.
+
+**What follows from it:**
+
+- **An answer given on that very turn counts.** It is ruled on first. If it was the last one needed, the wager is finished and the ordinary closing plays instead.
+- **After it, no answer is taken.** If Watson offers one, or asks what either man was, Holmes will not hear of it: the wager must keep. From the next turn, if Watson looks, both men have gone.
+- **Nobody says what an unanswered stranger was.** The player finishes the act without knowing, which is a reason to play it again.
+- **Nothing is paid.** The violin stays in its case and the monograph on its shelf.
+- **Diary:** a stranger already answered keeps his entry. *What Asks to Be Seen* is replaced by one new entry, **The Wager, Unfinished**: "Broken off, and nothing paid. Holmes had set me to watch two men, and a third had passed our door three times. We see what asks to be seen."
+- **Hints:** once Holmes has given his warning, asking for a hint first gives "The light was going. Holmes was still waiting for his answer, and would not wait past dark."
+
 ## What is no longer written in advance
 
 - **The demonstration.** On the player's first turn, whatever they type, Holmes speaks from the window and reads one or two people in the crowd, never the two strangers. He says what he observes, then what he infers, and does not mix them. One thing he names could be seen only through the opera glass. He then sets the glass on the mantel, or hands it to Watson if he has asked.
 - **Everyone in the street** but the two strangers and Mr. Kemp. Each has signs that can be seen, a truth behind them and something they want.
 - **Conversation**, on any subject, with Holmes, Mrs. Hudson or whoever turns up.
-- **The words of both verdicts.** What must be said is fixed, below.
+- **The words of both verdicts, and of Holmes's warning at eight.** What must be said is fixed.
 - **What the glass shows** of anyone but the two strangers.
 
 ## The two strangers
@@ -81,25 +113,25 @@ Until the glass is used, nobody says what the book is. By eye the clergyman supp
 | | Where | Wants | How he or she is |
 |---|---|---|---|
 | **Holmes** | the sitting room; does not leave it; at the window when each set scene begins | to be amused; to win; to have Watson see for himself | Bored, exact, dry. Playful once challenged, generous when beaten. Says nothing either way about the two strangers until Watson has answered |
-| **Mrs. Hudson** | below stairs; comes up when she has cause; below from the closing speech until she shows Mr. Kemp in | a quiet holiday, clean stairs, the smell gone | Forbearing, brief, unimpressed |
-| **The old fellow** | the kerb by the cab rank, under the window; stays | to find a small face in the crowd | If hailed: civil, short, says nothing of himself or whom he waits for |
-| **The clergyman** | outside the chemist's, across the street; stays | to have his part by heart | Too far off and too taken up to hear |
-| **Mr. Kemp** | not seen until the wager is paid | to be let in, and dreads it | Dust to the knee, a collar dark with sweat; through the glass, his hat going round in his hands. Hailed, he looks up, then at the bell, and says nothing. Nobody guesses his name, trade or errand |
+| **Mrs. Hudson** | below stairs; comes up when she has cause; below from the closing speech, or the interruption, until she shows Mr. Kemp in | a quiet holiday, clean stairs, the smell gone | Forbearing, brief, unimpressed |
+| **The old fellow** | the kerb by the cab rank, under the window; stays until the wager is over or broken off | to find a small face in the crowd | If hailed: civil, short, says nothing of himself or whom he waits for |
+| **The clergyman** | outside the chemist's, across the street; stays until the wager is over or broken off | to have his part by heart | Too far off and too taken up to hear |
+| **Mr. Kemp** | not seen until the wager is paid or broken off | to be let in, and dreads it | Dust to the knee, a collar dark with sweat; through the glass, his hat going round in his hands. Hailed, he looks up, then at the bell, and says nothing. Nobody guesses his name, trade or errand |
 
 ## What may not happen in this act
 
 - **Nothing that steals the ending.** No crime, death or police business (a constable may pass). No murder, no Whitechapel, no missing person. Nobody brings Holmes a case or a family trouble: callers come on small holiday or household matters. No newspaper, note or telegram carries bad news.
 - **Nothing that spoils the wager.** No other old soldier, clergyman or actor, and nobody else by the cab rank or outside the chemist's. Nobody offers a view of the two strangers or carries a question to them. The grandchild does not arrive.
-- **Nothing that breaks the set scenes.** The violin stays in its case and the monograph on its shelf until the wager is paid: Holmes will not have the stakes touched. The opera glass stays in the room, unbroken. If a window is shut, the smell has it open again. No street lamp is lit before the lamplighter comes. Nobody comes up before the wager is made, and callers have gone before the closing speech. After the bell only Mrs. Hudson opens the door.
+- **Nothing that breaks the set scenes.** The violin stays in its case and the monograph on its shelf until the wager is paid: Holmes will not have the stakes touched. The opera glass stays in the room, unbroken. If a window is shut, the smell has it open again. No street lamp is lit before the lamplighter comes. Nobody comes up before the wager is made, and callers have gone before the closing speech or the interruption. After the bell only Mrs. Hudson opens the door.
 - **Nothing out of its time or its canon.** Nobody else from the Holmes stories appears or is named, and no real person, play or theatre of 1888. No cocaine. High summer: warm, clear, no fog. Gas lamps. Sunset at about twenty to eight. Watson's wound is never located, and he has known Holmes seven years.
 
 ## Diary and hints
 
-- **Diary:** the five entries as now, with the one change above. Under Persons, each person Watson has met and what he has learned of them, including those the AI brought in.
+- **Diary:** the five entries as now, with the one change above, and one for an unfinished wager. Under Persons, each person Watson has met and what he has learned of them, including those the AI brought in.
 - **Hints:** a ladder for each stranger, from "look at him properly", through "too far off for the naked eye" for the clergyman and what each sign suggests, to the answer itself. Then the hints after the wager, as now.
 
 ## What the engine still needs for this
 
 - A scene in which someone new is read aloud at once (the demonstration).
 - Two answers in one line.
-- A scene that rules an unanswered question lost (decision 5).
+- A scene that closes an unanswered question without ruling on it (decision 5).
