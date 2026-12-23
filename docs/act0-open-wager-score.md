@@ -1,6 +1,6 @@
 # Act 0, The Wager, as a World Story: mechanical score
 
-**Status:** signed off (#2) by the owner in chat, 2026-12-23, and built as `stories/whitechapel_open`. Scored against `docs/act0-open-wager-spec.md` (sign-off #1: decisions 2026-12-23, the interruption scene the same day). What the build does differently is in §9, with five corrections the owner asked for after sign-off.
+**Status:** signed off (#2) by the owner in chat, 2026-12-23, and built as `stories/whitechapel_open`. Scored against `docs/act0-open-wager-spec.md` (sign-off #1: decisions 2026-12-23, the interruption scene the same day). What the build does differently is in §9, with the corrections the owner asked for after sign-off.
 
 **What it pins:** when each scene plays, what the engine enforces, the two puzzles, the hints and the diary. The columns of the older score table that concern Rules, topics and word budgets have no meaning for a World Story and are left out.
 
@@ -65,7 +65,7 @@ In authored order. The first one due plays; another may follow in the same turn.
 | `paid_lost` | after `closing_lost` | yes | as now, with two changed lines | Kemp at the door | `pages_riffle` |
 | `broken_off` | 8:15, after `light_going`, either stranger unanswered | yes | the approved interruption | both questions closed; diary; the strangers go; Kemp at the door | `act_bell` |
 | `bell` | after `paid_won`, `paid_lost` or `broken_off` | yes | "**The door bell** is ringing." and "At last," said Holmes. | | `door_bell` |
-| `shown_in` | after `bell` | yes | as now, with one changed line; live prose before it is a sentence or two | Kemp comes in as Mr. Kemp; ending `prologue_end`, The Windows Left Open | `caller_arrives` |
+| `shown_in` | after `bell` | yes | as now, with two changed lines; live prose before it is a sentence or two | Kemp comes in as Mr. Kemp; ending `prologue_end`, The Windows Left Open | `caller_arrives` |
 
 - **Every scene plays once.** Each turn from the closing speech or the interruption to the end has a scene of its own, and all of them are "alone", so nobody invented can walk in on them.
 - **An answer is ruled on before scenes are chosen.** So the last answer, given on the very turn the interruption was due, gives the closing speech on the next turn instead.
@@ -95,7 +95,7 @@ These replace the contracts in `docs/act0-puzzle-contracts.md` for this Story on
 
 - **Asked:** in the wager. When an answer is no answer: "Well, Watson? What is he, this clergyman of yours?"
 - **Right:** an actor in costume, or a player of some kind.
-- **Signs by eye:** *coat* (shiny at the seams, cuffs turned, a good hat gone to the bad), *glances* (down into a small book and up over the crowd, as if repeating something), *distance* (neither his face nor the page can be made out from here).
+- **Signs by eye:** *coat* (it has seen too many winters; a good hat gone to the bad), *glances* (down into a small book and up over the crowd, as if repeating something), *distance* (neither his face nor the page can be made out from here).
 - **Signs through the glass:** *paint* (a line of colour left at the hairline beside the ear, laid on, too even to be dirt), *book* (a thin paper volume, printed as a play is: a name in capitals, a few lines of speech, another name).
 - **Holmes, right and wrong:** as the spec.
 
@@ -124,10 +124,10 @@ Asking costs no time. The first hint that applies and has not been shown is give
 | the old fellow, some sign seen but not both *stance* and *leg* | "I had not done with the old fellow. There was his stance to be looked at, and there was his walk." |
 | *stance* and *leg* both seen | *new:* "Heels together and chin up, on a crowded kerb where nobody had asked it of him; and a leg that had been broken once, and set in a hurry. I had seen both before, and not in Baker Street." |
 | then | *new use:* "I had seen that bearing on a hundred parade grounds, and that leg in the base hospital at Peshawar, when I came back from Afghanistan. He must be an old soldier. I had better tell Holmes." |
-| the clergyman, nothing seen through the glass | "The clergyman stood across the street, outside the chemist's, too far off for the naked eye in that light; it wanted Holmes's opera glass." |
+| the clergyman, nothing seen through the glass | "The clergyman stood across the street, outside the chemist's, too far off for the naked eye; it wanted Holmes's opera glass." |
 | only one of the two seen | *new:* "I had not done with the glass. There was his face to be looked at, and there was the page." |
 | both seen | "I turned over what the glass had shown me: a face wiped in a hurry, a line of paint left at the hairline, and a book that was no prayer-book." |
-| then | "Paint that no curate ever wore, and a book printed as a play is printed, got by heart on a street corner. It remained only to tell Holmes what the clergyman was." |
+| then | "Paint that no curate ever wore, and a book printed as a play is printed. It remained only to tell Holmes what the clergyman was." |
 | then | *new use:* "Paint at the hairline, and a part to be got by heart. This was no clergyman: he must be an actor, or someone of that sort. I had better tell Holmes." |
 | before the wager | "I had a strong opinion about Holmes's little performance, and a mind to tell him so." |
 | before anything | "Holmes had been at the window since his experiment went black, and had not said a word. I might ask him what he found so absorbing down there." |
@@ -187,9 +187,9 @@ A line put as a question never commits: the check the present engine uses is sha
 
 ## 9. What the build does differently
 
-But for the five corrections below, nothing a scene, a sign, a verdict or a hint says has changed. These have:
+But for the corrections below, nothing a scene, a sign, a verdict or a hint says has changed. These have:
 
-- **Ids.** Mr. Kemp's is `caller`, because the AI and the browser both see ids and his name is not to be known before he gives it. The two *coat* signs are `heavy_coat` and `shiny_coat`, because an id belongs to one sign. The glass is called "the opera glass".
+- **Ids.** Mr. Kemp's is `caller`, because the AI and the browser both see ids and his name is not to be known before he gives it. The two *coat* signs are `heavy_coat` and `worn_coat`, because an id belongs to one sign. The glass is called "the opera glass".
 - **The opening is in the past tense.** It was written in the present for the older engine, whose AI turned it into Watson's past. Here it is shown as written.
 - **The blind solver for the clergyman** is run without the glass, not with his key signs struck out: with them gone, the AI is free to put something else in their place, and what it chose was a play-book. Without the glass is also what the puzzle promises. About three readers in ten still guess him by eye, from the way he uses his book; with the glass all do.
 - **People made up in play start from a lot.** The engine draws a letter for what they do for a living and a place for the sign that settles it. Left to itself the AI made nearly everybody a bookbinder with ink on one thumb.
@@ -197,7 +197,7 @@ But for the five corrections below, nothing a scene, a sign, a verdict or a hint
 
 ### Corrected after sign-off
 
-Asked for by the owner, 2026-12-23. Each was untrue in some game. The tables above and the spec's quotations carry the new words.
+Asked for by the owner, 2026-12-23: the first five, then four more of the same kinds that the review of those found. Each was untrue in some game. The tables above and the spec's quotations carry the new words.
 
 | Was | Is | Why |
 |---|---|---|
@@ -206,3 +206,7 @@ Asked for by the owner, 2026-12-23. Each was untrue in some game. The tables abo
 | "The light was going, and Holmes had turned back to the window." The hint before it: "the light was going out of the street" | "The evening was getting on, and Holmes had turned back to the window." The hint: "The wager was settled, and the evening was getting on. I had a mind to look down at the street once more before it was dark." | Both men can be answered for by 7:33, before sunset |
 | "You saw a black coat, and believed it", to any wrong answer. The diary said the same | "You looked at him, and did not see him." The diary: "Not a curate: an actor in costume, getting his part by heart. I looked at him and did not see him; Holmes made me look again." | It is not so of "a swindler in a clergyman's coat", nor of a wrong guess made after the paint was found |
 | "From beside him I saw a heavy man" | "I looked down, and saw a heavy man of fifty or so" | Watson may be in his chair |
+| The clergyman's coat "was shiny at the seams, the cuffs had been turned" | "The long black coat had seen too many winters, and a good hat had gone to the bad." | Too fine to see across a street where his face cannot be made out |
+| The hint once the paint and the book are seen: "got by heart on a street corner" | Cut | It rests on *glances*, which may not have been seen |
+| The hint about the glass: "too far off for the naked eye in that light" | "in that light" is cut | It can be given at 7:32, before sunset |
+| "not one of us got up to shut it out" | "not one of us moved to shut it out" | Watson may be standing |

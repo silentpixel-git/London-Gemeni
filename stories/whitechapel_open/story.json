@@ -291,8 +291,8 @@
       "question": "Well, Watson? What is he, this clergyman of yours?",
       "signs": [
         {
-          "id": "shiny_coat",
-          "text": "The long black coat was shiny at the seams, the cuffs had been turned, and a good hat had gone to the bad."
+          "id": "worn_coat",
+          "text": "The long black coat had seen too many winters, and a good hat had gone to the bad."
         },
         {
           "id": "glances",
@@ -778,7 +778,7 @@
         },
         {
           "as": "scene",
-          "text": "Holmes drew up his chair. The holiday was still coming in at both windows, the barrel-organs and the laughing, and not one of us got up to shut it out."
+          "text": "Holmes drew up his chair. The holiday was still coming in at both windows, the barrel-organs and the laughing, and not one of us moved to shut it out."
         },
         {
           "as": "scene",
@@ -977,7 +977,7 @@
         ]
       },
       "after": "clergyman_turned_over",
-      "text": "Paint that no curate ever wore, and a book printed as a play is printed, got by heart on a street corner. It remained only to tell Holmes what the clergyman was."
+      "text": "Paint that no curate ever wore, and a book printed as a play is printed. It remained only to tell Holmes what the clergyman was."
     },
     {
       "id": "clergyman_turned_over",
@@ -1028,7 +1028,7 @@
           "book"
         ]
       },
-      "text": "The clergyman stood across the street, outside the chemist's, too far off for the naked eye in that light; it wanted Holmes's opera glass."
+      "text": "The clergyman stood across the street, outside the chemist's, too far off for the naked eye; it wanted Holmes's opera glass."
     },
     {
       "id": "parlour_trick",

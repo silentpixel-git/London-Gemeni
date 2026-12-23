@@ -23,7 +23,7 @@ All settled 2026-12-23. The reasons are kept for whoever reads this next.
 5. **Mr. Kemp interrupts an unfinished wager.** *Changed by the owner.* At about eight Holmes remarks that the light is going. At about a quarter past, if either stranger is still unanswered, Holmes breaks off: there is a man at the door. The wager is neither won nor lost. Without this a player who ignores the wager never reaches Mr. Kemp.
 6. **"He is not a real clergyman" is not yet an answer.** Holmes asks what he is, then. *Recommended.* This is open question A in the puzzle contracts.
 7. **Watson no longer reaches the answer by himself.** On 19 December you had him conclude aloud ("He must be an old soldier. I had better tell Holmes"), because a playtest found that step too hard. *Recommended, though it reverses you:* the reading is the game. Watson may say what a sign reminds him of, never what the man is, and the hints go all the way for anyone who asks.
-8. **Six lines of approved text change**, because free play can make them untrue. They are listed below.
+8. **Six lines of approved text change**, because free play can make them untrue. They are listed below, with a seventh the owner added after sign-off.
 9. **It is a second story beside the present one, and new games start on it.** The present Act 0 and your saves stay until you have judged this. *Recommended.*
 
 ## What stays word for word
@@ -41,7 +41,7 @@ All settled 2026-12-23. The reasons are kept for whoever reads this next.
 
 On each of these turns the player's own line is answered first, in live prose, and the set text follows. After the bell that live passage is a sentence or two.
 
-**The six lines that change:**
+**The lines that change:**
 
 | Now | Becomes | Why |
 |---|---|---|
@@ -51,6 +51,7 @@ On each of these turns the player's own line is answered first, in live prose, a
 | "laid it in my lap with great tenderness" | "laid it before me with great tenderness" | Watson may be standing |
 | "I went and stood beside him. A heavy man…" | "I looked where he was looking. A heavy man…" | Watson may be there already |
 | "Mrs. Hudson brought him up" | "Mrs. Hudson brought the man up" | "Him" could be anyone |
+| "not one of us got up to shut it out" | "not one of us moved to shut it out" | Watson may be standing |
 
 The diary entry *What Asks to Be Seen* changes with the third. The act's last line stays exactly as you fixed it. It is untrue only in a game where the player has tried to shut a window.
 
@@ -101,7 +102,7 @@ Holmes holds Watson to his first answer. Only what Watson tells Holmes counts. I
 |---|---|---|
 | What he is | An old soldier: infantry, a sergeant, India long ago, the left thigh healed short, waiting for a grandchild | No clergyman: an actor in costume, getting his part by heart |
 | A right answer | Any that has him an old soldier or army man | Any that has him an actor or a player in costume |
-| Seen by eye | about sixty, a coat too heavy for August; heels together, chin up; the stick in his right hand; the left leg stiff and short; skin tanned to leather long ago; eyes low along the crowd, never at faces | coat shiny at the seams, cuffs turned; looks down into a small book and up over the crowd, as if repeating something; **at that distance neither his face nor the page can be made out** |
+| Seen by eye | about sixty, a coat too heavy for August; heels together, chin up; the stick in his right hand; the left leg stiff and short; skin tanned to leather long ago; eyes low along the crowd, never at faces | a coat that has seen too many winters, a good hat gone to the bad; looks down into a small book and up over the crowd, as if repeating something; **at that distance neither his face nor the page can be made out** |
 | Only through the glass | a faded campaign ribbon | paint left at the hairline beside the ear; the book is printed as a play is, a name in capitals and a few lines of speech |
 | Holmes, if right | Grants it, names the drill-yard stance, the skin, the leg. Adds the grandchild: the eyes are at the height of a child's head. "One to you, Watson." | Grants it, names the paint and the part. "I begin to think I shall have to find another occupation." |
 | Holmes, if wrong | Makes him look again, and puts him right from the same signs. "One to me." | Makes him look through the glass, and names the paint and the part. "You looked at him, and did not see him. One to me." |
