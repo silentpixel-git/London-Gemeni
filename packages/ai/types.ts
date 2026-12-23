@@ -42,7 +42,7 @@ export interface Ai {
    * Whether a told line answers, and agrees with the right answer; null when it cannot say. Called only on a turn
    * that tells. Optional: without it the selector's own judgement stands (recorded fixtures carry one).
    */
-  judge?(input: JudgeInput): Promise<Judgement | null>;
+  judge?(input: JudgeInput, signal?: AbortSignal): Promise<Judgement | null>;
 }
 
 /** Gemini models per job (AI_SELECT_MODEL / AI_NARRATE_MODEL). The key is read from env and never stored here. */
@@ -51,6 +51,8 @@ export interface AiConfig {
   narrateModel: string;
   /** AI_JUDGE_MODEL: judges a told answer; called only on turns that tell one. */
   judgeModel: string;
+  /** AI_WORLD_MODEL: proposes, writes and checks a World Story's turns (world.ts). */
+  worldModel: string;
   /** AI_RECORDINGS_DIR: with no GEMINI_API_KEY, replay JSON fixtures from here (recorded.ts). */
   recordingsDir?: string;
 }

@@ -22,11 +22,11 @@ export function gemini(selectModel: string, narrateModel: string, judgeModel: st
   });
 
   return {
-    async judge(input: JudgeInput): Promise<Judgement | null> {
+    async judge(input: JudgeInput, signal?: AbortSignal): Promise<Judgement | null> {
       // One call, only on a turn that tells an answer. A small thinking budget: judging a claim against an answer is
       // a short decision, and the turn must stay inside the function's time.
       const req = request(judgeModel, buildJudgePrompt(input), {
-        maxOutputTokens: JUDGE_MAX_TOKENS, abortSignal: AbortSignal.timeout(JUDGE_TIMEOUT_MS), thinkingConfig: { thinkingBudget: JUDGE_THINKING },
+        maxOutputTokens: JUDGE_MAX_TOKENS, abortSignal: AbortSignal.any([AbortSignal.timeout(JUDGE_TIMEOUT_MS), ...(signal ? [signal] : [])]), thinkingConfig: { thinkingBudget: JUDGE_THINKING },
       });
       const res = await client.models.generateContent(req);
       const parsed = JudgeReply.safeParse(parseJson(res.text ?? ''));

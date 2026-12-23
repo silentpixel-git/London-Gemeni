@@ -1,0 +1,136 @@
+// The AI's three jobs in a World Story (ADR-0006): propose what happens, write it, and read it back as an editor.
+// Story-agnostic, like prompts.ts: everything particular arrives as data in the input (packages/world/context.ts).
+import { GoogleGenAI } from '@google/genai';
+import { z } from 'zod';
+import { Proposal, Reading, type Problem } from '../world/schema.js';
+import type { checkInput, proposeInput, WriteInput } from '../world/context.js';
+import { gemini, plainProse } from './gemini.js';
+import type { AiConfig, JudgeInput, Judgement } from './types.js';
+
+export type ProposeInput = ReturnType<typeof proposeInput>;
+export type CheckInput = ReturnType<typeof checkInput>;
+
+export interface WorldAi {
+  /** One turn as data. Null when no usable reply came. */
+  propose(input: ProposeInput, signal: AbortSignal): Promise<Proposal | null>;
+  /** The passage the player reads; with `again`, the draft put right. Empty when none came. */
+  write(input: WriteInput, signal: AbortSignal, again?: { draft: string; problems: Problem[] }): Promise<string>;
+  /** Null when the editor could not read it. */
+  check(input: CheckInput, signal: AbortSignal): Promise<Reading | null>;
+  /** Null when it could not be ruled on. */
+  judge(input: JudgeInput, signal: AbortSignal): Promise<Judgement | null>;
+}
+
+const PROPOSE = `You run the world of a text adventure. The player may type anything at all. You decide what truly happens, as data; another writer turns it into prose, and an engine refuses what does not fit.
+
+WHAT IS FIXED. "setting", "play", "places", "people", "things" and "established" are true. "recent" is what the player has read, and is as true. Build on them, and never contradict them. "her", "the other one", "that man" mean someone already there.
+
+ANSWER THE LINE. The outcome is about what the player typed, taken in the most sensible way. Whatever they try is really tried and has a result; whatever they ask gets a real answer with something in it: an opinion, a memory, a joke, a refusal with its reason. Nothing is "not understood", nobody only smiles and says nothing, and no one says again what they said in "recent". What cannot be done in this time and place comes to nothing in a way that is part of the story.
+
+MAKE THINGS UP. Anyone or anything plausible here may be looked for, noticed, spoken to or used. If it is not there yet, create it. Looking for people finds someone worth looking at; an empty street is a dull answer.
+- newPeople: a name to call them by ("the girl with the hoop"; a real name only once it is said aloud), the id of the place they are in, where they stand, three or four signs a sharp eye could read, how they speak and carry themselves, the private truth the signs point to, and what they want just now. Particular and unexpected: no stock figures, and nobody like someone already there. The signs are what is seen; the truth is what they mean, and the outcome never says it.
+- newThings: only what may matter again or change hands.
+- Nobody and nothing you create touches a "puzzle", solves it or comments on it.
+
+READING PEOPLE. A person with a "truth" of their own is a game for the player.
+- When they are first noticed or looked at, tell what can be seen and stop. Those who are with the player invite them to say what they make of it, now and then, never every time.
+- When the player says what such a person is, set "reading" and say how near they came; the company grants what is right, corrects what is wrong, and names the signs. Set "told" to that person's id.
+- When the player gives up or asks again for the answer, set "told" and let it be told, sign by sign.
+
+PUZZLES. A person with a "puzzle" is the author's. You are not told the answer, and nobody says or hints what it may be. If someone asked for it in the last two of "recent", nobody asks again now: they talk of something else.
+- "signs" are what can be seen of them. When the player looks at them, choose the one to three signs not yet "seen" that this look would find, put their ids in "signs", and tell them in the outcome as plainly as they are written. One that "needs" a thing can be made out only with that thing in the player's hands; if they ask for the thing, it is handed over ("passed").
+- When the player says what that person is, or answers its question, however loosely and whatever else is in the line, set "answer" to the puzzle's truth id. The outcome is then only that they said it, and to whom. Nobody agrees, doubts or waits to hear more: whether it is right is settled elsewhere, straight after.
+
+THE WORLD MOVES. Everyone wants something and acts on it. What "recent" has begun and left hanging goes on before anything new begins: a message that came in is read, a question is pressed, a knock is answered. If "somethingMustHappen" is true, "happens" must hold something someone other than the player does unprompted, that involves the player and could lead somewhere: a caller, a shout, a quarrel, a request, an accident. It is a new thing, not one more of what "recent" holds, and it stays small: no crime, no death. Otherwise "happens" is null unless something is truly due. If "comesAtTheEndOfThisTurn" is given, it follows straight after this turn: lead towards it, do not tell it, and "happens" is null.
+
+FIELDS.
+- outcome: what happens, as notes for the writer, under 70 words: who does what, and the substance of everything said. No scene-setting, no gestures. Leave out what "happens" tells.
+- about: every person the line or the outcome mentions, each with the id they have in "people" or "newPeople". Two people never share an id, and one person never has two.
+- moved: everyone who changes place or posture, or leaves ("away"), with where they now are. Nobody goes without the outcome saying so. The player stays in the place they are in.
+- passed: every thing that changes hands or is put down, with who or what place has it now.
+- facts: each lasting thing the player learns this turn that is not in "established": what someone carries, says, admits or promises. One short sentence each, with the id it is about. Not passing gestures, not the player's own guesses.
+- The things and habits in "leaveAlone" have been worn out lately: give people something else to do and speak of.
+- minutes: how long it takes, usually 1 to 3.
+- If "yourLastTryWasRefused" is given, those are the reasons. Mend them all.`;
+
+const WRITE = `You write one passage of a story told by its narrator, turn by turn. "outcome" is what happens in this passage, "alsoHappens" what someone then does unprompted, and "must" what has to come out, in this order: outcome, must, alsoHappens. You tell all of it, and nothing else that matters.
+
+- Follow every line of "voice". It is the narrator speaking.
+- Carry straight on from the last passage in "recent". The reader has just read it: do not set the scene again, do not describe again what has been described, and do not use its phrases, openings or gestures again. Begin somewhere new: with speech, with a person, with the thing itself.
+- Speech is speech, in the speaker's own manner, inside double quotation marks that open and close. Give people something worth saying. Each new speaker begins a paragraph.
+- What "must" settles is settled: any doubt or waiting in "outcome" gives way to it.
+- "established" and "people" are true. Do not contradict them. People are where "where" says, and only those in reach can touch.
+- Say what is seen. What it means is for the reader, unless "outcome" or "must" says it.
+- You may add a passing detail. You may not add a person, a name, an object that matters, an event or an explanation.
+- "readStraightAfter" is a passage already written, which the reader sees directly after yours. Lead to it and do not say any of it.
+- Leave the words in "leaveAlone" alone, and the things and habits they name: they have been worn out lately. Someone's look is for telling them apart, not for mentioning each time.
+- 50 to 130 words, or up to 170 when "must" is given. End on something said or done, never on a reflection or a summing up.
+- Ids and field names never appear.`;
+
+const AGAIN = `
+Your first draft is given with what an editor found wrong in it. Write the whole passage again with each of those put right, and change nothing that was right.`;
+
+const CHECK = `You are the continuity editor of a story told turn by turn. You are given what is established, the passages the reader has read ("recent"), the player's line, what this turn was to tell ("outcome", "must", "alsoHappens"), and the new passage. Report only real errors, ones a careful reader would stop at:
+- contradiction: the passage disagrees with something "fixed" or established, with an earlier passage or with "outcome": who has what, where someone is, what they look like, who said or did what, one person taken for another.
+- repeat: it tells again something the reader has read, or uses again a remark, a joke or a striking phrase from "recent".
+- unanswered: it takes no notice of what the player typed.
+- dropped: something in "outcome", "must" or "alsoHappens" that matters is missing.
+- impossible: it cannot happen, in the order told or from where people are.
+- period: a thing, word or custom that does not belong to the time and place in "setting".
+These are not errors: a new harmless detail; a person who moves with a word to say so; a sign seen before and mentioned in answer to a question about it; an ordinary word used twice; the style.
+"fixed" is so whatever any other field says: where "established" or "recent" disagrees with it, the passage is right to follow "fixed" and wrong to follow them. What is not yet "noticed" need not be mentioned, but a passage that says otherwise is a contradiction; there, "why" says only which words must go, never what is so.
+Quote the offending words exactly and say why in one sentence. If nothing is wrong, "problems" is empty, and that is the usual case.
+"learned": up to three lasting details the passage adds that are not in "established" or "outcome" and must hold from now on, each with the id it is about. Leave out gestures, moods and weather.`;
+
+const Passage = z.object({ passage: z.string() });
+
+/** None: each job is one short reply, the engine checks it, and thinking doubles the wait. */
+const THINKING = 0;
+const CALLS = { propose: 15_000, write: 12_000, check: 8_000 };
+
+export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
+  const client = new GoogleGenAI({ apiKey });
+  const { judge } = gemini(config.selectModel, config.narrateModel, config.judgeModel, apiKey);
+
+  /** One job: asked twice at most, because a reply that is cut short or malformed is usually whole the second time. */
+  async function ask<T>(job: keyof typeof CALLS, model: string, system: string, input: object, schema: z.ZodType<T>, temperature: number, signal: AbortSignal): Promise<T | null> {
+    const { $schema: _dialect, ...responseJsonSchema } = z.toJSONSchema(schema) as Record<string, unknown>;
+    for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+      try {
+        const res = await client.models.generateContent({
+          model, contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
+          config: {
+            systemInstruction: system, temperature, responseMimeType: 'application/json', responseJsonSchema, maxOutputTokens: 3_000,
+            thinkingConfig: { thinkingBudget: THINKING }, abortSignal: AbortSignal.any([signal, AbortSignal.timeout(CALLS[job])]),
+          },
+        });
+        const parsed = schema.safeParse(JSON.parse(res.text ?? ''));
+        if (parsed.success) return parsed.data;
+        console.warn(`world ${job} reply unusable:`, parsed.error.issues.slice(0, 3).map(i => `${i.path.join('/')} ${i.message}`).join('; '));
+      } catch (err) {
+        console.warn(`world ${job} failed:`, err instanceof Error ? err.message.slice(0, 300) : err);
+      }
+    }
+    return null;
+  }
+
+  return {
+    propose: (input, signal) => ask('propose', config.worldModel, PROPOSE, input, Proposal, 0.9, signal),
+    async write(input, signal, again) {
+      const reply = await ask('write', config.worldModel, again ? WRITE + AGAIN : WRITE, again ? { ...input, ...again } : input, Passage, again ? 0.6 : 0.85, signal);
+      return plainProse(reply?.passage ?? '').trim();
+    },
+    check: (input, signal) => ask('check', config.worldModel, CHECK, input, Reading, 0, signal),
+    async judge(input, signal) {
+      for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+        try { return await judge!(input, signal); } catch (err) { console.warn('world judge failed:', err instanceof Error ? err.message.slice(0, 300) : err); }
+      }
+      return null;
+    },
+  };
+}
+
+export function createWorldAi(config: AiConfig, env: Record<string, string | undefined>): WorldAi {
+  if (!env.GEMINI_API_KEY) throw new Error('a World Story needs GEMINI_API_KEY');
+  return worldGemini(config, env.GEMINI_API_KEY);
+}

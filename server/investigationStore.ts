@@ -2,9 +2,11 @@
 // sees this interface: QA uses the memory store, the deployed function the
 // Supabase one built with the caller's own token so RLS applies.
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LogEvent } from '../packages/schema/index.js';
 import { EventPayload } from '../packages/schema/event.js';
+import { WorldEvent } from '../packages/world/schema.js';
 
 export interface StoredInvestigation {
   storyId: string;
@@ -81,9 +83,10 @@ export function supabaseStore(client: SupabaseClient): InvestigationStore {
       if (error) throw error;
       if (!data) return null;
       const events: LogEvent[] = data.events.map((r: { seq: number; turn: number; payload: unknown }) => {
-        const p = EventPayload.safeParse(r.payload);
+        // A World Story's log (ADR-0006) holds its own Events; the two unions share no kind.
+        const p = z.union([EventPayload, WorldEvent]).safeParse(r.payload);
         if (!p.success) throw new Error(`investigation ${id}: event seq ${r.seq} is corrupt: ${p.error.message}`);
-        return { seq: r.seq, turn: r.turn, payload: p.data };
+        return { seq: r.seq, turn: r.turn, payload: p.data as EventPayload };
       });
       return { storyId: data.story_id as string, name: data.name as string, events, headAt: data.head_at ? Date.parse(data.head_at as string) : null };
     },

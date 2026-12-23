@@ -15,12 +15,17 @@ import {
 import { canonObservations, gateNarration, paragraphed, ParagraphStream, withoutHandling, withoutShown, withQuestion, type GateVerdict } from '../packages/ai/gate.js';
 import { confineSelection, fromSelector, settleAnswer } from '../packages/ai/selection.js';
 import type { Ai } from '../packages/ai/types.js';
+import type { WorldAi } from '../packages/ai/world.js';
+import type { WorldStory } from '../packages/world/schema.js';
 import { SeqConflict, type InvestigationStore } from './investigationStore.js';
+import { worldTurn } from './worldTurn.js';
 
 export interface TurnDeps {
   store: InvestigationStore;
   ai: Ai;
   loadStory: (storyId: string) => Story | null;
+  /** World Stories (ADR-0006) and their AI: a Story found here is played by worldTurn.ts, not by this file. */
+  world?: { load: (storyId: string) => WorldStory | null; ai: WorldAi };
   /** The authenticated caller; owner of any Investigation this request starts. */
   ownerId?: string | null;
   /** `unintroduced`: names the narrator must not use yet (unintroducedNames); the default gate refuses them anywhere. */
@@ -58,6 +63,17 @@ export async function handleTurn(request: Request, deps: TurnDeps): Promise<Resp
     body = TurnRequest.parse(await request.json());
   } catch {
     return fail(400, 'expected {investigationId, text}, {investigationId, tick: true}, {investigationId, hint: true}, {investigationId, resume: true} or {start: {storyId, name}}');
+  }
+  if (deps.world) {
+    try {
+      const inv = 'start' in body ? null : await deps.store.load(body.investigationId);
+      const storyId = 'start' in body ? body.start.storyId : inv?.storyId;
+      const world = storyId ? deps.world.load(storyId) : null;
+      if (world) return await worldTurn(body, world, inv, { store: deps.store, ai: deps.world.ai, ownerId: deps.ownerId });
+    } catch (err) {
+      console.error('api/turn world load:', err);
+      return fail(500, 'the investigation could not be loaded');
+    }
   }
   if ('resume' in body) {
     try {

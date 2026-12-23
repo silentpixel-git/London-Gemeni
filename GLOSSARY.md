@@ -73,6 +73,26 @@ An authored line or set of lines the narrator must carry into prose this turn. A
 **Hint**:
 An authored nudge in the narrator's inner voice that the player asks for. The Story lists them with conditions; the first that holds is shown. Asking is not a turn: no time passes and nothing changes. A hint with `after` is a rung of a ladder: it holds only once the hint it names has been shown.
 
+### World Stories (on trial, ADR-0006)
+
+**World Story**:
+A Story that authors only a skeleton (places, things, main people, Truths, Scenes) and lets play add the rest. Nothing below applies to other Stories, and Rules, Beats and the Candidate Set do not apply to a World Story.
+
+**Proposal**:
+One turn as data, put forward by the AI before a word is written: what happens, who is new, who moves, what changes hands, what is learned. It is nothing until the engine accepts it.
+
+**Truth**:
+What is so about one person and must be worked out by the player: an authored answer, its question and its Signs. It is **settled** by the player's first answer, right or wrong. Someone the AI brings in has a truth of their own, for sport; it settles nothing.
+
+**Sign**:
+Something that can be seen of a person and points to their Truth. Some need a thing in hand to be made out.
+
+**Scene**:
+An authored set piece, due when its flags and clock say so: lines read word for word, or what the passage must carry, or both.
+
+**Editor**:
+The reading every passage gets before the player's, by code and by the AI: contradictions, repeats, things dropped, things impossible. A faulty passage is written again.
+
 ### Memory
 
 **Disclosure Ledger**:
