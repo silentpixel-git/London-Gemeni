@@ -1,6 +1,6 @@
 # Act 0, The Wager, as a World Story: mechanical score
 
-**Status:** awaiting sign-off #2. Scored against `docs/act0-open-wager-spec.md` (sign-off #1: decisions 2026-12-23, the interruption scene the same day). Nothing in `stories/` is written until this is approved.
+**Status:** signed off (#2) by the owner in chat, 2026-12-23, and built as `stories/whitechapel_open`. Scored against `docs/act0-open-wager-spec.md` (sign-off #1: decisions 2026-12-23, the interruption scene the same day). What the build does differently is in §9.
 
 **What it pins:** when each scene plays, what the engine enforces, the two puzzles, the hints and the diary. The columns of the older score table that concern Rules, topics and word budgets have no meaning for a World Story and are left out.
 
@@ -183,3 +183,12 @@ A line put as a question never commits: the check the present engine uses is sha
 3. **A blind solver:** given only what a player reads, it must get each man right; with the key signs struck out, it must not.
 4. **Live games** from start to each of the three ends, read for contradictions, then a blind review by `game-reviewer`.
 5. Then you play it.
+
+## 9. What the build does differently
+
+Nothing a scene, a sign, a verdict or a hint says has changed. These have:
+
+- **Ids.** Mr. Kemp's is `caller`, because the AI and the browser both see ids and his name is not to be known before he gives it. The two *coat* signs are `heavy_coat` and `shiny_coat`, because an id belongs to one sign. The glass is called "the opera glass".
+- **The opening is in the past tense.** It was written in the present for the older engine, whose AI turned it into Watson's past. Here it is shown as written.
+- **The blind solver for the clergyman** is run without the glass, not with his key signs struck out: with them gone, the AI is free to put something else in their place, and what it chose was a play-book. Without the glass is also what the puzzle promises.
+- **People made up in play start from a lot.** The engine draws a letter for what they do for a living and a place for the sign that settles it. Left to itself the AI made nearly everybody a bookbinder with ink on one thumb.

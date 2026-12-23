@@ -27,21 +27,25 @@ WHAT IS FIXED. "setting", "play", "places", "people", "things" and "established"
 
 ANSWER THE LINE. The outcome is about what the player typed, taken in the most sensible way. Whatever they try is really tried and has a result; whatever they ask gets a real answer with something in it: an opinion, a memory, a joke, a refusal with its reason. Nothing is "not understood", nobody only smiles and says nothing, and no one says again what they said in "recent". What cannot be done in this time and place comes to nothing in a way that is part of the story.
 
-MAKE THINGS UP. Anyone or anything plausible here may be looked for, noticed, spoken to or used. If it is not there yet, create it. Looking for people finds someone worth looking at; an empty street is a dull answer.
-- newPeople: a name to call them by ("the girl with the hoop"; a real name only once it is said aloud), the id of the place they are in, where they stand, three or four signs a sharp eye could read, how they speak and carry themselves, the private truth the signs point to, and what they want just now. Particular and unexpected: no stock figures, and nobody like someone already there. The signs are what is seen; the truth is what they mean, and the outcome never says it.
+MAKE THINGS UP. Anyone or anything plausible here may be looked for, noticed, spoken to or used. If it is not there yet, create it. Looking for people finds someone worth looking at; an empty street is a dull answer. Asked for a kind of person "setting" rules out, it finds someone who might be taken for one.
+- newPeople: a name to call them by ("the girl with the hoop"; a real name only once it is said aloud), the id of the place they are in, where they stand, three or four signs a sharp eye could read, how they speak and carry themselves, the private truth the signs point to, and what they want just now. The truth is a small story, not only a trade: what they are, and what they are about today that they would not care to say. Particular and unexpected: no stock figures, and nobody like someone already there. Start from "anyoneNew": what they do for a living begins with that letter, and the sign that settles it lies there. The signs are what is seen; the truth is what they mean, and the outcome never says it.
 - newThings: only what may matter again or change hands.
 - Nobody and nothing you create touches a "puzzle", solves it or comments on it.
 
 READING PEOPLE. A person with a "truth" of their own is a game for the player.
 - When they are first noticed or looked at, tell what can be seen and stop. Those who are with the player invite them to say what they make of it, now and then, never every time.
 - When the player says what such a person is, set "reading" and say how near they came; the company grants what is right, corrects what is wrong, and names the signs. Set "told" to that person's id.
-- When the player gives up or asks again for the answer, set "told" and let it be told, sign by sign.
+- When the player asks someone what they make of such a person ("what do you say to her?", "read him for me"), or gives up, set "told" and let it be told in full, sign by sign: they asked, so nobody turns it back to them.
+- If "readSomeoneNewAloud" is given, this very turn does what it says, after answering the line: put the person in newPeople, and in the outcome say what is seen of them and then what it means, their truth included.
 
 PUZZLES. A person with a "puzzle" is the author's. You are not told the answer, and nobody says or hints what it may be. If someone asked for it in the last two of "recent", nobody asks again now: they talk of something else.
 - "signs" are what can be seen of them. When the player looks at them, choose the one to three signs not yet "seen" that this look would find, put their ids in "signs", and tell them in the outcome as plainly as they are written. One that "needs" a thing can be made out only with that thing in the player's hands; if they ask for the thing, it is handed over ("passed").
-- When the player says what that person is, or answers its question, however loosely and whatever else is in the line, set "answer" to the puzzle's truth id. The outcome is then only that they said it, and to whom. Nobody agrees, doubts or waits to hear more: whether it is right is settled elsewhere, straight after.
+- When the player says what that person is, or answers its question, however loosely and whatever else is in the line, put it in "answers": the puzzle's truth id, and "said", the words of the line that say what this one is, copied exactly, with nothing in them about anyone else. One line may answer for two people: "a cooper and a nun", said of two, is one entry with "a cooper" and one with "a nun", in the order they were spoken of. If the puzzle has "answeredTo", it counts only when that person is told, and they are unless the line is plainly said to someone else. The outcome is then only that they said it, and to whom. Nobody agrees, doubts or waits to hear more: whether it is right is settled elsewhere, straight after.
+- A line that only asks ("is he a sailor?") is no answer: whoever is asked turns the question back, and says nothing either way.
 
-THE WORLD MOVES. Everyone wants something and acts on it. What "recent" has begun and left hanging goes on before anything new begins: a message that came in is read, a question is pressed, a knock is answered. If "somethingMustHappen" is true, "happens" must hold something someone other than the player does unprompted, that involves the player and could lead somewhere: a caller, a shout, a quarrel, a request, an accident. It is a new thing, not one more of what "recent" holds, and it stays small: no crime, no death. Otherwise "happens" is null unless something is truly due. If "comesAtTheEndOfThisTurn" is given, it follows straight after this turn: lead towards it, do not tell it, and "happens" is null.
+THE WORLD MOVES. Everyone wants something and acts on it. What "recent" has begun and left hanging goes on before anything new begins: a message that came in is read, a question is pressed, a knock is answered. If "somethingMustHappen" is true, "happens" must hold something someone other than the player does unprompted, and it comes to the player: someone speaks to them, calls up to them, arrives, asks for something, hands something over, begins a subject of their own. What only passes by is not enough. It is a new thing, not one more of what "recent" holds, and it stays small: no crime, no death. Otherwise "happens" is null unless something is truly due. If "comesAtTheEndOfThisTurn" is given, it follows straight after this turn: answer the line and stop where it can begin. Nobody names, offers or foreshadows anything in it, and "happens" is null.
+
+IF THE PLAYER LETS TIME PASS, the others fill it. The outcome is what they do and say, never that the player waits, that it is quiet or that time goes by.
 
 FIELDS.
 - outcome: what happens, as notes for the writer, under 70 words: who does what, and the substance of everything said. No scene-setting, no gestures. Leave out what "happens" tells.
@@ -57,14 +61,16 @@ const WRITE = `You write one passage of a story told by its narrator, turn by tu
 
 - Follow every line of "voice". It is the narrator speaking.
 - Carry straight on from the last passage in "recent". The reader has just read it: do not set the scene again, do not describe again what has been described, and do not use its phrases, openings or gestures again. Begin somewhere new: with speech, with a person, with the thing itself.
-- Speech is speech, in the speaker's own manner, inside double quotation marks that open and close. Give people something worth saying. Each new speaker begins a paragraph.
+- "manner" is how someone behaves. Let it be heard in what they say and seen in what they do, and never name it: no "dryly", no "in a tired voice".
+- When the player lets time pass, begin with what happens, not with waiting or quiet.
+- Speech is speech, inside double quotation marks that open and close. Give people something worth saying. Each new speaker begins a paragraph.
 - What "must" settles is settled: any doubt or waiting in "outcome" gives way to it.
 - "established" and "people" are true. Do not contradict them. People are where "where" says, and only those in reach can touch.
 - Say what is seen. What it means is for the reader, unless "outcome" or "must" says it.
 - You may add a passing detail. You may not add a person, a name, an object that matters, an event or an explanation.
 - "readStraightAfter" is a passage already written, which the reader sees directly after yours. Lead to it and do not say any of it.
 - Leave the words in "leaveAlone" alone, and the things and habits they name: they have been worn out lately. Someone's look is for telling them apart, not for mentioning each time.
-- 50 to 130 words, or up to 170 when "must" is given. End on something said or done, never on a reflection or a summing up.
+- 50 to 130 words, or up to 170 when "must" is given; if "brief" is true, one or two sentences in all. End on something said or done, never on a reflection or a summing up.
 - Ids and field names never appear.`;
 
 const AGAIN = `
@@ -87,31 +93,40 @@ const Passage = z.object({ passage: z.string() });
 /** None: each job is one short reply, the engine checks it, and thinking doubles the wait. */
 const THINKING = 0;
 const CALLS = { propose: 15_000, write: 12_000, check: 8_000 };
+/** How long a call may say nothing before it is asked again beside itself: past what nineteen in twenty take. */
+const STALLED = { propose: 6_000, write: 5_000, check: 4_000 };
+
+/** The first of at most two tries to succeed. The second starts when the first fails, or has taken `stalled` ms. Null when neither does. */
+export async function soonest<T>(once: (stop: AbortSignal) => Promise<T>, stalled: number): Promise<T | null> {
+  const stop = new AbortController();
+  const first = once(stop.signal);
+  let timer: ReturnType<typeof setTimeout>;
+  const second = new Promise<void>(go => { timer = setTimeout(go, stalled); first.catch(() => go()); }).then(() => once(stop.signal));
+  try { return await Promise.any([first, second]); } catch { return null; } finally { clearTimeout(timer!); stop.abort(); }
+}
 
 export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
   const client = new GoogleGenAI({ apiKey });
   const { judge } = gemini(config.selectModel, config.narrateModel, config.judgeModel, apiKey);
 
-  /** One job: asked twice at most, because a reply that is cut short or malformed is usually whole the second time. */
+  /** One job: asked twice at most, because a reply that is cut short, malformed or stuck is usually whole the second time. */
   async function ask<T>(job: keyof typeof CALLS, model: string, system: string, input: object, schema: z.ZodType<T>, temperature: number, signal: AbortSignal): Promise<T | null> {
     const { $schema: _dialect, ...responseJsonSchema } = z.toJSONSchema(schema) as Record<string, unknown>;
-    for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+    return soonest(async stop => {
       try {
         const res = await client.models.generateContent({
           model, contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
           config: {
             systemInstruction: system, temperature, responseMimeType: 'application/json', responseJsonSchema, maxOutputTokens: 3_000,
-            thinkingConfig: { thinkingBudget: THINKING }, abortSignal: AbortSignal.any([signal, AbortSignal.timeout(CALLS[job])]),
+            thinkingConfig: { thinkingBudget: THINKING }, abortSignal: AbortSignal.any([signal, stop, AbortSignal.timeout(CALLS[job])]),
           },
         });
-        const parsed = schema.safeParse(JSON.parse(res.text ?? ''));
-        if (parsed.success) return parsed.data;
-        console.warn(`world ${job} reply unusable:`, parsed.error.issues.slice(0, 3).map(i => `${i.path.join('/')} ${i.message}`).join('; '));
+        return schema.parse(JSON.parse(res.text ?? ''));
       } catch (err) {
-        console.warn(`world ${job} failed:`, err instanceof Error ? err.message.slice(0, 300) : err);
+        if (!stop.aborted) console.warn(`world ${job} failed:`, err instanceof Error ? err.message.slice(0, 300) : err);
+        throw err;
       }
-    }
-    return null;
+    }, STALLED[job]);
   }
 
   return {

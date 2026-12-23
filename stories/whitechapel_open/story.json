@@ -1,0 +1,1047 @@
+{
+  "format": "world",
+  "id": "whitechapel_open",
+  "title": "The Whitechapel Diaries",
+  "narrator": {
+    "name": "Watson",
+    "voice": [
+      "First person, past tense: Watson writing in his diary of an evening already past. Never present tense.",
+      "Watson is an army surgeon: he notices medical particulars others pass over, and names them correctly.",
+      "Measured and controlled, emotionally present, never breathless: the register of A Study in Scarlet.",
+      "Period English of 1888; no modern idiom, no purple prose, no cliché for its own sake.",
+      "Holmes is 'Holmes'; Watson never calls himself anything but 'I'."
+    ]
+  },
+  "act": {
+    "id": 0,
+    "name": "The Wager",
+    "dateLabel": "Monday 6 August 1888 (Bank Holiday)",
+    "startClockMinutes": 1170
+  },
+  "periods": [
+    {
+      "id": "late_night",
+      "name": "late night",
+      "startMinutes": 0
+    },
+    {
+      "id": "dawn",
+      "name": "dawn",
+      "startMinutes": 300
+    },
+    {
+      "id": "morning",
+      "name": "morning",
+      "startMinutes": 420
+    },
+    {
+      "id": "afternoon",
+      "name": "afternoon",
+      "startMinutes": 720
+    },
+    {
+      "id": "evening",
+      "name": "evening",
+      "startMinutes": 1020
+    },
+    {
+      "id": "night",
+      "name": "night",
+      "startMinutes": 1200
+    }
+  ],
+  "weather": {
+    "id": "clear_warm",
+    "name": "Warm, Clear",
+    "ambience": "still_air"
+  },
+  "setting": [
+    "London, Bank Holiday Monday, 6 August 1888, from half past seven in the evening. Warm, clear and windless: no fog, no rain, no cold. The sun sets at about twenty to eight. Light is by gas, oil and candle.",
+    "The sitting room at 221B Baker Street is on the first floor. From its two open windows the whole street can be watched and called down to. People come up by the stairs, and Mrs. Hudson answers the street door.",
+    "Watson is a doctor, wounded in Afghanistan (nobody says where on his body), and has shared these rooms with Holmes for seven years.",
+    "This is a harmless evening. Nothing worse happens than a lost hat or a quarrel over a cab: no crime, no death, no illness, no police business, nobody missing, and no bad news by newspaper, note or telegram. Anyone who looks a villain proves to be something odder and more innocent. Nobody new brings Holmes a case or a family trouble: anyone new who calls comes on some small holiday or household matter. The East End is never mentioned.",
+    "Nobody else from the Holmes stories appears or is named, and no real person, play, book or place of amusement of the day. Holmes takes no cocaine. He keeps his family and his early years to himself, and has something else worth hearing for anyone who asks.",
+    "Until the wager is paid the violin stays in its open case and the monograph on its shelf: Holmes will not have the stakes touched. The opera glass stays in the room, unbroken. If a window is shut, the smell from the bench has it open again. No street lamp is lit before the lamplighter comes.",
+    "The kerb by the cab rank and the pavement outside the chemist's are never used for anyone new, and nobody new is a man of the church."
+  ],
+  "play": [
+    "Reading people is the pleasure of the evening. Anyone in the street can be picked out, read and argued over. Asked to read someone, Holmes does it with relish and in few words: what he sees first, then what it means. He is glad of anyone new: reading others takes nothing from the wager. When Watson reads someone, Holmes grants what is right, corrects what is wrong and names what was missed.",
+    "Holmes is bored, and no friend to silence. Unasked, he picks people out for Watson, baits him, defends absurd opinions, and starts on subjects of his own.",
+    "The street answers back. People down there have business of their own; hailed from the window, they reply, bargain, complain or come up. Nobody climbs the stairs before the wager has been made.",
+    "Once Holmes has made his wager, two men in the street are Watson's to read, by looking, from the window. Until Watson has told him what one of them is, Holmes says nothing either way about that man, and turns every question about him back to Watson. If Watson tries to ask either man about himself, Holmes stops him: the terms were that he should read him, not interview him. Having told Watson to take his time he does not press him: he brings the wager up only when Watson does. Once the wager has been broken off he will not hear of it: it must keep. Nobody else has a view of those two, meets them, or carries a question to them.",
+    "Watson may say what a sign puts him in mind of, but never what either of the two must be.",
+    "Watson does not leave the sitting room this evening: something in character keeps him, or Holmes has him back at the window."
+  ],
+  "start": {
+    "place": "sitting_room",
+    "where": "in his chair by the empty grate",
+    "opening": [
+      "It had been a close and airless bank holiday, the sort of day that empties London of everyone who can afford to be emptied and leaves the rest of us to sit in our shirtsleeves and resent them.",
+      "Both windows of the sitting room stood open to Baker Street. The holiday came up off the pavement: barrel-organs, a brass band somewhere off, and under it the murmur of a hundred thousand people with nothing to do.",
+      "Holmes's afternoon at the chemistry bench had ended a little after seven, when something on it went black and stank.",
+      "Holmes stood at the open window with his little opera glass at his eye, looking down into the crowd. He had not yet said a word."
+    ]
+  },
+  "places": [
+    {
+      "id": "sitting_room",
+      "name": "221B Baker Street",
+      "about": [
+        "The sitting room: two windows standing open to the street, the day's heat still in it, and a smell of burning from the chemistry bench.",
+        "The mantelpiece with Holmes's pipe-rack and a scatter of spent matches; two chairs and a basket chair; a shelf of books."
+      ],
+      "overlooks": [
+        "street"
+      ],
+      "ambience": "holiday_street"
+    },
+    {
+      "id": "street",
+      "name": "Baker Street",
+      "about": [
+        "Packed with the holiday from kerb to kerb: straw hats, children, barrel-organs, cabs that cannot move. A cab rank just under the window, a chemist's shop across the way."
+      ]
+    }
+  ],
+  "things": [
+    {
+      "id": "opera_glass",
+      "name": "the opera glass",
+      "at": "holmes",
+      "about": "Holmes's: a small French glass with good lenses, its brass worn bright with use. When nobody has it, it lies on the mantel.",
+      "item": true
+    },
+    {
+      "id": "violin",
+      "name": "the violin",
+      "at": "sitting_room",
+      "about": "Holmes's violin, in its open case on the chair; he has been at it, on and off, since Saturday."
+    },
+    {
+      "id": "monograph",
+      "name": "the monograph",
+      "at": "sitting_room",
+      "about": "Holmes's own, on the shelf: Upon the Distinction between the Ashes of the Various Tobaccos, a hundred and forty varieties, with coloured plates. Watson opened it once, on a wet Sunday, and never got past the first page."
+    },
+    {
+      "id": "windows",
+      "name": "the open windows",
+      "at": "sitting_room",
+      "about": "Two tall windows, both open, looking straight down on Baker Street."
+    },
+    {
+      "id": "bench",
+      "name": "the chemistry bench",
+      "at": "sitting_room",
+      "about": "The afternoon's failure: a blackened retort, and a smell that has not left the room."
+    }
+  ],
+  "people": [
+    {
+      "id": "holmes",
+      "name": "Sherlock Holmes",
+      "place": "sitting_room",
+      "where": "at the open window",
+      "look": [
+        "a tall, lean man in his thirties, in shirtsleeves for the heat, a pipe within reach"
+      ],
+      "manner": [
+        "Exact and quick, and says outrageous things with a straight face. Playful once he is challenged, and generous when beaten. Speaks in short, precise bursts, and calls his friend 'Watson'.",
+        "He says what he observes and what he infers from it, and never mixes the two."
+      ],
+      "wants": "to be amused, to win, and to have Watson see for himself",
+      "stays": true
+    },
+    {
+      "id": "mrs_hudson",
+      "name": "Mrs. Hudson",
+      "place": "away",
+      "where": "below stairs",
+      "look": [
+        "the landlady, in her holiday cap"
+      ],
+      "manner": [
+        "Forbearing, brief and unimpressed. Comes up when she has cause, and goes down again when it is dealt with."
+      ],
+      "wants": "a quiet holiday, clean stairs, and the smell gone"
+    },
+    {
+      "id": "old_fellow",
+      "name": "the old fellow by the cab rank",
+      "place": "street",
+      "where": "on the kerb by the cab rank, just under the window",
+      "look": [
+        "about sixty, in a decent coat, with a stick"
+      ],
+      "manner": [
+        "Hailed from the window he is civil and short, and says nothing of himself or of whom he is waiting for."
+      ],
+      "wants": "to find one small face in the crowd",
+      "stays": true,
+      "hidden": true
+    },
+    {
+      "id": "clergyman",
+      "name": "the clergyman across the street",
+      "place": "street",
+      "where": "across the street, outside the chemist's",
+      "look": [
+        "a long black coat and a white tie, a small book open in his hand"
+      ],
+      "manner": [
+        "Too far off, and too taken up with his book, to hear anyone who calls."
+      ],
+      "wants": "to be let alone with his book",
+      "stays": true,
+      "hidden": true
+    },
+    {
+      "id": "caller",
+      "name": "the man at our door",
+      "place": "away",
+      "where": "out of sight",
+      "look": [
+        "a heavy man of fifty or so, well dressed and wretchedly carried",
+        "a good coat, dusty to the knee; a collar dark with sweat, though the evening has begun to cool"
+      ],
+      "manner": [
+        "Hailed, he looks up at the windows, and then at the bell, and says nothing.",
+        "Nobody knows or guesses his name, his trade or his errand until he tells them himself, upstairs. Once he has rung, only Mrs. Hudson goes down to him.",
+        "Through the opera glass his hat can be seen going round in his hands, an inch at a time, by the brim."
+      ],
+      "wants": "to be let in, and dreads it",
+      "stays": true,
+      "hidden": true
+    }
+  ],
+  "truths": [
+    {
+      "id": "cab_rank",
+      "person": "old_fellow",
+      "to": "holmes",
+      "answer": "A former soldier: an old army man, long out of the service. Saying only how he looks, that he is old or lame, or whom he waits for, is no answer.",
+      "question": "What is the old fellow by the cab rank, and what has he been?",
+      "signs": [
+        {
+          "id": "stance",
+          "text": "He stood with his heels together and his chin up."
+        },
+        {
+          "id": "leg",
+          "text": "He leaned on the stick in his right hand more than he would have wished. The left leg swung stiff from the hip and came down a little short, the knee hardly bending."
+        },
+        {
+          "id": "skin",
+          "text": "His skin had gone to old leather under some hotter sun than ours, long ago."
+        },
+        {
+          "id": "eyes",
+          "text": "His eyes went along the crowd low down, never at the faces."
+        },
+        {
+          "id": "heavy_coat",
+          "text": "He had on a decent coat, too heavy for August."
+        },
+        {
+          "id": "ribbon",
+          "text": "There was a faded campaign ribbon on his coat, worn so long that it had gone the colour of the cloth.",
+          "needs": "opera_glass"
+        }
+      ],
+      "words": [
+        "soldier",
+        "sergeant",
+        "infantry",
+        "regiment",
+        "trooper",
+        "military",
+        "veteran",
+        "army",
+        "barrack",
+        "parade ground",
+        "guardsman",
+        "grenadier",
+        "corporal",
+        "gunner",
+        "crimea",
+        "cavalry"
+      ],
+      "right": [
+        "Holmes grants it, and says what shows it: heels together and chin up, for the drill-yard never leaves a man; a skin that has had a hotter sun than ours, and long ago; the left leg an old fracture of the thigh, set in a hurry and healed short. Infantry, he should say, and India, and a sergeant by the way he still stands.",
+        "Holmes adds that the man is waiting for a grandchild: his eyes go along the crowd at the height of a child's head, and he has put on his best coat, in August, for somebody. \"One to you, Watson.\""
+      ],
+      "wrong": [
+        "Holmes shakes his head and makes me look at the man again: heels together, chin up, a skin that has had a hotter sun than ours, a left leg broken in the service and set in a hurry. An old soldier: infantry, India, long ago. \"One to me.\""
+      ],
+      "settles": [
+        "He is an old soldier: infantry, India, long ago, the left thigh broken in the service and healed short."
+      ],
+      "diary": {
+        "name": "The Old Soldier",
+        "right": "An old soldier, read correctly. Holmes had him as infantry, India long ago, the left thigh healed short, and added that he waits for a grandchild.",
+        "wrong": "I misread him. Holmes put me right: an old soldier, infantry, India long ago, the left thigh healed short."
+      }
+    },
+    {
+      "id": "chemist",
+      "person": "clergyman",
+      "to": "holmes",
+      "answer": "An actor in costume, or a player of some kind. A real clergyman of any sort, whatever he is reading or rehearsing, is wrong, and so is any other calling. Saying only how he looks, what he is doing, that he is no clergyman, or that he is an impostor or in disguise, is no answer: it does not say what he is.",
+      "question": "Well, Watson? What is he, this clergyman of yours?",
+      "signs": [
+        {
+          "id": "shiny_coat",
+          "text": "The long black coat was shiny at the seams, the cuffs had been turned, and a good hat had gone to the bad."
+        },
+        {
+          "id": "lips",
+          "text": "He held a small book open and his lips moved, and now and then he looked up over the heads of the crowd, as a man repeating something to himself."
+        },
+        {
+          "id": "distance",
+          "text": "To the naked eye, from our window, neither his face under the brim of his hat nor the page of his book could be made out."
+        },
+        {
+          "id": "paint",
+          "text": "His face had been wiped in a hurry and not quite clean: along his hairline, beside the ear, the cloth had missed a line of colour, laid on, not his own, and too even to be dirt.",
+          "needs": "opera_glass"
+        },
+        {
+          "id": "book",
+          "text": "The book was no prayer-book but a thin paper volume in a coloured wrapper, printed as a play is printed: a name in capitals, a few lines of speech, another name.",
+          "needs": "opera_glass"
+        }
+      ],
+      "words": [
+        "actor",
+        "actress",
+        "theatr",
+        "stage",
+        "costume",
+        "rehears",
+        "greasepaint",
+        "disguise",
+        "understudy",
+        "thespian",
+        "play-acting",
+        "playhouse",
+        "footlight",
+        "comedian",
+        "tragedian",
+        "music-hall",
+        "music hall",
+        "pantomime"
+      ],
+      "right": [
+        "Holmes looks at me for so long that I begin to fear some fresh error, and then grants it: greasepaint at the hairline, not quite wiped away, and a part in a paper wrapper, got by heart on a street corner. An actor, and I had him before Holmes said a word.",
+        "He sits down rather heavily in his chair. \"I begin to think I shall have to find another occupation.\""
+      ],
+      "wrong": [
+        "Holmes, very gently, has me look again through the opera glass, not at the coat but at the line of the man's hair beside the ear, and at the book: and there are the paint left at his hairline and the play in his hand. The glass ends where it was before.",
+        "\"An actor, Watson, in his costume, getting his part by heart. You saw a black coat, and believed it. One to me.\""
+      ],
+      "settles": [
+        "He is no clergyman but an actor in costume, getting his part by heart, with paint left at his hairline."
+      ],
+      "diary": {
+        "name": "The Actor",
+        "right": "Not a curate: an actor in costume, getting his part by heart. I named him before Holmes said a word.",
+        "wrong": "Not a curate: an actor in costume, getting his part by heart. I saw a black coat and believed it; Holmes made me look again."
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "demonstration",
+      "when": {},
+      "private": true,
+      "reads": true,
+      "must": [
+        "Holmes speaks without turning from the window, the opera glass at his eye, and reads aloud one person down in the crowd, or two together: first what he observes, then what he infers from it. One thing he names could be seen only through the glass.",
+        "Then he lowers the opera glass and sets it on the mantel, unless I have it by then."
+      ],
+      "puts": [
+        {
+          "id": "opera_glass",
+          "at": "sitting_room"
+        }
+      ],
+      "cues": [
+        "glass_down"
+      ]
+    },
+    {
+      "id": "wager",
+      "when": {
+        "all": [
+          "demonstration"
+        ],
+        "wait": 1
+      },
+      "private": true,
+      "lines": [
+        {
+          "as": "scene",
+          "text": "I had called such performances a parlour trick before now, and Holmes had not forgotten it. He turned from the window with a look I had learned, in seven years, to distrust."
+        },
+        {
+          "as": "scene",
+          "text": "\"Very well,\" he said. \"A wager. Two people in the street below.\" He pointed them out: the old fellow on the kerb by the cab rank, just under the window, and the clergyman across the street outside the chemist's, his face half-lost under the brim of his hat."
+        },
+        {
+          "as": "scene",
+          "text": "\"Tell me what each of them is, and what he has been. Read them both correctly, and I give you my word that I shall not touch the violin before midnight. Fail, and you shall read my monograph upon the ashes of the various tobaccos, all hundred and forty varieties of it, and you shall not skip the plates. Tell me when you have one of them; I shall hold you to your first answer. Take your time. I have nothing whatever else to do.\""
+        },
+        {
+          "as": "thought",
+          "text": "The violin silent until midnight was a prize worth having. The forfeit did not bear thinking about."
+        }
+      ],
+      "puts": [
+        {
+          "id": "holmes",
+          "at": "sitting_room",
+          "where": "at the open window"
+        },
+        {
+          "id": "old_fellow",
+          "at": "street"
+        },
+        {
+          "id": "clergyman",
+          "at": "street"
+        }
+      ],
+      "cues": [
+        "brass_band"
+      ]
+    },
+    {
+      "id": "lamplighter",
+      "when": {
+        "clock": 1185,
+        "none": [
+          "closing_won",
+          "closing_lost",
+          "broken_off"
+        ]
+      },
+      "lines": [
+        {
+          "as": "world",
+          "text": "Across the street the lamplighter came along the far pavement with his pole, and the gas went up one lamp at a time."
+        }
+      ],
+      "cues": [
+        "lamplighter"
+      ]
+    },
+    {
+      "id": "light_going",
+      "when": {
+        "all": [
+          "wager"
+        ],
+        "wait": 1,
+        "clock": 1200,
+        "notAll": [
+          "cab_rank_settled",
+          "chemist_settled"
+        ]
+      },
+      "must": [
+        "Holmes remarks that the light is going; that he has had no answer about the two men yet, or only the one, whichever is so; and that the wager cannot outlast the light."
+      ]
+    },
+    {
+      "id": "closing_won",
+      "when": {
+        "all": [
+          "cab_rank_right",
+          "chemist_right"
+        ],
+        "wait": 1
+      },
+      "private": true,
+      "lines": [
+        {
+          "as": "scene",
+          "text": "The light was going, and Holmes had turned back to the window."
+        },
+        {
+          "as": "scene",
+          "text": "\"You did very well, Watson. Better than you know.\""
+        },
+        {
+          "as": "scene",
+          "text": "He asked me to describe any one of the some hundreds who had passed under the window that evening, one that neither of us had singled out. I could not: not one face."
+        },
+        {
+          "as": "scene",
+          "text": "\"Nor could I. Nor could any constable on any beat in London. We see what asks to be seen. A man who asks nothing of anybody, who dresses as the street dresses and walks as the street walks, might pass under this window every evening for a year and never once be looked at.\""
+        }
+      ],
+      "puts": [
+        {
+          "id": "holmes",
+          "at": "sitting_room",
+          "where": "at the open window"
+        },
+        {
+          "id": "old_fellow",
+          "at": "away",
+          "where": "gone"
+        },
+        {
+          "id": "clergyman",
+          "at": "away",
+          "where": "gone"
+        }
+      ],
+      "cues": [
+        "act_bell"
+      ],
+      "diary": {
+        "name": "What Asks to Be Seen",
+        "summary": "Holmes, at the window: we see what asks to be seen. I could not describe one person we had not singled out."
+      }
+    },
+    {
+      "id": "closing_lost",
+      "when": {
+        "all": [
+          "cab_rank_settled",
+          "chemist_settled"
+        ],
+        "notAll": [
+          "cab_rank_right",
+          "chemist_right"
+        ],
+        "wait": 1
+      },
+      "private": true,
+      "lines": [
+        {
+          "as": "scene",
+          "text": "The light was going, and Holmes had turned back to the window."
+        },
+        {
+          "as": "scene",
+          "text": "\"You lost, Watson, but you looked. It is more than most men do.\""
+        },
+        {
+          "as": "scene",
+          "text": "He asked me to describe any one of the some hundreds who had passed under the window that evening, one that neither of us had singled out. I could not: not one face."
+        },
+        {
+          "as": "scene",
+          "text": "\"Nor could I. Nor could any constable on any beat in London. We see what asks to be seen. A man who asks nothing of anybody, who dresses as the street dresses and walks as the street walks, might pass under this window every evening for a year and never once be looked at.\""
+        }
+      ],
+      "puts": [
+        {
+          "id": "holmes",
+          "at": "sitting_room",
+          "where": "at the open window"
+        },
+        {
+          "id": "old_fellow",
+          "at": "away",
+          "where": "gone"
+        },
+        {
+          "id": "clergyman",
+          "at": "away",
+          "where": "gone"
+        }
+      ],
+      "cues": [
+        "act_bell"
+      ],
+      "diary": {
+        "name": "What Asks to Be Seen",
+        "summary": "Holmes, at the window: we see what asks to be seen. I could not describe one person we had not singled out."
+      }
+    },
+    {
+      "id": "paid_won",
+      "when": {
+        "all": [
+          "closing_won"
+        ],
+        "wait": 1
+      },
+      "private": true,
+      "lines": [
+        {
+          "as": "scene",
+          "text": "Holmes took up the violin from its case, looked at it, and put it down again."
+        },
+        {
+          "as": "scene",
+          "text": "\"And there,\" he said from the window, \"is a man who does not belong to the holiday at all.\""
+        },
+        {
+          "as": "scene",
+          "text": "I looked where he was looking. A heavy man of fifty or so, well dressed and wretchedly carried, was on the pavement below with his hat in his hand."
+        },
+        {
+          "as": "scene",
+          "text": "\"He has walked a very great distance today, and none of it for pleasure. He has passed our door three times since I have been standing here. Twice he has put his hand to the bell and taken it away again.\""
+        }
+      ],
+      "puts": [
+        {
+          "id": "holmes",
+          "at": "sitting_room",
+          "where": "at the open window"
+        },
+        {
+          "id": "caller",
+          "at": "street",
+          "where": "on the pavement before our door, his hat in his hand"
+        }
+      ],
+      "cues": [
+        "violin_down"
+      ]
+    },
+    {
+      "id": "paid_lost",
+      "when": {
+        "all": [
+          "closing_lost"
+        ],
+        "wait": 1
+      },
+      "private": true,
+      "lines": [
+        {
+          "as": "scene",
+          "text": "Holmes took down his monograph and laid it before me with great tenderness. I had got as far as the title when he spoke again."
+        },
+        {
+          "as": "scene",
+          "text": "\"And there,\" he said from the window, \"is a man who does not belong to the holiday at all.\""
+        },
+        {
+          "as": "scene",
+          "text": "I looked where he was looking. A heavy man of fifty or so, well dressed and wretchedly carried, was on the pavement below with his hat in his hand."
+        },
+        {
+          "as": "scene",
+          "text": "\"He has walked a very great distance today, and none of it for pleasure. He has passed our door three times since I have been standing here. Twice he has put his hand to the bell and taken it away again.\""
+        }
+      ],
+      "puts": [
+        {
+          "id": "holmes",
+          "at": "sitting_room",
+          "where": "at the open window"
+        },
+        {
+          "id": "caller",
+          "at": "street",
+          "where": "on the pavement before our door, his hat in his hand"
+        }
+      ],
+      "cues": [
+        "pages_riffle"
+      ]
+    },
+    {
+      "id": "broken_off",
+      "when": {
+        "all": [
+          "light_going"
+        ],
+        "wait": 1,
+        "clock": 1215,
+        "notAll": [
+          "cab_rank_settled",
+          "chemist_settled"
+        ]
+      },
+      "private": true,
+      "closes": [
+        "cab_rank",
+        "chemist"
+      ],
+      "lines": [
+        {
+          "as": "scene",
+          "text": "The light was all but gone when Holmes, at the window, put up his hand."
+        },
+        {
+          "as": "scene",
+          "text": "\"The wager must keep, Watson. Look down, at our own door.\""
+        },
+        {
+          "as": "scene",
+          "text": "From beside him I saw a heavy man of fifty or so, well dressed and wretchedly carried, on the pavement below with his hat in his hand."
+        },
+        {
+          "as": "scene",
+          "text": "\"There is a man who does not belong to the holiday at all. He has walked a very great distance today, and none of it for pleasure. He has passed our door three times since I have been standing here. I set you to look at two men this evening, and said nothing of a third, who was no part of the wager.\""
+        },
+        {
+          "as": "scene",
+          "text": "He did not take his eyes from the pavement. \"I marked him because he wants something of us. We see what asks to be seen. A man who asks nothing of anybody, who dresses as the street dresses and walks as the street walks, might pass under this window every evening for a year and never once be looked at.\""
+        },
+        {
+          "as": "scene",
+          "text": "He nodded at the door below. \"Twice he has put his hand to the bell, and taken it away again.\""
+        }
+      ],
+      "puts": [
+        {
+          "id": "holmes",
+          "at": "sitting_room",
+          "where": "at the open window"
+        },
+        {
+          "id": "old_fellow",
+          "at": "away",
+          "where": "gone"
+        },
+        {
+          "id": "clergyman",
+          "at": "away",
+          "where": "gone"
+        },
+        {
+          "id": "caller",
+          "at": "street",
+          "where": "on the pavement before our door, his hat in his hand"
+        }
+      ],
+      "cues": [
+        "act_bell"
+      ],
+      "diary": {
+        "name": "The Wager, Unfinished",
+        "summary": "Broken off, and nothing paid. Holmes had set me to watch two men, and a third had passed our door three times. We see what asks to be seen."
+      }
+    },
+    {
+      "id": "bell",
+      "when": {
+        "any": [
+          "paid_won",
+          "paid_lost",
+          "broken_off"
+        ],
+        "wait": 1
+      },
+      "private": true,
+      "lines": [
+        {
+          "as": "notice",
+          "text": "**The door bell** is ringing."
+        },
+        {
+          "as": "scene",
+          "text": "\"At last,\" said Holmes."
+        }
+      ],
+      "cues": [
+        "door_bell"
+      ]
+    },
+    {
+      "id": "shown_in",
+      "when": {
+        "all": [
+          "bell"
+        ],
+        "wait": 1
+      },
+      "private": true,
+      "brief": true,
+      "lines": [
+        {
+          "as": "scene",
+          "text": "Mrs. Hudson brought the man up, and looked at his boots, and then at his face, and said nothing about the boots."
+        },
+        {
+          "as": "scene",
+          "text": "\"A gentleman to see you, Mr. Holmes,\" she said. \"He tells me it is a family matter, and that it will not wait.\""
+        },
+        {
+          "as": "scene",
+          "text": "Holmes had to offer him the basket chair twice before he would take it, and then he sat on the edge of it, gripping the brim of his hat until the knuckles whitened."
+        },
+        {
+          "as": "scene",
+          "text": "\"My name is Kemp,\" he said. \"Mr. Holmes, my daughter is gone.\""
+        },
+        {
+          "as": "scene",
+          "text": "Holmes drew up his chair. The holiday was still coming in at both windows, the barrel-organs and the laughing, and not one of us got up to shut it out."
+        },
+        {
+          "as": "scene",
+          "text": "It was, I believe, the last evening of that summer on which it did not occur to me to close them."
+        }
+      ],
+      "puts": [
+        {
+          "id": "caller",
+          "at": "sitting_room",
+          "where": "on the edge of the basket chair, gripping the brim of his hat",
+          "name": "Mr. Kemp"
+        }
+      ],
+      "cues": [
+        "caller_arrives"
+      ],
+      "ending": {
+        "id": "prologue_end",
+        "name": "The Windows Left Open"
+      }
+    }
+  ],
+  "hints": [
+    {
+      "id": "bell_rung",
+      "when": {
+        "all": [
+          "bell"
+        ]
+      },
+      "text": "The bell had rung. Mrs. Hudson would bring him up directly."
+    },
+    {
+      "id": "caller_waits",
+      "when": {
+        "any": [
+          "paid_won",
+          "paid_lost",
+          "broken_off"
+        ],
+        "none": [
+          "bell"
+        ]
+      },
+      "text": "The man at our door had still not rung. I could only watch him, and wait."
+    },
+    {
+      "id": "still_at_window",
+      "when": {
+        "any": [
+          "closing_won",
+          "closing_lost"
+        ],
+        "none": [
+          "paid_won",
+          "paid_lost"
+        ]
+      },
+      "text": "Holmes had not left the window. Something down there had hold of him, and I had a mind to ask what."
+    },
+    {
+      "id": "both_answered",
+      "when": {
+        "all": [
+          "cab_rank_settled",
+          "chemist_settled"
+        ],
+        "none": [
+          "closing_won",
+          "closing_lost"
+        ]
+      },
+      "text": "The wager was settled, and the light was going out of the street. I had a mind to look down at it once more before it was dark."
+    },
+    {
+      "id": "before_dark",
+      "when": {
+        "all": [
+          "light_going"
+        ],
+        "none": [
+          "broken_off"
+        ],
+        "notAll": [
+          "cab_rank_settled",
+          "chemist_settled"
+        ]
+      },
+      "text": "The light was going. Holmes was still waiting for his answer, and would not wait past dark."
+    },
+    {
+      "id": "old_fellow_told",
+      "when": {
+        "all": [
+          "wager"
+        ],
+        "any": [
+          "stance",
+          "leg",
+          "skin",
+          "eyes",
+          "heavy_coat",
+          "ribbon"
+        ],
+        "none": [
+          "cab_rank_settled",
+          "cab_rank_closed"
+        ]
+      },
+      "after": "old_fellow_turned_over",
+      "gives": "cab_rank",
+      "text": "I had seen that bearing on a hundred parade grounds, and that leg in the base hospital at Peshawar, when I came back from Afghanistan. He must be an old soldier. I had better tell Holmes."
+    },
+    {
+      "id": "old_fellow_turned_over",
+      "when": {
+        "all": [
+          "wager"
+        ],
+        "any": [
+          "stance",
+          "leg",
+          "skin",
+          "eyes",
+          "heavy_coat",
+          "ribbon"
+        ],
+        "none": [
+          "cab_rank_settled",
+          "cab_rank_closed"
+        ]
+      },
+      "text": "Heels together and chin up, on a crowded kerb where nobody had asked it of him; and a leg that had been broken once, and set in a hurry. I had seen both before, and not in Baker Street."
+    },
+    {
+      "id": "old_fellow_look",
+      "when": {
+        "all": [
+          "wager"
+        ],
+        "none": [
+          "cab_rank_settled",
+          "cab_rank_closed",
+          "stance",
+          "leg",
+          "skin",
+          "eyes",
+          "heavy_coat",
+          "ribbon"
+        ]
+      },
+      "text": "Holmes had pointed out two figures. The old fellow by the cab rank, just under the window, was the nearer of them; I had only to look at him properly."
+    },
+    {
+      "id": "clergyman_told",
+      "when": {
+        "all": [
+          "wager",
+          "paint",
+          "book"
+        ],
+        "none": [
+          "chemist_settled",
+          "chemist_closed"
+        ]
+      },
+      "after": "clergyman_near",
+      "gives": "chemist",
+      "text": "Paint at the hairline, and a part to be got by heart. This was no clergyman: he must be an actor, or someone of that sort. I had better tell Holmes."
+    },
+    {
+      "id": "clergyman_near",
+      "when": {
+        "all": [
+          "wager",
+          "paint",
+          "book"
+        ],
+        "none": [
+          "chemist_settled",
+          "chemist_closed"
+        ]
+      },
+      "after": "clergyman_turned_over",
+      "text": "Paint that no curate ever wore, and a book printed as a play is printed, got by heart on a street corner. It remained only to tell Holmes what the clergyman was."
+    },
+    {
+      "id": "clergyman_turned_over",
+      "when": {
+        "all": [
+          "wager",
+          "paint",
+          "book"
+        ],
+        "none": [
+          "chemist_settled",
+          "chemist_closed"
+        ]
+      },
+      "text": "I turned over what the glass had shown me: a face wiped in a hurry, a line of paint left at the hairline, and a book that was no prayer-book."
+    },
+    {
+      "id": "glass_again",
+      "when": {
+        "all": [
+          "wager"
+        ],
+        "any": [
+          "paint",
+          "book"
+        ],
+        "none": [
+          "chemist_settled",
+          "chemist_closed"
+        ],
+        "notAll": [
+          "paint",
+          "book"
+        ]
+      },
+      "text": "I had not done with the glass. There was his face to be looked at, and there was the page."
+    },
+    {
+      "id": "clergyman_glass",
+      "when": {
+        "all": [
+          "wager"
+        ],
+        "none": [
+          "chemist_settled",
+          "chemist_closed",
+          "paint",
+          "book"
+        ]
+      },
+      "text": "The clergyman stood across the street, outside the chemist's, too far off for the naked eye in that light; it wanted Holmes's opera glass."
+    },
+    {
+      "id": "parlour_trick",
+      "when": {
+        "all": [
+          "demonstration"
+        ],
+        "none": [
+          "wager"
+        ]
+      },
+      "text": "I had a strong opinion about Holmes's little performance, and a mind to tell him so."
+    },
+    {
+      "id": "at_the_window",
+      "when": {
+        "none": [
+          "demonstration"
+        ]
+      },
+      "text": "Holmes had been at the window since his experiment went black, and had not said a word. I might ask him what he found so absorbing down there."
+    },
+    {
+      "id": "the_street",
+      "when": {},
+      "text": "There was the whole of Baker Street to look at, and Holmes to talk to."
+    }
+  ],
+  "quietTurns": 3
+}

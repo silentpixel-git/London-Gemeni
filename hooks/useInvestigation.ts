@@ -22,7 +22,7 @@ import { InvestigationRepository, type InvestigationSummary } from '../services/
 import { postTurn, TurnRefused, type TurnBody, type TurnLine } from '../services/turnClient';
 
 /** The Story a new Investigation starts on. */
-const DEFAULT_STORY: string = import.meta.env.VITE_DEFAULT_STORY || 'whitechapel_1888';
+const DEFAULT_STORY: string = import.meta.env.VITE_DEFAULT_STORY || 'whitechapel_open';
 const IDLE_TICK_MS = 120_000;
 const MAX_IDLE_TICKS = 3;
 const IDLE_POLL_MS = 5_000;

@@ -5,10 +5,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FeedItem, PlayerView, TurnRequest } from '../packages/schema/index.js';
 import {
-  accept, checkInput, cutLeaks, dueScene, faults, fold, happen, holds, noted, play, proposeInput, settleFacts, worldCues, worldFeed, worldView, writeInput,
+  accept, belongs, checkInput, cutLeaks, dueScene, faults, fold, happen, nextHint, noted, play, proposeInput, settleFacts, worldCues, worldFeed, worldView, writeInput,
   WorldStory, type Problem, type Scene, type World, type WorldEvent, type WorldTurned,
 } from '../packages/world/index.js';
 import { paragraphed } from '../packages/ai/gate.js';
+import { isQuestion } from '../packages/ai/selection.js';
 import type { WorldAi } from '../packages/ai/world.js';
 import { SeqConflict, type InvestigationStore, type StoredInvestigation } from './investigationStore.js';
 
@@ -21,6 +22,9 @@ const RECENT_LINES = 4;
 const MAX_SCENES = 3;
 
 export interface WorldDeps { store: InvestigationStore; ai: WorldAi; ownerId?: string | null }
+
+const SIGNS = ['how they walk or stand', 'their hands', 'their shoes', 'something they carry', 'how a garment is worn, cut or mended', 'their hair or face', 'a habit they have when they think nobody is looking', 'how the people near them treat them', 'what their eyes keep going to'];
+const draw = <T>(from: T[]): T => from[Math.floor(Math.random() * from.length)];
 
 /** World Stories by directory name, from roots tried in order; null for a missing one or one in the older format. Parsed once per process. */
 export function fileWorldLoader(roots: string[]): (storyId: string) => WorldStory | null {
@@ -57,7 +61,7 @@ export async function worldTurn(body: TurnRequest, story: WorldStory, inv: Store
     const w = fold(story, prior);
     let event: WorldEvent;
     if ('hint' in body) {
-      const h = w.ended ? undefined : story.hints.find(x => holds(w, x.when, w.turn) && (!x.after || w.hints[x.after]));
+      const h = nextHint(story, w);
       if (!h) return refuse(404, 'no hint now');
       event = { kind: 'WorldHint', hint: h.id };
     } else {
@@ -82,7 +86,7 @@ export async function playTurn(story: WorldStory, w: World, line: string | null,
   const timed = async <T>(job: string, run: Promise<T>): Promise<T> => { const t = Date.now(); const out = await run; ms[job] = (ms[job] ?? 0) + Date.now() - t; return out; };
 
   // What happens.
-  const asked = { line, press: line === null || w.quiet >= story.quietTurns, due: dueScene(story, w, w.turn + 1, line === null) };
+  const asked = { line, asks: line !== null && isQuestion(line), press: line === null || w.quiet >= story.quietTurns, due: dueScene(story, w, w.turn + 1), lot: { occupationBegins: draw([...'ABCDFGHLMNOPRSTUVW']), tellingSignIn: draw(SIGNS) } };
   const first = await timed('propose', ai.propose(proposeInput(story, w, asked, []), signal));
   if (!first) return null;
   let { did, refused } = accept(story, w, asked, first);
@@ -93,25 +97,29 @@ export async function playTurn(story: WorldStory, w: World, line: string | null,
   }
 
   // Whether an answer is right. One that is none commits nothing: the player is asked for it plainly.
-  let verdict: WorldTurned['verdict'];
+  const verdicts: WorldTurned['verdicts'] = [];
   const must: string[] = [];
-  const truth = did.answer ? story.truths.find(t => t.id === did.answer)! : undefined;
-  if (truth && line !== null) {
-    const ruling = await timed('judge', ai.judge({
-      text: line, recentTexts: w.told.flatMap(t => (t.line ? [t.line] : [])).slice(-RECENT_LINES), subject: w.people[truth.person].name, answer: truth.answer, question: truth.question,
-    }, signal));
-    if (ruling === 'right' || ruling === 'wrong') {
-      verdict = { truth: truth.id, right: ruling === 'right' };
-      must.push(...(verdict.right ? truth.right : truth.wrong));
-    } else must.push(`Nobody takes this for an answer yet. The question is put plainly: ${truth.question}`);
-  }
+  const truths = story.truths.flatMap(t => { const a = did.answers.find(x => x.truth === t.id); return a ? [{ ...t, said: a.said }] : []; });
+  const rulings = truths.length ? await timed('judge', Promise.all(truths.map(t => ai.judge({
+    text: t.said, recentTexts: w.told.flatMap(x => (x.line ? [x.line] : [])).slice(-RECENT_LINES), subject: w.people[t.person].name, answer: t.answer, question: t.question,
+  }, signal)))) : [];
+  truths.forEach((t, i) => {
+    if (rulings[i] === 'right' || rulings[i] === 'wrong') {
+      verdicts.push({ truth: t.id, right: rulings[i] === 'right' });
+      must.push(...(rulings[i] === 'right' ? t.right : t.wrong));
+    } else must.push(`Nobody takes this for an answer yet. The question is put plainly: ${t.question}`);
+  });
 
   // What follows of itself.
-  const now = happen(story, w, { did, verdict });
+  const now = happen(story, w, { did, verdicts });
   const scenes: Scene[] = [];
   for (let after = now; scenes.length < MAX_SCENES;) {
-    const next = dueScene(story, after, after.turn, line === null);
-    if (!next || (next.private && Object.values(after.people).some(p => p.made && p.place === after.place))) break;
+    const next = dueScene(story, after, after.turn);
+    if (!next || (next.private && Object.values(after.people).some(p => p.place === after.place && !belongs(story, after, p.id)))) break;
+    // Nobody new to read: put off, but not for ever.
+    if (next.reads && (next !== asked.due || (!did.newPeople.length && w.quiet < story.quietTurns))) break;
+    // An answer nobody could rule on is not shut out by the same turn.
+    if (next.closes?.some(c => truths.some((t, i) => t.id === c && rulings[i] === null))) break;
     scenes.push(next);
     after = play(after, next, after.turn);
   }
@@ -135,7 +143,7 @@ export async function playTurn(story: WorldStory, w: World, line: string | null,
   const passage = cutLeaks(story, now, best.passage, line, about);
   if (!passage && !scenes.some(s => s.lines?.length)) return null;
   if (all.length || caught.length) console.info('api/turn world:', JSON.stringify({ refused: all, caught, left: best.problems }));
-  return { kind: 'WorldTurned', text: line, did, ...(verdict ? { verdict } : {}), scenes: scenes.map(s => s.id), passage, learned: settleFacts(story, now, best.learned, line), notes: { refused: all, caught, left: best.problems, ms } };
+  return { kind: 'WorldTurned', text: line, did, verdicts, scenes: scenes.map(s => s.id), passage, learned: settleFacts(story, now, best.learned, line), notes: { refused: all, caught, left: best.problems, ms } };
 }
 
 async function append(store: InvestigationStore, id: string, seq: number, turn: number, payload: WorldEvent): Promise<void> {

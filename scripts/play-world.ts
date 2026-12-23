@@ -41,7 +41,8 @@ async function run(n: number): Promise<string> {
     for (const p of e.did.newPeople) out.push(`   + ${p.name}: ${p.truth}`);
     if (e.did.happens) out.push(`   ~ ${e.did.happens}`);
     if (e.did.signs.length) out.push(`   signs: ${e.did.signs.join(', ')}`);
-    if (e.verdict) out.push(`   verdict: ${e.verdict.truth} ${e.verdict.right ? 'right' : 'wrong'}`);
+    for (const v of e.verdicts) out.push(`   verdict: ${v.truth} ${v.right ? 'right' : 'wrong'}`);
+    if (e.scenes.length) out.push(`   scenes: ${e.scenes.join(', ')}`);
     for (const r of e.notes.refused) out.push(`   refused: ${r}`);
     for (const p of e.notes.caught) out.push(`   caught ${p.kind}: "${p.quote}" ${p.why}`);
     for (const p of e.notes.left) out.push(`   LEFT ${p.kind}: "${p.quote}" ${p.why}`);

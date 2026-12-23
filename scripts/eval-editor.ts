@@ -14,8 +14,8 @@ import { checkInput, fold, happen, writeInput, type Proposal, type WorldTurned }
 import { fileWorldLoader } from '../server/worldTurn.js';
 
 const story = fileWorldLoader([join('packages', 'schema', 'fixtures')])('night_halt')!;
-const P = (p: Partial<Proposal>): Proposal => ({ outcome: '', about: [], newPeople: [], newThings: [], moved: [], passed: [], facts: [], signs: [], answer: null, reading: null, told: null, happens: null, minutes: 1, ...p });
-const T = (text: string, passage: string, did: Partial<Proposal>): WorldTurned => ({ kind: 'WorldTurned', text, did: P(did), scenes: [], passage, learned: [], notes: { refused: [], caught: [], left: [], ms: {} } });
+const P = (p: Partial<Proposal>): Proposal => ({ outcome: '', about: [], newPeople: [], newThings: [], moved: [], passed: [], facts: [], signs: [], answers: [], reading: null, told: null, happens: null, minutes: 1, ...p });
+const T = (text: string, passage: string, did: Partial<Proposal>): WorldTurned => ({ kind: 'WorldTurned', text, did: P(did), scenes: [], passage, learned: [], verdicts: [], notes: { refused: [], caught: [], left: [], ms: {} } });
 const w = fold(story, [
   T('who else is waiting', 'Besides the big man there was a girl in a red tam-o\'-shanter by the weighing machine, with a cello case taller than she was.\n\n"She\'ll never get that in the van," said Mr Tolley.',
     { newPeople: [{ id: 'cello_girl', name: 'the girl with the cello', place: 'platform', where: 'by the weighing machine', look: ['a red tam-o\'-shanter', 'fingertips hard and flat', 'a black armband'], manner: 'Blunt.', truth: 'playing at her teacher\'s funeral', wants: 'to get there' }], facts: [{ subject: 'cello_girl', text: 'She has a cello case.' }] }),

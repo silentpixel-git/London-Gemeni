@@ -41,7 +41,7 @@
   "people": [
     { "id": "tolley", "name": "Mr Tolley", "place": "office", "where": "with his back to the stove", "look": ["stout, sixty, a watch chain with no watch on it"], "manner": ["Comfortable and curious, and talks to fill a silence. Fond of a theory."], "wants": "to be amused until the train comes, and to be proved right", "stays": true },
     { "id": "birdcage_man", "name": "the man with the birdcage", "place": "platform", "where": "on the bench under the platform lamp", "look": ["a big man of fifty in a new overcoat, a covered birdcage on his knee"], "manner": ["Civil, slow to answer. Says as little as he can and never says what he does."], "wants": "to get the bird north alive", "stays": true },
-    { "id": "guard", "name": "the guard", "place": "away", "where": "on the train", "look": ["a lean man with ice in his moustache"], "manner": ["Brisk."], "wants": "to make up time", "from": "train" }
+    { "id": "guard", "name": "the guard", "place": "away", "where": "on the train", "look": ["a lean man with ice in his moustache"], "manner": ["Brisk."], "wants": "to make up time", "hidden": true }
   ],
   "truths": [
     {

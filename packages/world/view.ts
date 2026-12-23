@@ -7,11 +7,11 @@ import { apply, initialWorld, known, overlooked, type World } from './state.js';
 
 const upper = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const actOf = (story: WorldStory) => ({ id: story.act.id, name: story.act.name, dateLabel: story.act.dateLabel });
-const here = (w: World) => Object.values(w.people).filter(p => p.place === w.place && known(w, p));
-/** What there is to look at: things in the room, and whoever has been noticed in a place it looks on. */
+const here = (w: World) => Object.values(w.people).filter(p => p.place === w.place && known(p));
+/** What there is to look at: whoever has been noticed in a place this one looks on, and the things here. People first: they are the game. */
 const around = (story: WorldStory, w: World) => [
+  ...Object.values(w.people).filter(p => p.met !== undefined && known(p) && overlooked(story, w).includes(p.place)),
   ...Object.values(w.things).filter(t => t.at === w.place),
-  ...Object.values(w.people).filter(p => p.met !== undefined && known(w, p) && overlooked(story, w).includes(p.place)),
 ];
 const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -79,11 +79,11 @@ export function worldView(story: WorldStory, events: WorldEvent[]): PlayerView {
     w = apply(story, w, e);
     if (e.kind !== 'WorldTurned') continue;
     const note = (id: Id, name: string, summary: string) => diary.clues.push({ id, name, summary, act: story.act.id, clock: w.clock });
-    if (e.verdict) { const t = story.truths.find(x => x.id === e.verdict!.truth)!; note(t.id, t.diary.name, e.verdict.right ? t.diary.right : t.diary.wrong); }
+    for (const v of e.verdicts) { const t = story.truths.find(x => x.id === v.truth)!; note(t.id, t.diary.name, v.right ? t.diary.right : t.diary.wrong); }
     for (const id of e.scenes) { const s = story.scenes.find(x => x.id === id)!; if (s.diary) note(s.id, s.diary.name, s.diary.summary); }
   }
   // Everything the player has learned of the people they have met, in the order they learned it.
-  diary.persons = Object.values(w.people).filter(p => p.met !== undefined && known(w, p))
+  diary.persons = Object.values(w.people).filter(p => p.met !== undefined && known(p))
     .map(p => ({ id: p.id, name: upper(p.name), told: w.facts.filter(f => f.subject === p.id).map(f => ({ text: f.text })) }))
     .filter(p => p.told.length > 0 || w.people[p.id].place === w.place);
   const place = story.places.find(p => p.id === w.place)!;
@@ -104,7 +104,7 @@ export function worldView(story: WorldStory, events: WorldEvent[]): PlayerView {
 
 /** Did this turn add to the diary's clues? */
 export const noted = (story: WorldStory, e: WorldEvent): boolean =>
-  e.kind === 'WorldTurned' && (!!e.verdict || e.scenes.some(id => story.scenes.find(s => s.id === id)?.diary));
+  e.kind === 'WorldTurned' && (e.verdicts.length > 0 || e.scenes.some(id => story.scenes.find(s => s.id === id)?.diary));
 
 /** The sounds a turn makes. */
 export function worldCues(story: WorldStory, e: WorldEvent): Id[] {

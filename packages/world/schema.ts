@@ -12,12 +12,17 @@ export const AWAY = 'away';
 const Lines = z.array(z.string().min(1));
 
 /**
- * When a scene or hint is due. Its flags are the ids of scenes played and signs seen, and `<truth>_settled` and
- * `<truth>_right`. `wait` counts whole turns since the last of `all` was set: 0 is the turn that set it.
+ * When a scene or hint is due. Its flags are the ids of scenes played and signs seen, and `<truth>_settled`,
+ * `<truth>_right` and `<truth>_closed`. `wait` counts whole turns since the last of `all`, or the first of `any`, was
+ * set: 0 is the turn that set it.
  */
 export const When = z.object({
   all: z.array(Id).optional(),
+  /** At least one of these. */
+  any: z.array(Id).min(1).optional(),
   none: z.array(Id).optional(),
+  /** At least one of these is still not set. */
+  notAll: z.array(Id).min(1).optional(),
   wait: z.number().int().min(0).optional(),
   clock: ClockMinutes.optional(),
 }).strict();
@@ -50,8 +55,8 @@ export const WorldPerson = z.object({
   look: Lines,
   manner: Lines,
   wants: z.string().min(1),
-  /** A scene: nobody knows of them before it has played. */
-  from: Id.optional(),
+  /** Nobody knows of them until a scene puts them somewhere. */
+  hidden: z.boolean().optional(),
   /** They may not leave their place, except in a scene. */
   stays: z.boolean().optional(),
 }).strict();
@@ -60,12 +65,14 @@ export const WorldPerson = z.object({
 export const Truth = z.object({
   id: Id,
   person: Id,
+  /** Who the player must tell; anyone, when absent. */
+  to: Id.optional(),
   /** Kept from the writer of each turn; only the judge is given it, until the player has answered. */
   answer: z.string().min(1),
   question: z.string().min(1),
   /** What can be seen that points to it. `needs`: a thing that must be in the player's hands. */
   signs: z.array(z.object({ id: Id, text: z.string().min(1), needs: Id.optional() }).strict()).min(1),
-  /** Words that give the answer away; no passage may use one before it is settled, unless the player said it. */
+  /** Words that give the answer away: no passage may use one before it is settled, unless the player said it, and nobody play brings in may be described by one. */
   words: z.array(z.string().min(3)).min(1),
   /** What must come out when the player answers. */
   right: Lines.min(1),
@@ -82,10 +89,16 @@ export const Scene = z.object({
   when: When,
   lines: z.array(z.object({ as: z.enum(['scene', 'thought', 'world', 'notice']), text: z.string().min(1) }).strict()).optional(),
   must: Lines.optional(),
-  /** Things and people put somewhere. */
-  puts: z.array(z.object({ id: Id, at: Id }).strict()).optional(),
-  /** Nobody the play has brought in may still be with the player. */
+  /** Things and people put somewhere; a person may be given a posture, and what they are called from now on. What the player holds stays in their hands. */
+  puts: z.array(z.object({ id: Id, at: Id, where: z.string().min(1).optional(), name: z.string().min(1).optional() }).strict()).optional(),
+  /** Nobody who does not belong in the player's place may still be there. */
   private: z.boolean().optional(),
+  /** Someone new is brought in and read aloud in this turn's passage; the scene waits until somebody is. */
+  reads: z.boolean().optional(),
+  /** Truths no longer to be answered. One still open is never told, and never ruled on. */
+  closes: z.array(Id).optional(),
+  /** The passage before it is a sentence or two. */
+  brief: z.boolean().optional(),
   cues: z.array(Id).optional(),
   diary: z.object({ name: z.string().min(1), summary: z.string().min(1) }).strict().optional(),
   ending: z.object({ id: Id, name: z.string().min(1) }).strict().optional(),
@@ -110,7 +123,8 @@ export const WorldStory = z.object({
   people: z.array(WorldPerson),
   truths: z.array(Truth),
   scenes: z.array(Scene),
-  hints: z.array(z.object({ id: Id, when: When, after: Id.optional(), text: z.string().min(1) }).strict()),
+  /** `after`: a hint that must have been shown first. `gives`: the truth whose answer it tells outright. */
+  hints: z.array(z.object({ id: Id, when: When, after: Id.optional(), gives: Id.optional(), text: z.string().min(1) }).strict()),
   /** Turns with nothing happening of its own accord before something must. */
   quietTurns: z.number().int().min(1),
 }).strict();
@@ -140,8 +154,8 @@ export const Proposal = z.object({
   facts: z.array(Fact),
   /** Signs of an unsettled truth the player sees this turn. */
   signs: z.array(z.string()),
-  /** The truth the player's line gives an answer to. */
-  answer: z.string().nullable(),
+  /** The truths the player's line gives an answer to, each with the words of the line that give it. */
+  answers: z.array(z.object({ truth: z.string(), said: z.string() })),
   /** The player says what someone made in play is, and how near they are. */
   reading: z.object({ person: z.string(), verdict: z.enum(['right', 'partly', 'wrong']) }).nullable(),
   /** Someone made in play whose truth is said aloud this turn. */
@@ -170,7 +184,7 @@ export const WorldEvent = z.discriminatedUnion('kind', [
     /** The player's line; null when they let time pass. */
     text: z.string().nullable(),
     did: Proposal,
-    verdict: z.object({ truth: Id, right: z.boolean() }).optional(),
+    verdicts: z.array(z.object({ truth: Id, right: z.boolean() })),
     scenes: z.array(Id),
     passage: z.string(),
     learned: z.array(Fact),

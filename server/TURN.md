@@ -46,12 +46,12 @@ Errors: a single `{ "kind": "error", "message": "..." }` line and HTTP 4xx/5xx b
 
 ## World Stories (ADR-0006)
 A Story whose `story.json` says `"format": "world"` is played by `server/worldTurn.ts`; `handleTurn` hands over as soon as it knows which Story the request is for. The requests, the response lines, the `PlayerView` and the `FeedItem`s are the same, so the client does not know the difference. What differs:
-- **One Event a turn.** `WorldStarted`, `WorldTurned` (the player's line, the accepted Proposal, any verdict, the Scenes played, the passage, what it added, and notes on what was refused and caught) or `WorldHint`, defined in `packages/world/schema.ts`. It is appended once the turn is settled, so there is no open turn, no stale-turn recovery, and `busy` is always false. Two turns at once: the second to append gets 409.
+- **One Event a turn.** `WorldStarted`, `WorldTurned` (the player's line, the accepted Proposal, any verdicts, the Scenes played, the passage, what it added, and notes on what was refused and caught) or `WorldHint`, defined in `packages/world/schema.ts`. It is appended once the turn is settled, so there is no open turn, no stale-turn recovery, and `busy` is always false. Two turns at once: the second to append gets 409.
 - **No `text` lines.** The passage is checked before it is shown, so `turn` and `done` arrive together.
 - **A start calls no AI.** The opening is authored.
-- **Steps:** `ai.propose` → `accept` (once more with the reasons if refused) → `ai.judge` when the line answers a Truth → `happen` and the Scenes due → `ai.write` → `faults` and `ai.check` (written once more if either finds anything) → `cutLeaks` → append. Every call ends within `TURN_MS` (50 s).
+- **Steps:** `ai.propose` → `accept` (once more with the reasons if refused) → `ai.judge` for each Truth the line answers, on the words said of that one → `happen` and the Scenes due → `ai.write` → `faults` and `ai.check` (written once more if either finds anything) → `cutLeaks` → append. Every call ends within `TURN_MS` (50 s).
 - **503** when the AI gave nothing to go on: nothing is recorded, and the player can send the line again. **410** once the story has ended.
-- An idle Tick always has something happen. It never plays an ending.
+- An idle Tick always has something happen. An ending that is due plays on it as on any other turn.
 - `notes` in each `WorldTurned` row is where to look when a passage reads wrong.
 
 ## Persistence

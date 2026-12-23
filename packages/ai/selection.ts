@@ -74,7 +74,7 @@ export function fromSelector(sel: Selection): Selection {
  * Words like what, when or whether often open a statement ("What a fool I was. It was the gardener."), so they count
  * only with the question mark.
  */
-function isQuestion(text: string): boolean {
+export function isQuestion(text: string): boolean {
   const t = text.trim();
   // A question mark with nothing after it but closing quotes or brackets and at most a short speech tag ("I ask.").
   const q = t.lastIndexOf('?');
@@ -82,8 +82,8 @@ function isQuestion(text: string): boolean {
     const after = t.slice(q + 1).replace(/["'”’)\]]/g, '').replace(/[.!]+$/, '').trim().toLowerCase();
     if (after === '' || /^(i|he|she|we|they|you)\s+(ask|asked|say|said|wonder|wondered|enquire|enquired)$/.test(after)) return true;
   }
-  // A question opened by a verb, after any quotation mark or form of address ("Mrs Hale, was it…").
-  const line = t.toLowerCase().replace(/^["'“‘(\[]+/, '');
+  // What follows the last question mark, or the whole line: a question opened by a verb, after any quotation mark or form of address ("Mrs Hale, was it…").
+  const line = t.slice(q + 1).toLowerCase().replace(/^[\s"'“”‘’()[\]]+/, '');
   const comma = line.indexOf(',');
   const address = comma > 0 && /^[a-z][a-z.' ]{0,30}$/.test(line.slice(0, comma)) && !NO_ADDRESS.test(line.slice(0, comma));
   const clause = address ? line.slice(comma + 1).trim() : line;

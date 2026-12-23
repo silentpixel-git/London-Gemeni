@@ -2,7 +2,7 @@
 // or read is in front of whoever writes next: that is the game's memory.
 import { PLAYER, type Proposal, type Scene, type WorldStory } from './schema.js';
 import { whereIs, worn, type Asked } from './accept.js';
-import { known, openTruths, overlooked, sceneText, truthOf, type World } from './state.js';
+import { asking, known, openTruths, overlooked, sceneText, truthOf, type World } from './state.js';
 
 const RECENT = 6;
 const FACTS = 60;
@@ -13,31 +13,33 @@ const hour = (story: WorldStory, clock: number) => {
   return `${period}, ${['about', 'a quarter past', 'half past', 'a quarter to', 'about'][q]} ${q >= 3 ? h % 12 + 1 : h}`;
 };
 
-const cast = (story: WorldStory, w: World) => Object.values(w.people).filter(p => known(w, p));
+const cast = (story: WorldStory, w: World) => Object.values(w.people).filter(known);
 const labelled = (w: World, facts: World['facts']) => facts.slice(-FACTS).map(f => ({ about: w.people[f.subject]?.name ?? w.things[f.subject]?.name ?? f.subject, text: f.text }));
 const recent = (w: World) => w.told.slice(-RECENT).map(t => ({ ...(t.line ? { line: t.line } : {}), text: t.text }));
 /** What a scene says, for whoever must not get ahead of it. */
 const coming = (s?: Scene) => (s ? [...(s.must ?? []), ...(s.lines?.length ? [sceneText(s)] : [])] : []);
 
 export function proposeInput(story: WorldStory, w: World, asked: Asked, refused: string[]) {
-  const open = openTruths(story, w);
+  const open = openTruths(story, w), answerable = asking(story, w);
   return {
     setting: story.setting, play: story.play, time: hour(story, w.clock),
     player: { id: PLAYER, name: story.narrator.name, place: w.place, where: w.where },
     places: story.places.map(p => ({ id: p.id, about: p.about, ...(p.id === w.place ? { overlooks: p.overlooks ?? [] } : {}) })),
     people: cast(story, w).map(p => {
-      const t = truthOf(story, p.id), unsettled = t && open.includes(t);
+      const t = truthOf(story, p.id);
       return {
         id: p.id, name: p.name, place: p.place, where: p.where, look: p.look, manner: p.manner, wants: p.wants,
         ...(p.made ? { truth: p.truth, read: p.read ?? (p.tries ? 'tried' : 'not yet') } : {}),
-        ...(unsettled ? { puzzle: { truth: t.id, question: t.question, signs: t.signs.map(g => ({ ...g, seen: w.flags[g.id] !== undefined })) } } : {}),
+        ...(t && answerable.includes(t) ? { puzzle: { truth: t.id, question: t.question, ...(t.to ? { answeredTo: t.to } : {}), signs: t.signs.map(g => ({ ...g, seen: w.flags[g.id] !== undefined })) } }
+          : t && open.includes(t) ? { neverTold: 'If the player asks or guesses what this person is, whoever is with them has something more pressing on their mind and puts it off in a few words of their own: no yes, no no, and no talk of its being too late or never known.' } : {}),
       };
     }),
     things: Object.values(w.things).map(t => ({ id: t.id, name: t.name, at: t.at, about: t.about, ...(t.item ? { item: true } : {}) })),
     established: labelled(w, w.facts), recent: recent(w),
-    ...(asked.due ? { comesAtTheEndOfThisTurn: coming(asked.due) } : {}),
+    ...(asked.due?.reads ? { readSomeoneNewAloud: asked.due.must ?? [] } : asked.due ? { comesAtTheEndOfThisTurn: coming(asked.due) } : {}),
     somethingMustHappen: asked.press && !asked.due,
     leaveAlone: worn(story, w, asked.line),
+    ...(asked.lot ? { anyoneNew: asked.lot } : {}),
     line: asked.line ?? '(nothing: the player lets a little time pass)',
     ...(refused.length ? { yourLastTryWasRefused: refused } : {}),
   };
@@ -61,6 +63,7 @@ export function writeInput(story: WorldStory, before: World, w: World, line: str
     outcome: did.outcome, ...(did.happens ? { alsoHappens: did.happens } : {}),
     ...(must.length ? { must } : {}),
     ...(next ? { readStraightAfter: next } : {}),
+    ...(scenes.some(s => s.brief) ? { brief: true } : {}),
     leaveAlone: worn(story, before, line),
   };
 }
@@ -72,7 +75,7 @@ export type WriteInput = ReturnType<typeof writeInput>;
  */
 export function checkInput(story: WorldStory, w: World, given: WriteInput, passage: string) {
   const { voice: _v, leaveAlone: _l, narrator, ...rest } = given;
-  const fixed = story.truths.filter(t => known(w, w.people[t.person]))
+  const fixed = story.truths.filter(t => known(w.people[t.person]))
     .flatMap(t => t.signs.map(g => ({ about: w.people[t.person].name, text: g.text, noticed: w.flags[g.id] !== undefined })));
   return { player: narrator, ...rest, fixed, passage };
 }
