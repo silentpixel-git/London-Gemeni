@@ -102,8 +102,8 @@ const quiet = console.info; console.info = () => {};
   const twin = await g.say('look for an old soldier', { did: { newPeople: [{ ...GIRL, id: 'veteran', name: 'the man with one arm', truth: 'an old soldier begging his fare' }], outcome: 'There is a man with one arm.' } });
   check('there is no second old soldier in the street, and the AI is not told why', twin.refused.length === 1 && !/soldier/i.test(twin.refused[0]) && !(await g.world()).people.veteran, twin.refused);
   await g.say('look at the old fellow', { did: { ...OLD, signs: ['stance', 'leg'], outcome: 'He stands with heels together and chin up.' } });
-  const bare = await g.say('look at the clergyman', { did: { ...PARSON, signs: ['lips', 'paint'], outcome: 'His lips move over the book.' } });
-  check('the paint cannot be seen without the glass', bare.refused.length === 1 && (await g.world()).flags.paint === undefined && (await g.world()).flags.lips !== undefined, bare.refused);
+  const bare = await g.say('look at the clergyman', { did: { ...PARSON, signs: ['glances', 'paint'], outcome: 'He looks down into the book and up again.' } });
+  check('the paint cannot be seen without the glass', bare.refused.length === 1 && (await g.world()).flags.paint === undefined && (await g.world()).flags.glances !== undefined, bare.refused);
   const glass = await g.say('look at him through the opera glass', { did: { ...PARSON, passed: [{ thing: 'opera_glass', to: 'player' }], signs: ['paint', 'book'], outcome: 'Through the glass there is a line of colour at his hairline.' } });
   check('it can with it, and both signs are in the diary as written', glass.view.inventory.some(i => /opera glass/.test(i.name)) && ['paint', 'book'].every(id => glass.view.diary.persons.some(p => p.told.some(t => t.text === story.truths.flatMap(x => x.signs).find(x => x.id === id)!.text))), glass.view.diary.persons);
   const ask = await g.say('is he an actor?', { did: { ...PARSON, answers: gave('chemist') }, judge: ['right'] });
@@ -130,6 +130,16 @@ const quiet = console.info; console.info = () => {};
   check('each scene played once', story.scenes.filter(s => (said.match(new RegExp(`"scenes":\\[[^\\]]*"${s.id}"`, 'g')) ?? []).length > 1).length === 0);
 }
 
+// ── Hints about the old fellow ───────────────────────────────────────────────
+{
+  const g = new Game(); await g.wagered();
+  await g.say('look at the old fellow', { did: { ...OLD, signs: ['heavy_coat', 'stance'] } });
+  const half = await g.hint();
+  check('a hint says nothing of a leg nobody has noticed', /not done with the old fellow/.test(half) && !/broken|heels/i.test(half), half);
+  await g.say('look again', { did: { ...OLD, signs: ['leg'] } });
+  check('and turns over how he stands and walks once both are seen', (await g.hint()).startsWith('Heels together') && /old soldier/.test(await g.hint()));
+}
+
 // ── What must not hold it up ─────────────────────────────────────────────────
 {
   const g = new Game(); await g.start();
@@ -150,7 +160,8 @@ const quiet = console.info; console.info = () => {};
   const g = new Game(); await g.wagered();
   const both = await g.say('the old man is a sailor and the parson is an actor', { did: { about: [...OLD.about, ...PARSON.about], answers: gave('cab_rank', 'chemist') }, judge: ['wrong', 'right'] });
   check('one line answers for both men', both.view.diary.clues.length === 2, both.view.diary.clues);
-  const closing = await g.say('well?');
+  const between = await g.hint(), closing = await g.say('well?');
+  check('answered in the first minutes, nobody says the light is going', both.view.clock < 1180 && !/light was going/.test(between + prose(closing)), [both.view.clock, between, prose(closing).slice(0, 90)]);
   check('one wrong is lost', plays(closing, 'closing_lost') && !plays(closing, 'closing_won'));
   const paid = await g.say('oh dear');
   check('and the monograph is brought', plays(paid, 'paid_lost') && paid.cues.includes('pages-riffle') && !plays(paid, 'paid_won'));
@@ -213,8 +224,8 @@ const dusk = async (g: Game) => {
   /** Asks for as many hints as are listed, each of which must open so. */
   const starts = async (...want: string[]) => { const got: string[] = []; for (const _ of want) got.push(await g.hint()); return want.every((x, i) => got[i].startsWith(x)) || got.map(x => x.slice(0, 40)).join(' | '); };
   check('the first hints: the nearer man, the other, and the street', (got = await starts('Holmes had pointed out', 'The clergyman stood across', 'There was the whole of')) === true, got);
-  await g.say('look at them', { did: { about: [...OLD.about, ...PARSON.about], passed: [{ thing: 'opera_glass', to: 'player' }], signs: ['leg', 'paint'] } });
-  check('then what a sign suggests, then the answer, then the glass again', (got = await starts('Heels together', 'I had seen that bearing', 'I had not done with the glass')) === true, got);
+  await g.say('look at them', { did: { about: [...OLD.about, ...PARSON.about], passed: [{ thing: 'opera_glass', to: 'player' }], signs: ['stance', 'leg', 'paint'] } });
+  check('then what the signs suggest, then the answer, then the glass again', (got = await starts('Heels together', 'I had seen that bearing', 'I had not done with the glass')) === true, got);
   await g.say('look at the book', { did: { ...PARSON, signs: ['book'] } });
   check('and his own three rungs, to the answer', (got = await starts('I turned over', 'Paint that no curate', 'Paint at the hairline')) === true, got);
 }

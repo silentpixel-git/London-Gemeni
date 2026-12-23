@@ -46,7 +46,7 @@ On each of these turns the player's own line is answered first, in live prose, a
 | Now | Becomes | Why |
 |---|---|---|
 | "When he had done, I called it a very good parlour trick. Holmes turned from the window with a look…" | "I had called such performances a parlour trick before now, and Holmes had not forgotten it. He turned from the window with a look…" | The player may just have praised him |
-| "Holmes had gone back to the window" | "Holmes had turned back to the window" | He may never have left it |
+| "The light was going, and Holmes had gone back to the window" | "The evening was getting on, and Holmes had turned back to the window" | It may be only 7:33, and he may never have left it |
 | "…since I began, one he had not pointed out" | "…that evening, one that neither of us had singled out" | The player may have studied half a dozen |
 | "laid it in my lap with great tenderness" | "laid it before me with great tenderness" | Watson may be standing |
 | "I went and stood beside him. A heavy man…" | "I looked where he was looking. A heavy man…" | Watson may be there already |
@@ -66,7 +66,7 @@ Approved 2026-12-23. The words in quotation blocks are new, or are earlier appro
 >
 > "The wager must keep, Watson. Look down, at our own door."
 >
-> From beside him I saw a heavy man of fifty or so, well dressed and wretchedly carried, on the pavement below with his hat in his hand.
+> I looked down, and saw a heavy man of fifty or so, well dressed and wretchedly carried, on the pavement below with his hat in his hand.
 >
 > "There is a man who does not belong to the holiday at all. He has walked a very great distance today, and none of it for pleasure. He has passed our door three times since I have been standing here. I set you to look at two men this evening, and said nothing of a third, who was no part of the wager."
 >
@@ -101,10 +101,10 @@ Holmes holds Watson to his first answer. Only what Watson tells Holmes counts. I
 |---|---|---|
 | What he is | An old soldier: infantry, a sergeant, India long ago, the left thigh healed short, waiting for a grandchild | No clergyman: an actor in costume, getting his part by heart |
 | A right answer | Any that has him an old soldier or army man | Any that has him an actor or a player in costume |
-| Seen by eye | about sixty, a coat too heavy for August; heels together, chin up; the stick in his right hand; the left leg stiff and short; skin tanned to leather long ago; eyes low along the crowd, never at faces | coat shiny at the seams, cuffs turned; lips moving over a small book; looks up now and then as if repeating something; **at that distance neither his face nor the page can be made out** |
+| Seen by eye | about sixty, a coat too heavy for August; heels together, chin up; the stick in his right hand; the left leg stiff and short; skin tanned to leather long ago; eyes low along the crowd, never at faces | coat shiny at the seams, cuffs turned; looks down into a small book and up over the crowd, as if repeating something; **at that distance neither his face nor the page can be made out** |
 | Only through the glass | a faded campaign ribbon | paint left at the hairline beside the ear; the book is printed as a play is, a name in capitals and a few lines of speech |
 | Holmes, if right | Grants it, names the drill-yard stance, the skin, the leg. Adds the grandchild: the eyes are at the height of a child's head. "One to you, Watson." | Grants it, names the paint and the part. "I begin to think I shall have to find another occupation." |
-| Holmes, if wrong | Makes him look again, and puts him right from the same signs. "One to me." | Makes him look through the glass, and names the paint and the part. "You saw a black coat, and believed it. One to me." |
+| Holmes, if wrong | Makes him look again, and puts him right from the same signs. "One to me." | Makes him look through the glass, and names the paint and the part. "You looked at him, and did not see him. One to me." |
 
 Until the glass is used, nobody says what the book is. By eye the clergyman supports only the curate, as now.
 

@@ -295,8 +295,8 @@
           "text": "The long black coat was shiny at the seams, the cuffs had been turned, and a good hat had gone to the bad."
         },
         {
-          "id": "lips",
-          "text": "He held a small book open and his lips moved, and now and then he looked up over the heads of the crowd, as a man repeating something to himself."
+          "id": "glances",
+          "text": "He held a small book open. He looked down into it, and up over the heads of the crowd, and down again, as a man does who is repeating something to himself."
         },
         {
           "id": "distance",
@@ -339,7 +339,7 @@
       ],
       "wrong": [
         "Holmes, very gently, has me look again through the opera glass, not at the coat but at the line of the man's hair beside the ear, and at the book: and there are the paint left at his hairline and the play in his hand. The glass ends where it was before.",
-        "\"An actor, Watson, in his costume, getting his part by heart. You saw a black coat, and believed it. One to me.\""
+        "\"An actor, Watson, in his costume, getting his part by heart. You looked at him, and did not see him. One to me.\""
       ],
       "settles": [
         "He is no clergyman but an actor in costume, getting his part by heart, with paint left at his hairline."
@@ -347,7 +347,7 @@
       "diary": {
         "name": "The Actor",
         "right": "Not a curate: an actor in costume, getting his part by heart. I named him before Holmes said a word.",
-        "wrong": "Not a curate: an actor in costume, getting his part by heart. I saw a black coat and believed it; Holmes made me look again."
+        "wrong": "Not a curate: an actor in costume, getting his part by heart. I looked at him and did not see him; Holmes made me look again."
       }
     }
   ],
@@ -467,7 +467,7 @@
       "lines": [
         {
           "as": "scene",
-          "text": "The light was going, and Holmes had turned back to the window."
+          "text": "The evening was getting on, and Holmes had turned back to the window."
         },
         {
           "as": "scene",
@@ -524,7 +524,7 @@
       "lines": [
         {
           "as": "scene",
-          "text": "The light was going, and Holmes had turned back to the window."
+          "text": "The evening was getting on, and Holmes had turned back to the window."
         },
         {
           "as": "scene",
@@ -679,7 +679,7 @@
         },
         {
           "as": "scene",
-          "text": "From beside him I saw a heavy man of fifty or so, well dressed and wretchedly carried, on the pavement below with his hat in his hand."
+          "text": "I looked down, and saw a heavy man of fifty or so, well dressed and wretchedly carried, on the pavement below with his hat in his hand."
         },
         {
           "as": "scene",
@@ -852,7 +852,7 @@
           "closing_lost"
         ]
       },
-      "text": "The wager was settled, and the light was going out of the street. I had a mind to look down at it once more before it was dark."
+      "text": "The wager was settled, and the evening was getting on. I had a mind to look down at the street once more before it was dark."
     },
     {
       "id": "before_dark",
@@ -874,15 +874,9 @@
       "id": "old_fellow_told",
       "when": {
         "all": [
-          "wager"
-        ],
-        "any": [
+          "wager",
           "stance",
-          "leg",
-          "skin",
-          "eyes",
-          "heavy_coat",
-          "ribbon"
+          "leg"
         ],
         "none": [
           "cab_rank_settled",
@@ -895,6 +889,21 @@
     },
     {
       "id": "old_fellow_turned_over",
+      "when": {
+        "all": [
+          "wager",
+          "stance",
+          "leg"
+        ],
+        "none": [
+          "cab_rank_settled",
+          "cab_rank_closed"
+        ]
+      },
+      "text": "Heels together and chin up, on a crowded kerb where nobody had asked it of him; and a leg that had been broken once, and set in a hurry. I had seen both before, and not in Baker Street."
+    },
+    {
+      "id": "old_fellow_again",
       "when": {
         "all": [
           "wager"
@@ -910,9 +919,13 @@
         "none": [
           "cab_rank_settled",
           "cab_rank_closed"
+        ],
+        "notAll": [
+          "stance",
+          "leg"
         ]
       },
-      "text": "Heels together and chin up, on a crowded kerb where nobody had asked it of him; and a leg that had been broken once, and set in a hurry. I had seen both before, and not in Baker Street."
+      "text": "I had not done with the old fellow. There was his stance to be looked at, and there was his walk."
     },
     {
       "id": "old_fellow_look",
