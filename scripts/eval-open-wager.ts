@@ -98,9 +98,14 @@ async function solver() {
     ['chemist', 'the clergyman, by eye', story, ['look at the clergyman', 'what else is there to see about the clergyman?'], false],
   ];
   await Promise.all(cases.map(async ([id, what, s, look, had]) => {
-    const said = await Promise.all(Array.from({ length: SOLVERS }, async () => solve(await read(s, ['look down into the street', 'very clever', ...look]), truth(id))));
+    // About three readers in ten guess the actor by eye: five of them would fail "most should not" by chance one time in six.
+    const each = had ? 1 : 4, all = SOLVERS * each;
+    const said = (await Promise.all(Array.from({ length: SOLVERS }, async () => {
+      const text = await read(s, ['look down into the street', 'very clever', ...look]);
+      return Promise.all(Array.from({ length: each }, () => solve(text, truth(id))));
+    }))).flat();
     const right = (await Promise.all(said.map(x => judge(truth(id), x)))).filter(r => r === 'right').length;
-    check(had ? right === SOLVERS : right < SOLVERS / 2, `${what}: ${right} of ${SOLVERS} blind readers have him, ${had ? 'all should' : 'most should not'}`, said.join(' / '));
+    check(had ? right === all : right < all / 2, `${what}: ${right} of ${all} blind readers have him, ${had ? 'all should' : 'most should not'}`, said.join(' / '));
     if (!had) console.log(`       ${said.join(' / ')}`);
   }));
 }

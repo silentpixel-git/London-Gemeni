@@ -34,12 +34,22 @@ const near = (a: string, b: string) => a === b || (a.length >= 5 && b.length >= 
  */
 export function leaks(story: WorldStory, w: World, text: string, line: string | null, about: Id[]): string[] {
   const said = (line ?? '').toLowerCase();
-  // By what they are called, less where they stand: "the clergyman" is "the clergyman across the street".
-  const short = (name: string) => bare(name).split(/\s+(?:across|at|beside|by|in|near|on|opposite|outside|under|with)\s/)[0];
   return story.truths.filter(t => !settled(w, t)).filter(t => about.includes(t.person) || has(text, short(w.people[t.person].name)))
     .flatMap(t => t.words.filter(x => !said.includes(x.toLowerCase()) && has(text, x)));
 }
 const bare = (name: string) => name.toLowerCase().replace(/^(the|a|an)\s+/, '');
+/** What someone is called, less where they stand: "the clergyman across the street" is "clergyman". */
+const short = (name: string) => bare(name).split(/\s+(?:across|at|beside|by|in|near|on|opposite|outside|under|with)\s/)[0];
+/** What the line asks for that a scene has still to bring on, in the words the player used. "The man at our door" is not any man. */
+export const yetToCome = (w: World, line: string | null): string[] => {
+  const says = (x: string) => new RegExp(`(?<!\\p{L})${x}(?!\\p{L})`, 'iu').test(line ?? '');
+  return Object.values(w.people).filter(p => p.hidden).flatMap(p => {
+    const name = bare(p.name), who = short(p.name), anybody = /^(man|woman)$/.test(who);
+    return says(who) && (!anybody || telling(name.slice(who.length)).every(says)) ? [anybody ? name : who] : [];
+  });
+};
+/** The lot's letter spoken of: "an occupation beginning with L". */
+const LOT = /\b(?:begin|start)\w* with (?:the letter |an? )?["“'‘]?[A-Z]\b(?!['’]?[a-z])/;
 const has = (text: string, word: string) => new RegExp(`(?<!\\p{L})${word}`, 'iu').test(text);
 
 /** Are these words all in the line? */
@@ -80,7 +90,7 @@ export function accept(story: WorldStory, w: World, asked: Asked, raw: Proposal)
     // The player's screen carries ids: one that says what its bearer is gives way to what they are called.
     if (!slug(p.id) || telling(slug(p.id).replace(/_/g, ' ')).some(x => secret(p, '').some(s => near(s, x)))) renamed.set(slug(p.id), slug(p.name));
     const pid = id(p.id), twin = [...Object.values(w.people), ...newPeople].find(q => q.id === pid || same(q.name, p.name));
-    if (twin && !someone(twin.id)) { no(`${p.name} is not to be found yet: someone else is, or nobody.`); continue; }
+    if (twin && !someone(twin.id)) { no(`${p.name} is not to be found yet: someone else is, or the search is still going on. Nobody says there is no such person.`); continue; }
     if (pid === PLAYER || twin) { no(`${p.name} is here already, as "${twin?.id ?? PLAYER}": use that id.`); continue; }
     if (!pid || placeOk(pid) || w.things[pid]) { no(`"${p.id}" cannot be the id of ${p.name}: give them one of their own.`); continue; }
     if (!placeOk(p.place) || p.place === AWAY) { no(`${p.name} is nowhere: "${p.place}" is not one of the places.`); continue; }
@@ -199,7 +209,8 @@ export function accept(story: WorldStory, w: World, asked: Asked, raw: Proposal)
     no(`This says what ${x.name} is (${out.join(', ')}) before anyone has read them. Say what can be seen, and leave it there.`);
     given.push(...out);
   }
-  const tells = (text: string) => telling(text).some(x => given.includes(x)) || turnedAway.some(p => has(text, p.name));
+  const tells = (text: string) => telling(text).some(x => given.includes(x)) || turnedAway.some(p => has(text, p.name)) || LOT.test(text);
+  if (LOT.test(outcome)) no('"anyoneNew" is for you alone: nobody speaks of a letter, and the outcome says only what happens.');
 
   const leak = leaks(story, w, outcome, asked.line, ids);
   // An answer that uses the word is the player's business to give: the judge rules on it, and the outcome is only cut.

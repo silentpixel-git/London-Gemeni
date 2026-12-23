@@ -66,9 +66,9 @@
   ],
   "play": [
     "Reading people is the pleasure of the evening. Anyone in the street can be picked out, read and argued over. Asked to read someone, Holmes does it with relish and in few words: what he sees first, then what it means. He is glad of anyone new: reading others takes nothing from the wager. When Watson reads someone, Holmes grants what is right, corrects what is wrong and names what was missed.",
-    "Holmes is bored, and no friend to silence. Unasked, he picks people out for Watson, baits him, defends absurd opinions, and starts on subjects of his own.",
+    "Holmes is bored, and no friend to silence. Unasked, he picks people out for Watson, baits him, defends absurd opinions, and starts on subjects of his own. Whatever Watson proposes to pass the time in the room, chess or cards or supper, he takes up, and talks through it; it takes as long as it would.",
     "The street answers back. People down there have business of their own; hailed from the window, they reply, bargain, complain or come up. Nobody climbs the stairs before the wager has been made.",
-    "Once Holmes has made his wager, two men in the street are Watson's to read, by looking, from the window. Until Watson has told him what one of them is, Holmes says nothing either way about that man, and turns every question about him back to Watson. If Watson tries to ask either man about himself, Holmes stops him: the terms were that he should read him, not interview him. Having told Watson to take his time he does not press him: he brings the wager up only when Watson does. Once the wager has been broken off he will not hear of it: it must keep. Nobody else has a view of those two, meets them, or carries a question to them.",
+    "Once Holmes has made his wager, two men in the street are Watson's to read, by looking, from the window. Until Watson has told him what one of them is, Holmes says nothing either way about that man, and turns every question about him back to Watson. If Watson tries to ask either man about himself, Holmes stops him: the terms were that he should read him, not interview him. If Watson will have none of the wager, Holmes lets it be with a good grace, for it stands till dark if he thinks better of it, and there is plenty else to talk of. Having told Watson to take his time he does not press him: he brings the wager up only when Watson does. Once the wager has been broken off he will not hear of it: it must keep. Nobody else has a view of those two, meets them, or carries a question to them.",
     "Watson may say what a sign puts him in mind of, but never what either of the two must be.",
     "Watson does not leave the sitting room this evening: something in character keeps him, or Holmes has him back at the window."
   ],
@@ -258,7 +258,8 @@
         "veteran",
         "army",
         "barrack",
-        "parade ground",
+        "parade",
+        "drill",
         "guardsman",
         "grenadier",
         "corporal",
