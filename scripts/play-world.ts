@@ -14,11 +14,13 @@ import { configFromEnv } from '../packages/ai/index.js';
 import { createWorldAi } from '../packages/ai/world.js';
 import { fold, worldFeed, type WorldEvent } from '../packages/world/index.js';
 import { fileWorldLoader, playTurn } from '../server/worldTurn.js';
+import { WORLD_TURN, meterSpend } from './spend.js';
 
 const [dir, file, runs = '1'] = process.argv.slice(2);
 const story = fileWorldLoader([dirname(dir)])(basename(dir));
 if (!story) throw new Error(`no World Story in ${dir}`);
 const lines = readFileSync(file, 'utf8').split('\n').map(l => l.trim()).filter(Boolean);
+meterSpend(lines.length * Number(runs) * WORLD_TURN);
 const ai = createWorldAi(configFromEnv(process.env), process.env);
 const total: number[] = [], spent: Record<string, number[]> = {};
 let refused = 0, caught = 0, left = 0, lost = 0;

@@ -12,6 +12,7 @@ import { configFromEnv } from '../packages/ai/index.js';
 import { createWorldAi } from '../packages/ai/world.js';
 import { checkInput, fold, happen, writeInput, type Proposal, type WorldTurned } from '../packages/world/index.js';
 import { fileWorldLoader } from '../server/worldTurn.js';
+import { meterSpend } from './spend.js';
 
 const story = fileWorldLoader([join('packages', 'schema', 'fixtures')])('night_halt')!;
 const P = (p: Partial<Proposal>): Proposal => ({ outcome: '', about: [], newPeople: [], newThings: [], moved: [], passed: [], facts: [], signs: [], answers: [], reading: null, told: null, happens: null, minutes: 1, ...p });
@@ -53,6 +54,7 @@ const cases: Case[] = [
 ];
 const ai = createWorldAi(configFromEnv(process.env), process.env);
 const RUNS = 3;
+meterSpend(cases.length * RUNS * 0.005);
 let hits = 0, alarms = 0, lost = 0;
 const notes: string[] = [], ms: number[] = [];
 await Promise.all(cases.flatMap(c => Array.from({ length: RUNS }, async () => {

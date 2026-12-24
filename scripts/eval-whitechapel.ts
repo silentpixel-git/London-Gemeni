@@ -20,6 +20,7 @@ import { buildNarrationContext, candidates, resolveTurn, startInvestigation, typ
 import { fixedRng } from '../packages/engine/rng';
 import { configFromEnv, createAi, type Ai } from '../packages/ai';
 import { confineSelection, fromSelector, settleAnswer } from '../packages/ai/selection';
+import { meterSpend } from './spend';
 
 if (!process.env.GEMINI_API_KEY) {
   console.log('SKIP eval-whitechapel: GEMINI_API_KEY is not set');
@@ -151,6 +152,8 @@ const contracts: Contract[] = [
 ];
 
 // ── Judge eval ───────────────────────────────────────────────────────────────
+// Dollars: a selection and a ruling for each trap line, and two readers a contract, who think first.
+meterSpend(RUNS * contracts.reduce((sum, c) => sum + (ONLY === 'blind' ? 0 : c.traps.length * 0.002) + (ONLY === 'judge' ? 0 : 2 * 0.006), 0));
 if (ONLY !== 'blind') for (const c of contracts) {
   section(`judge eval: ${c.name} (${RUNS} runs a line)`);
   const at = c.path().s;

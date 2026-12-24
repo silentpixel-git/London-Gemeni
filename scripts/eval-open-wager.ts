@@ -20,6 +20,7 @@ import { isQuestion } from '../packages/ai/selection.js';
 import { createWorldAi } from '../packages/ai/world.js';
 import { fold, worldFeed, worldView, type Truth, type WorldEvent, type WorldStory } from '../packages/world/index.js';
 import { fileWorldLoader, playTurn } from '../server/worldTurn.js';
+import { WORLD_TURN, meterSpend } from './spend.js';
 
 if (!process.env.GEMINI_API_KEY) { console.log('SKIP eval-open-wager: GEMINI_API_KEY is not set'); process.exit(0); }
 const only = process.argv[process.argv.indexOf('--only') + 1];
@@ -110,6 +111,9 @@ async function solver() {
   }));
 }
 
+// Dollars: rulings; two games of three turns a pair; four cases of SOLVERS games, four turns each, and their readers.
+const COST: Record<string, number> = { answers: TABLE.flatMap(r => r[2]).length * RUNS * 0.001, pairs: PAIRS.length * 2 * 3 * WORLD_TURN, solver: SOLVERS * (4 * 4 * WORLD_TURN + 10 * 0.004) };
+meterSpend(process.argv.includes('--only') ? COST[only] : Object.values(COST).reduce((a, b) => a + b));
 await Promise.all(Object.entries({ answers, pairs, solver }).map(([part, run]) => (process.argv.includes('--only') && only !== part ? null : run())));
 console.log(`\neval-open-wager: ${fails ? `${fails} FAIL` : 'all pass'}`);
 process.exit(fails ? 1 : 0);
