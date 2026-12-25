@@ -58,6 +58,8 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
   const [investigationId, setInvestigationId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [feed, setFeed] = useState<FeedItem[]>([]);
+  /** How much of the feed was loaded rather than played (NarrativeFeed draws it whole). */
+  const [loaded, setLoaded] = useState({ count: 0 });
   const [pending, setPending] = useState<Pending | null>(null);
   const [view, setView] = useState<PlayerView | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -137,14 +139,14 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
     }
     if (resync && idRef.current) {
       setPending(null);
-      await resume(idRef.current); // eslint-disable-line @typescript-eslint/no-use-before-define
+      await resume(idRef.current, true); // eslint-disable-line @typescript-eslint/no-use-before-define
     }
     return ok;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  /** Load an Investigation's whole feed and view. Read-only on the server. */
-  const resume = useCallback(async (id: string): Promise<boolean> => {
+  /** Load an Investigation's whole feed and view. Read-only on the server. `resync`: the turn just played is in it. */
+  const resume = useCallback(async (id: string, resync = false): Promise<boolean> => {
     try {
       let got: Extract<TurnLine, { kind: 'resume' }> | null = null;
       await postTurn({ investigationId: id, resume: true }, line => { if (line.kind === 'resume') got = line; });
@@ -152,6 +154,7 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
       if (!line) return false;
       open(id, line.name);
       setFeed(line.feed);
+      if (!resync) setLoaded({ count: line.feed.length });
       setView(line.view);
       setPending(null);
       setCues([]);
@@ -170,6 +173,7 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
 
   const start = useCallback(async (investigationName: string) => {
     setFeed([]);
+    setLoaded({ count: 0 });
     setView(null);
     idleTicks.current = 0;
     const ok = await run({ start: { storyId: DEFAULT_STORY, name: investigationName } });
@@ -251,7 +255,7 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
   useEffect(() => { if (view?.ended) idleTicks.current = MAX_IDLE_TICKS; }, [view?.ended]);
 
   return {
-    investigationId, name, feed, pending, view, isBusy, investigations, error, isReady, cues, diaryNoted, engineOk,
+    investigationId, name, feed, loaded, pending, view, isBusy, investigations, error, isReady, cues, diaryNoted, engineOk,
     history: historyFrom(feed, pending),
     start, send, hint, resume, remove, refreshList, clearError: () => setError(null),
   };

@@ -1,7 +1,7 @@
 /**
  * hooks/gameState/useFeedFollow.ts
  *
- * Keeps the typing line readable: new text fills the screen down to a follow
+ * Keeps the prose coming in readable: new text fills the screen down to a follow
  * line (three-quarters of the feed, or just above the command dock if that is
  * higher), and only then does the feed scroll — by exactly the overshoot, so
  * prose moves up a line at a time instead of jumping to the bottom.
@@ -38,7 +38,7 @@ export function useFeedFollow(
   const follow = useCallback(() => {
     const feed = scrollRef.current;
     if (!feed || paused.current) return;
-    const target = feed.querySelector<HTMLElement>('[data-caret]') ?? contentRef.current?.lastElementChild;
+    const target = contentRef.current?.lastElementChild;
     if (!target) return;
     const over = target.getBoundingClientRect().bottom - followLine();
     if (over > 0) {

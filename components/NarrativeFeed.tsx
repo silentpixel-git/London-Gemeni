@@ -9,12 +9,12 @@
  * notices (a thing picked up, a person come or gone, a lock opened).
  */
 
-import React, { useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Clock, MapPin } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { EASE_OUT, DUR_PANEL } from './motionTokens';
-import { StoryRenderer, curlQuotes } from './StoryRenderer';
-import { TypewriterBlock } from './TypewriterBlock';
+import { ProseBlock, RevealLine } from './ProseBlock';
+import { curlQuotes } from './StoryRenderer';
 import { Skeleton } from './Skeleton';
 import type { FeedItem } from '../packages/schema/view.js';
 import { useFeedFollow } from '../hooks/gameState/useFeedFollow';
@@ -22,17 +22,21 @@ import { formatClock } from '../services/viewFormat';
 
 interface NarrativeFeedProps {
   history: FeedItem[];
+  /** How many of the items were loaded, not played: those are simply there. A new object for each load or new game. */
+  loaded: { count: number };
+  /** The last item is prose the server is still writing. */
+  inFlight: boolean;
   /** The feed is on its way: show placeholders until its first words. */
   isLoading: boolean;
   scrollRef: React.RefObject<HTMLDivElement>;
-  /** The command dock's form: the feed never types text underneath it. */
+  /** The command dock's form: the feed never brings text in underneath it. */
   dockRef: React.RefObject<HTMLElement>;
   /** Who tells the story (PlayerView.narrator), for the hint's label; null for a second-person narrator. */
   narrator: string | null;
   /** Puts a command in the input without sending it (a marked thing, a name, a chip). */
   onPrefill: (text: string) => void;
-  /** Told when the latest prose starts typing in and when it is all out. */
-  onTyping: (typing: boolean) => void;
+  /** Told when prose starts coming in and when all of it is out. */
+  onRevealing: (revealing: boolean) => void;
 }
 
 const bare = (name: string) => name.replace(/^(the|a|an)\s+/i, '');
@@ -78,11 +82,11 @@ function HereLine({ persons, objects, onPrefill }: { persons: string[]; objects:
 }
 
 /** The narrator's inner voice: a brass bar and the thought face, in italic. A hint carries its label. */
-function Thought({ text, label }: { text: string; label?: string }) {
+function Thought({ label, children }: { label?: string; children: React.ReactNode }) {
   return (
     <blockquote className="m-0 max-w-[38em] border-l-[3px] border-lb-accent pl-[1.1em] py-[0.15em] font-thought italic text-[18.7px] leading-[1.6] text-lb-primary">
       {label && <span className="block mb-[0.2em] font-sans not-italic text-[14px] text-lb-primary/75">{label}</span>}
-      {curlQuotes(text)}
+      {children}
     </blockquote>
   );
 }
@@ -90,13 +94,9 @@ function Thought({ text, label }: { text: string; label?: string }) {
 type Notice = Extract<FeedItem, { kind: 'notice' }>;
 
 /** What happened, a short line each, its key words in the accent. */
-const Notices = ({ items }: { items: Notice[] }) => (
+const Notices = ({ lines }: { lines: React.ReactNode[] }) => (
   <div className="grid gap-[0.45em] font-sans text-[17px] leading-[1.55] text-lb-primary">
-    {items.map((n, i) => (
-      <p key={i} className="m-0">
-        {curlQuotes(n.text).split('**').map((part, j) => j % 2 ? <b key={j} className="font-bold text-lb-accent-ink">{part}</b> : part)}
-      </p>
-    ))}
+    {lines.map((line, i) => <p key={i} className="m-0">{line}</p>)}
   </div>
 );
 
@@ -107,7 +107,7 @@ type Scene = { location?: string; clock?: number; act?: { id: number; name: stri
  * feed fields (the AI has no hand in it). An act opens as a chapter: its name
  * as a heading, its number and date under it, then the pin, place and time.
  * Any later arrival gets a running head instead: a rule, the place on the left,
- * the time on the right. Renders immediately; the prose typewrites below.
+ * the time on the right. Renders immediately; the prose fades in below.
  */
 function SceneHeader({ location, clock, act, first }: Scene & { first: boolean }) {
   const reducedMotion = useReducedMotion();
@@ -159,20 +159,45 @@ const FeedSkeleton = () => (
 
 export function NarrativeFeed({
   history,
+  loaded,
+  inFlight,
   isLoading,
   scrollRef,
   dockRef,
   narrator,
   onPrefill,
-  onTyping,
+  onRevealing,
 }: NarrativeFeedProps) {
   const examine = (name: string) => onPrefill(`examine ${name}`);
   const reducedMotion = useReducedMotion();
   const contentRef = useRef<HTMLDivElement>(null);
-  // Every block types in below the last
+  // Every block comes in below the last
   // and is followed line by line, so the reader always starts at its first line.
   const follow = useFeedFollow(scrollRef, contentRef, dockRef, history.length);
   const lastPlayerIdx = history.map(h => h.kind).lastIndexOf('player');
+
+  // The feed is read in order: `front` is the text coming in now, and nothing after it is drawn until its last
+  // word is out. What was loaded is out already, as is all that came before the player's latest line.
+  const [out, setOut] = useState(0);
+  const [lastLoaded, setLastLoaded] = useState(loaded);
+  if (loaded !== lastLoaded) { setLastLoaded(loaded); setOut(0); }
+  else if (out > history.length) setOut(history.length); // a refused turn took its lines back
+  let front = reducedMotion ? history.length : Math.max(out, loaded.count, lastPlayerIdx);
+  while (front < history.length && history[front].kind === 'player') front++;
+  const revealing = front < history.length;
+  /** What item `i` needs to come in when its turn does. */
+  const reveal = (i: number) => ({ revealing: i === front, onProgress: follow, onDone: () => setOut(i + 1) });
+  const line = (i: number, text: string) => <RevealLine text={text} {...reveal(i)} />;
+  const skip = () => {
+    if (revealing && window.getSelection()?.isCollapsed) setOut(history.length); // don't kill text selection
+  };
+  // Before paint, so nothing that waits for the text is drawn ahead of it.
+  useLayoutEffect(() => {
+    onRevealing(revealing);
+    return () => onRevealing(false);
+  }, [revealing, onRevealing]);
+  useLayoutEffect(follow, [front, follow]);
+
   // A scene entry's who-is-here line closes its turn: after the world events and thoughts shown with that prose.
   const hereAt = new Map<number, { persons: string[]; objects: string[] }>();
   history.forEach((item, i) => {
@@ -183,11 +208,11 @@ export function NarrativeFeed({
     hereAt.set(j, item.here);
   });
   const hereLine = (i: number) => {
-    const h = hereAt.get(i);
+    const h = i < front ? hereAt.get(i) : undefined; // it closes the turn, once that is out
     return h ? <HereLine persons={h.persons} objects={h.objects} onPrefill={onPrefill} /> : null;
   };
 
-  // A turn's notices belong to the block they follow: below prose still typing in, they wait for its last word.
+  // A turn's notices belong to the block they follow: below text still coming in, they wait for its last word.
   const noticesAfter = (i: number): Notice[] => {
     const run: Notice[] = [];
     for (let x = history[i + 1]; x?.kind === 'notice' && !x.alone; x = history[i + 1 + run.length]) run.push(x);
@@ -213,9 +238,10 @@ export function NarrativeFeed({
     {isLoading && !history.some(h => 'text' in h && h.text) && <FeedSkeleton />}
 
     {/* History: the prose measure, 38em of 18px, so headers, bubbles and the dock end where the prose does */}
-    <div ref={contentRef} className="max-w-[684px] mx-auto" data-flip data-feed>
+    <div ref={contentRef} className="max-w-[684px] mx-auto" data-flip data-feed onClick={skip}>
       <AnimatePresence initial={false}>
         {history.map((item, index) => {
+          if (index > front) return null;
           // The player's line: a bubble on the right, the conversational side, so the prose on the left reads as the
           // answer. Not italic and not a heading. The text keeps the prose's colour (the accent is too faint for words).
           if (item.kind === 'player') {
@@ -250,10 +276,10 @@ export function NarrativeFeed({
                       <Clock aria-hidden size="0.95em" className="inline align-[-0.12em] mr-[0.35em]" strokeWidth={2} />
                       <span className="text-[0.8em] text-lb-primary/75">{formatClock(item.clock)}</span>
                     </span>
-                    {curlQuotes(item.text)}
+                    {line(index, item.text)}
                   </p>
                 ) : (
-                  <Thought text={item.text} label={item.kind === 'hint' ? (narrator ? `${narrator} thinks` : 'You think') : undefined} />
+                  <Thought label={item.kind === 'hint' ? (narrator ? `${narrator} thinks` : 'You think') : undefined}>{line(index, item.text)}</Thought>
                 )}
                 {hereLine(index)}
               </motion.div>
@@ -267,9 +293,8 @@ export function NarrativeFeed({
             if (!item.alone && history[head]?.kind === 'prose') return null; // drawn with that prose
             const gap = prev?.kind === 'player' ? '' : prev?.kind === 'notice' ? 'mt-[0.45em]' : item.alone ? 'mt-12 desk:mt-14' : 'mt-[1.2em]';
             return (
-              <motion.div key={index} initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: DUR_PANEL, ease: EASE_OUT }} className={`${gap} text-[18px]`}>
-                <Notices items={[item]} />
+              <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`${gap} text-[18px]`}>
+                <Notices lines={[line(index, item.text)]} />
                 {hereLine(index)}
               </motion.div>
             );
@@ -280,14 +305,12 @@ export function NarrativeFeed({
           if (!text && !scene.act && !scene.location) return null;
           const marks = item.kind === 'prose' ? item.marks : undefined;
           const notices = item.kind === 'prose' ? noticesAfter(index) : [];
-          const latest = index + notices.length === history.length - 1;
           const here = (
             <>
               {notices.length > 0 && (
-                <motion.div initial={!latest ? false : reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: DUR_PANEL, ease: EASE_OUT }} className="mt-[1.2em]">
-                  <Notices items={notices} />
-                </motion.div>
+                <div className="mt-[1.2em]">
+                  <Notices lines={notices.map((n, k) => index + 1 + k).filter(i => i <= front).map(i => line(i, notices[i - index - 1].text))} />
+                </div>
               )}
               {hereLine(index + notices.length)}
             </>
@@ -298,13 +321,11 @@ export function NarrativeFeed({
           // after the player's line (a turn its shown lines carry), it answers that line as prose would: no gap of its own.
           const continues = item.kind === 'prose' && item.shown && !item.alone && history[index - 1]?.kind !== 'player';
           const ownMoment = !continues && index > 0 && history[index - 1].kind !== 'player';
-          // The latest block types in while it streams; earlier ones render whole.
           return (
             <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={ownMoment ? 'mt-12 desk:mt-14' : continues ? 'mt-[1.2em]' : undefined}>
               <SceneHeader location={scene.location} clock={scene.clock} act={scene.act} first={index === 0} />
-              {latest
-                ? <TypewriterBlock text={text} onProgress={follow} onTyping={onTyping} marks={marks} onMark={examine} after={here} />
-                : <><StoryRenderer text={text} marks={marks} onMark={examine} />{here}</>}
+              <ProseBlock text={text} {...reveal(index)} inFlight={inFlight && index === history.length - 1}
+                marks={marks} onMark={examine} after={here} />
             </motion.div>
           );
         })}

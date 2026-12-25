@@ -67,7 +67,7 @@ const AppContent: React.FC<{ entry: Entry; onMainMenu: () => void }> = ({ entry,
   const inv = useInvestigation({ entry, userId: isAuthReady ? user?.id ?? null : null });
   const view = inv.view;
   // What the panels say waits for the prose that tells it.
-  const { shown, shownDiaryNoted, onTyping } = useShownView(inv.investigationId, view, inv.diaryNoted);
+  const { shown, shownDiaryNoted, onRevealing } = useShownView(inv.investigationId, view, inv.diaryNoted);
   // Nothing to show yet, but something is coming: signing in, resuming the last investigation, or opening a new
   // one. Auth ready without a user means there is no backend to wait for.
   const isGameLoading = !view && (!isAuthReady || (!!user && !inv.isReady) || inv.isBusy);
@@ -268,12 +268,14 @@ const AppContent: React.FC<{ entry: Entry; onMainMenu: () => void }> = ({ entry,
 
         <NarrativeFeed
           history={history}
+          loaded={inv.loaded}
+          inFlight={!!inv.pending}
           isLoading={isGameLoading}
           scrollRef={scrollRef}
           dockRef={dockRef}
           narrator={view?.narrator ?? null}
           onPrefill={prefillCommand}
-          onTyping={onTyping}
+          onRevealing={onRevealing}
         />
 
         <CommandInput

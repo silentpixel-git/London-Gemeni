@@ -65,7 +65,7 @@ html { background: rgb(var(--lb-bg)); }
    No per-element color transitions: `color` inherits, so universal transition
    rules make inheriting nodes visibly bounce at transition end. Keeping
    transitions off the steady-state DOM also avoids per-node transition style
-   resolution during typewriter streaming. */
+   resolution while prose fades in. */
 
 /* Press feedback for buttons: a subtle scale settle on :active plus the
    standard 150ms colour/opacity transitions in one class. The scale is kept
