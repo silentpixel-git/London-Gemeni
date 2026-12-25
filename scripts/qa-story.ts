@@ -10,10 +10,11 @@
  *
  * Run: npx tsx scripts/qa-story.ts     Exit 1 on any unexpected outcome.
  */
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateStory, type Issue } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
+import { validateWorld } from '../packages/world/validate';
 
 let fails = 0;
 const pass = (l: string) => console.log(`[PASS] ${l}`);
@@ -131,7 +132,14 @@ const FIXTURES = join('packages', 'schema', 'fixtures');
 // 4. Every real Story.
 if (existsSync('stories')) {
   for (const dir of readdirSync('stories', { withFileTypes: true }).filter(d => d.isDirectory())) {
-    const r = validateStory(loadStoryDir(join('stories', dir.name)));
+    const raw = loadStoryDir(join('stories', dir.name));
+    // A World Story (ADR-0006) has its own schema and its own validator.
+    if ((raw as { format?: string }).format === 'world') {
+      const w = validateWorld(JSON.parse(readFileSync(join('stories', dir.name, 'story.json'), 'utf8')));
+      if (w.ok) pass(`stories/${dir.name} validates (World Story)`); else fail(`stories/${dir.name} does not validate`, w.issues.join('\n       '));
+      continue;
+    }
+    const r = validateStory(raw);
     if (r.ok) pass(`stories/${dir.name} validates (${r.issues.length} warning(s))`); else fail(`stories/${dir.name} does not validate`);
     show(r.issues);
   }

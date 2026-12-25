@@ -563,6 +563,14 @@ section('settling a told answer');
     'a statement that opens with a question word is still a statement');
   const vocative = confineSelection(told, set, 'Mrs Hale, was it the gardener');
   check(vocative.kind === 'intent' && vocative.topic === undefined, 'a question addressed by name is a question, whoever is named');
+  // An answer that runs on after a comma, or leaves its subject out, opens a clause with "is", "was" or "has" and asks nothing.
+  const answers = ['The gardener wrote it, has ink on his cuffs', 'He is the writer, was the gardener here for years', 'It is the gardener, is he not',
+    'The gardener, was dismissed for the letter', 'the gardener, is hiding the letter', 'was written by the gardener', 'has the hand of the gardener', 'Could be the gardener'];
+  const dropped = answers.filter(line => { const q = confineSelection(told, set, line); return !(q.kind === 'intent' && q.topic === 'letter_confession' && q.telling); });
+  check(dropped.length === 0, 'an answer that runs on after a comma, or leaves out its subject, is an answer', dropped.join(' | '));
+  const unmarked = ['Mrs Hale, is he the gardener', 'was it the gardener', 'tell me, did the gardener write it', 'Is the gardener the writer', 'has she told the gardener', 'is he not the gardener', 'did Hobbs write the letter'];
+  const taken = unmarked.filter(line => { const q = confineSelection(told, set, line); return !(q.kind === 'intent' && q.topic === undefined); });
+  check(taken.length === 0, 'a question without its question mark is still a question', taken.join(' | '));
   const judging = (verdict: Judgement | null | 'throw'): Ai => ({
     select: async () => ({ kind: 'none' }), narrate: async function* () { /* unused */ },
     judge: async () => { if (verdict === 'throw') throw new Error('down'); return verdict; },

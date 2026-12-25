@@ -14,12 +14,16 @@
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { configFromEnv, createAi, type Ai } from '../packages/ai/index.js';
+import { createWorldAi, type WorldAi } from '../packages/ai/world.js';
 import { supabaseStore } from '../server/investigationStore.js';
 import { fileStoryLoader, handleTurn } from '../server/turn.js';
+import { fileWorldLoader } from '../server/worldTurn.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 // Module scope, so the per-process Story cache outlives a single request.
-const loadStory = fileStoryLoader([`${ROOT}stories`, `${ROOT}packages/schema/fixtures`]);
+const ROOTS = [`${ROOT}stories`, `${ROOT}packages/schema/fixtures`];
+const loadStory = fileStoryLoader(ROOTS);
+const loadWorld = fileWorldLoader(ROOTS);
 
 export async function POST(request: Request): Promise<Response> {
   const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -37,14 +41,16 @@ export async function POST(request: Request): Promise<Response> {
   if (error || !data.user) return fail(401, 'the session token was not accepted');
 
   let ai: Ai;
+  let worldAi: WorldAi | undefined;
   try {
     ai = createAi(configFromEnv(process.env), process.env);
+    if (process.env.GEMINI_API_KEY) worldAi = createWorldAi(configFromEnv(process.env), process.env);
   } catch (err) {
     console.error('api/turn ai config:', err);
     return fail(500, 'the AI is not configured on the server');
   }
 
-  return handleTurn(request, { store: supabaseStore(client), ai, loadStory, ownerId: data.user.id });
+  return handleTurn(request, { store: supabaseStore(client), ai, loadStory, ...(worldAi ? { world: { load: loadWorld, ai: worldAi } } : {}), ownerId: data.user.id });
 }
 
 function fail(status: number, message: string): Response {

@@ -1,0 +1,84 @@
+{
+  "format": "world",
+  "id": "night_halt",
+  "title": "The Night Halt",
+  "narrator": {
+    "name": "Miss Arkwright",
+    "voice": [
+      "First person, past tense. A telegraph clerk of thirty, quick, dry and observant.",
+      "Short sentences and plain words. She notices hands, boots and luggage.",
+      "Nothing that could not have been said in 1923."
+    ]
+  },
+  "act": { "id": 0, "name": "The Last Down Train", "dateLabel": "Saturday, 3 February 1923", "startClockMinutes": 1200 },
+  "periods": [{ "id": "evening", "name": "evening", "startMinutes": 1080 }, { "id": "night", "name": "night", "startMinutes": 1290 }],
+  "weather": { "id": "sleet", "name": "sleet" },
+  "setting": [
+    "A small railway halt on the moors in the north of England, February 1923, sleet on the wind. The last down train is late.",
+    "The telegraph office is a warm lamplit room whose window looks straight onto the one platform. Those waiting there can be seen, called to and heard through the hatch, and may come to the office door.",
+    "The line is single. There is no village nearer than two miles."
+  ],
+  "play": [
+    "Mr Tolley passes dull nights by guessing what the passengers are, and has set Miss Arkwright to guess the man with the birdcage. He guesses at everyone else himself, cheerfully and often wrongly.",
+    "Miss Arkwright may not leave the instrument while a train is due, so she stays in the office."
+  ],
+  "start": {
+    "place": "office",
+    "where": "at the telegraph table by the hatch",
+    "opening": [
+      "The down train was forty minutes late, and the wire had nothing to say about it.",
+      "Mr Tolley warmed his back at the stove and nodded at the window. \"The man with the birdcage,\" he said. \"I'll have your opinion of him before that train comes in, Miss Arkwright. What is he?\""
+    ]
+  },
+  "places": [
+    { "id": "office", "name": "The Telegraph Office", "about": ["One lamp, a stove, the telegraph table under the window, a hatch that slides."], "overlooks": ["platform"] },
+    { "id": "platform", "name": "The Platform", "about": ["A plank platform with one bench, a lamp on a post and a weighing machine, wet with sleet."] }
+  ],
+  "things": [
+    { "id": "hand_lamp", "name": "the hand lamp", "at": "tolley", "about": "A guard's bull's-eye lamp with a strong narrow beam.", "item": true },
+    { "id": "instrument", "name": "the telegraph instrument", "at": "office", "about": "Brass and mahogany, silent since seven." }
+  ],
+  "people": [
+    { "id": "tolley", "name": "Mr Tolley", "place": "office", "where": "with his back to the stove", "look": ["stout, sixty, a watch chain with no watch on it"], "manner": ["Comfortable and curious, and talks to fill a silence. Fond of a theory."], "wants": "to be amused until the train comes, and to be proved right", "stays": true },
+    { "id": "birdcage_man", "name": "the man with the birdcage", "place": "platform", "where": "on the bench under the platform lamp", "look": ["a big man of fifty in a new overcoat, a covered birdcage on his knee"], "manner": ["Civil, slow to answer. Says as little as he can and never says what he does."], "wants": "to get the bird north alive", "stays": true },
+    { "id": "guard", "name": "the guard", "place": "away", "where": "on the train", "look": ["a lean man with ice in his moustache"], "manner": ["Brisk."], "wants": "to make up time", "hidden": true }
+  ],
+  "truths": [
+    {
+      "id": "birdcage",
+      "person": "birdcage_man",
+      "answer": "He is a prison warder, off duty and out of uniform.",
+      "question": "What is the man with the birdcage by trade?",
+      "signs": [
+        { "id": "counts_heads", "text": "Each time anyone moves on the platform his lips move: he is counting them." },
+        { "id": "empty_belt", "text": "His right hand keeps going to his hip, where something heavy used to hang, and finding nothing there." },
+        { "id": "black_boots", "text": "The overcoat is new, but the boots are heavy black issue boots, polished every day for years." },
+        { "id": "cage_label", "text": "The label on the cage is stamped with a crown and a broad arrow.", "needs": "hand_lamp" }
+      ],
+      "words": ["warder", "prison", "gaol", "jail", "turnkey", "convict"],
+      "right": ["Mr Tolley owns that she has it: a prison warder. The counting, the hand that misses its keys and the issue boots all say so."],
+      "wrong": ["Mr Tolley shakes his head, very pleased. The man is a prison warder: he counts heads, and his hand looks for its keys."],
+      "settles": ["The man with the birdcage is a prison warder, off duty."],
+      "diary": { "name": "The Man with the Birdcage", "right": "A prison warder off duty. I read it in his boots and his counting.", "wrong": "A prison warder off duty. I had him for something else, and Mr Tolley will not let me forget it." }
+    }
+  ],
+  "scenes": [
+    { "id": "signal", "when": { "clock": 1215 }, "lines": [{ "as": "world", "text": "Up the line the signal arm dropped with a clank." }], "cues": ["signal_drop"] },
+    {
+      "id": "train", "when": { "all": ["birdcage_settled"], "wait": 1 }, "private": true,
+      "lines": [
+        { "as": "notice", "text": "**The down train** is in." },
+        { "as": "scene", "text": "She came in white to the buffers, with ice hanging from the footboards. The guard put his head in at the hatch and asked whether anybody here had lost an hour." }
+      ],
+      "puts": [{ "id": "guard", "at": "office" }, { "id": "birdcage_man", "at": "away" }],
+      "diary": { "name": "The Down Train", "summary": "In at last, an hour down, with ice on her footboards." },
+      "ending": { "id": "away_north", "name": "Away North" }
+    }
+  ],
+  "hints": [
+    { "id": "borrow_lamp", "when": { "none": ["birdcage_settled", "cage_label"] }, "after": "look_at_him", "text": "There was something on that cage I could not make out from here. Mr Tolley had a lamp." },
+    { "id": "look_at_him", "when": { "none": ["birdcage_settled"] }, "text": "I had hardly looked at the man yet. Boots and hands tell more than an overcoat." },
+    { "id": "say_it", "when": {}, "text": "Mr Tolley only wanted an opinion. I could always just give him one." }
+  ],
+  "quietTurns": 3
+}

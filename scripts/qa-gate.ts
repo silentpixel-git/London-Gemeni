@@ -215,6 +215,7 @@ check(!verdict('It had been ten days since the light failed.').ok, 'a spelled nu
     check(paragraphed(`He turned. ${said} I rose.`) === `He turned. ${said} I rose.`, `who said it stays with a question or a cry: ${said}`, JSON.stringify(paragraphed(`He turned. ${said} I rose.`)));
   check(paragraphed('“What is he?”\n\nhe asked.') === '“What is he?” he asked.', 'even where the narrator broke the line itself');
   check(paragraphed('“What is he?” Holmes turned from the window.') === '“What is he?”\n\nHolmes turned from the window.', 'what he does next is still a new paragraph');
+  check(paragraphed('“I say, sir!” I began, leaning out.') === '“I say, sir!” I began, leaning out.' && paragraphed('“What is he?” He began to pace.') === '“What is he?”\n\nHe began to pace.', '"I began," says who spoke; "He began to pace" does not');
   check(paragraphed('“What is he?” Holmes') === '“What is he?”\n\nHolmes', 'prose that stops short loses nothing');
   check(paragraphed('') === '', 'empty prose stays empty');
   const runOn = 'Holmes leaned back. "The first point is the boots. They are white to the ankle.\n\n"The second point is the hat. It is new. It is cheap. It was bought today." He smiled. I rose. I went out. I came back.';

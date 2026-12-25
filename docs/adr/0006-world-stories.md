@@ -1,0 +1,33 @@
+---
+status: trial
+---
+
+# World Stories: the AI proposes, the engine accepts, an editor reads before the player
+
+After twenty logged games the owner found the engine linear, forgetful and full of small contradictions, each mended by one more authored line. The logs agree. The narrator was never shown its own earlier prose, so it could not avoid repeating or contradicting it. Improvised detail about anyone not authored was thrown away. Act 0 had grown to 53 Rules and 70 word-for-word lines, against 7 beats left to the narrator. The parser chose from a list, so whatever was not on it came to nothing.
+
+A **World Story** is played another way. Each turn:
+
+1. The AI **proposes** what happens, as data: who is involved, who is new, who moves, what changes hands, what is learned, what is said.
+2. The engine **accepts or refuses** (`packages/world/accept.ts`). Everyone mentioned has one identity and is in one place. Things pass only between hands in reach. A sign is seen only by someone who could see it. An authored answer is never said before the player has given one. After a quiet spell something must happen. A refusal goes back once, with its reasons; what is still wrong is cut out.
+3. The AI **writes** the passage, with the last passages, everything established and the words lately worn out in front of it.
+4. An **editor** (code first, then the AI) looks for contradictions, repeats, things dropped and things impossible. A passage with a fault is written again before the player sees it. What the passage added is established from then on.
+
+The author writes the skeleton: places, things, the people who matter and what they want, the **Truths** to be worked out and their **Signs**, and a few set scenes kept word for word.
+
+This reverses ADR-0002, which rejected an "AI-driven world, engine guards plot only", and ADR-0003 (parsing by choice from a Candidate Set), for World Stories only. ADR-0001 stands: the log is still the only state. What changed since 0002 is that the engine now holds what the AI makes up, as data, and checks each passage against it, so consistency does not rest on the prompt.
+
+## Considered options
+
+- **Give the old narrator its history and keep the rest.** Rejected: it would repeat less and still could not let anyone new speak, move or be read.
+- **One AI call that does all of it.** Rejected: nothing could be refused before it was written, and the engine would learn what had happened by reading prose.
+- **Stream the passage and correct it afterwards.** Rejected: the player would read the fault.
+
+## Consequences
+
+- A turn costs three or four calls to a better model and takes about five seconds before anything shows. On `night_halt`, live: median 4.9 to 5.9 s, 95th percentile 7 to 10 s, about 1.8 cents a turn at list price.
+- The model matters. On identical input `gemini-2.5-flash` lost the thread and missed answers that `gemini-4-helium` did not.
+- A turn is one Event, appended whole. There is no open turn to recover. If the AI gives nothing, the turn is refused and nothing is recorded.
+- There is no reachability prover. The validator checks that every flag can be set, that an ending exists and that nothing gives an answer away early.
+- Historical accuracy inside improvised detail rests on the prompt and the editor's `period` check. That is weaker than authored text.
+- Both engines live side by side, chosen by the Story's `format`. When the owner has played Act 0 on this one, the loser is deleted. Neither is kept for its own sake.

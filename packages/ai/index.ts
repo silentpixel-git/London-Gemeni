@@ -16,6 +16,7 @@ export function configFromEnv(env: Env): AiConfig {
     selectModel: env.AI_SELECT_MODEL || 'gemini-2.5-flash-lite',
     narrateModel: env.AI_NARRATE_MODEL || 'gemini-2.5-flash',
     judgeModel: env.AI_JUDGE_MODEL || 'gemini-2.5-flash',
+    worldModel: env.AI_WORLD_MODEL || 'gemini-4-helium',
     ...(env.AI_RECORDINGS_DIR ? { recordingsDir: env.AI_RECORDINGS_DIR } : {}),
   };
 }

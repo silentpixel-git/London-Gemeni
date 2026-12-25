@@ -200,7 +200,7 @@ const runsOf = (text: string) => { const w = wordsOf(text); return w.slice(0, Ma
 const ABBREVIATION = /\b(mr|mrs|ms|dr|st|mme|messrs|rev|capt|col|gen|lt|sgt|no|vol|ch|p|pp|viz|cf|etc)\.$/i;
 
 /** After a question or a cry: the words that say who said it ("he asked.", "Holmes asked."), which belong to the speech. */
-const SAID = 'said|asked|cried|replied|answered|inquired|enquired|demanded|exclaimed|called|shouted|returned|repeated|murmured|muttered|whispered|says|asks|cries|replies|answers';
+const SAID = 'said|asked|cried|replied|answered|inquired|enquired|demanded|exclaimed|called|shouted|returned|repeated|murmured|muttered|whispered|ventured|remarked|observed|continued|added|declared|protested|began(?=[,:])|says|asks|cries|replies|answers';
 const UNSAID = /[?!…]["”]$/;
 const ATTRIBUTION = new RegExp(`^(?:\\p{Ll}|(?:\\p{Lu}[\\p{L}’'.-]*\\s+){1,3}(?:${SAID})(?![\\p{L}’']))`, 'u');
 /** Whether `next`, following speech, says who said it; undefined while too little of it has come to tell. */
