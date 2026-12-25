@@ -1,12 +1,12 @@
 /**
  * components/ProseBlock.tsx
  *
- * A passage of prose. While `revealing`, its words fade in one after another at a steady pace of the
- * client's own: the narrator's text arrives in bursts of a hundred characters or so, and authored text whole.
- * The feed (NarrativeFeed) decides which one block is revealing.
+ * Text that comes into the feed: a passage of prose, or a line (a thought, an event, a notice). While `revealing`,
+ * its words fade in one after another at a steady pace of the client's own: the narrator's text arrives in bursts
+ * of a hundred characters or so, and authored text whole. The feed (NarrativeFeed) decides which one text is revealing.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { StoryRenderer, type Mark } from './StoryRenderer';
+import { Reveal, StoryRenderer, curlQuotes, type Mark } from './StoryRenderer';
 
 /** Between one word and the next. */
 const WORD_MS = 30;
@@ -14,21 +14,15 @@ const WORD_MS = 30;
 const PASSAGE_MS = 2300;
 const FADE_MS = 200;
 
-interface ProseBlockProps {
+export interface RevealProps {
   text: string;
   revealing: boolean;
   /** More text may still arrive. */
-  inFlight: boolean;
+  inFlight?: boolean;
   /** Called as words come out, once they are laid out (the feed follows them). */
   onProgress: () => void;
   /** The last word is all in. */
   onDone: () => void;
-  /** A click on prose still coming in. */
-  onSkip: () => void;
-  marks?: Mark[];
-  onMark?: (name: string) => void;
-  /** Shown once the whole text is out (a scene's who-is-here line). */
-  after?: React.ReactNode;
 }
 
 const gapsIn = (text: string) => text.match(/\s+/g)?.length ?? 0;
@@ -39,7 +33,8 @@ function commonPrefix(a: string, b: string): string {
   return a.slice(0, i);
 }
 
-export function ProseBlock({ text, revealing, inFlight, onProgress, onDone, onSkip, marks, onMark, after }: ProseBlockProps) {
+/** How far each word has faded in, 0 for not yet out; undefined once all of it is simply there. */
+function useReveal({ text, revealing, inFlight = false, onProgress, onDone }: RevealProps): ((word: number) => number) | undefined {
   /** When each word out so far started to fade in. */
   const born = useRef<number[]>([]);
   const lastText = useRef('');
@@ -74,20 +69,36 @@ export function ProseBlock({ text, revealing, inFlight, onProgress, onDone, onSk
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [out, revealing, text]);
 
-  const handleClick = () => {
-    if (!revealing || !window.getSelection()?.isCollapsed) return; // don't kill text selection
-    onSkip();
-  };
+  return revealing ? word => (word < out ? (now - born.current[word]) / FADE_MS : 0) : undefined;
+}
 
+interface ProseBlockProps extends RevealProps {
+  marks?: Mark[];
+  onMark?: (name: string) => void;
+  /** Shown once the whole text is out (a scene's who-is-here line). */
+  after?: React.ReactNode;
+}
+
+export function ProseBlock({ marks, onMark, after, ...reveal }: ProseBlockProps) {
+  const opacityOf = useReveal(reveal);
   return (
-    <div className="relative min-h-[1.8em]" onClick={handleClick}>
-      <StoryRenderer
-        text={text}
-        marks={marks}
-        onMark={onMark}
-        opacityOf={revealing ? word => (word < out ? (now - born.current[word]) / FADE_MS : 0) : undefined}
-      />
-      {!revealing && after}
+    <div className="relative min-h-[1.8em]">
+      <StoryRenderer text={reveal.text} marks={marks} onMark={onMark} opacityOf={opacityOf} />
+      {!reveal.revealing && after}
     </div>
+  );
+}
+
+/** A line shown word for word, its **key words** in the accent. */
+export function RevealLine(props: RevealProps) {
+  const opacityOf = useReveal(props);
+  const reveal = opacityOf && new Reveal(opacityOf);
+  const shown = (t: string) => reveal ? reveal.render(t) : t;
+  return (
+    <>
+      {curlQuotes(props.text).split('**').map((part, i) => i % 2
+        ? <b key={i} className="font-bold text-lb-accent-ink">{shown(part)}</b>
+        : <React.Fragment key={i}>{shown(part)}</React.Fragment>)}
+    </>
   );
 }

@@ -7,7 +7,7 @@ export interface Mark { phrase: string; name: string }
  * Plain text as it stands in a reveal: words out are text, words fading in carry their opacity, the rest are absent.
  * Words are counted by the whitespace between them, so a word split by markup or a mark is still one word.
  */
-class Reveal {
+export class Reveal {
   word = 0;
   constructor(private opacityOf: (word: number) => number) {}
   get reached() { return this.opacityOf(this.word) > 0; }

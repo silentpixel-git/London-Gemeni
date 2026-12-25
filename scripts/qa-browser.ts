@@ -339,7 +339,11 @@ try {
   const steps = [...new Set(frames.map(([t]) => proseIn(t)))].filter(Boolean);
   check('prose with a thought after it comes in word by word, each word fading',
     steps.length > 8 && steps.every(x => opening.startsWith(x)) && frames.some(([, fading]) => fading > 0), JSON.stringify(steps));
-  check('…the thought waits for its last word', frames.at(-1)![0].includes(THOUGHT) && frames.every(([t]) => !t.includes(THOUGHT) || proseIn(t) === opening), frames.at(-1)![0]);
+  check('…the thought waits for its last word', frames.at(-1)![0].includes(THOUGHT) && frames.every(([t]) => !t.includes('Three dark') || proseIn(t) === opening), frames.at(-1)![0]);
+  const thoughtIn = (t: string) => /Three dark nights[^\n]*/.exec(t)?.[0].trim() ?? '';
+  const thoughtSteps = [...new Set(frames.map(([t]) => thoughtIn(t)))].filter(Boolean);
+  check('…then comes in word by word itself', thoughtSteps.length > 4 && thoughtSteps.every(x => THOUGHT.startsWith(x)), JSON.stringify(thoughtSteps));
+  check('…who is here comes after it', frames.every(([t]) => !/ (is|are) here\./.test(t) || t.includes(THOUGHT)) && / (is|are) here\./.test(frames.at(-1)![0]), frames.at(-1)![0]);
   check('…and nothing is left half faded', frames.at(-1)![1] === 0);
 
   await pageC.locator('form input[type="text"]').fill('kitchen');
