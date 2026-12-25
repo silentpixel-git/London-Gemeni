@@ -3,10 +3,6 @@
     "api/turn.ts": {
       "maxDuration": 60,
       "includeFiles": "{stories/**,packages/schema/fixtures/{night_halt,stress,toy}/**}"
-    },
-    "api/trial.ts": {
-      "maxDuration": 60,
-      "includeFiles": "stories/whitechapel_open/**"
     }
   }
 }

@@ -11,5 +11,5 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": false
   },
-  "files": ["api/turn.ts", "api/trial.ts"]
+  "files": ["api/turn.ts"]
 }
