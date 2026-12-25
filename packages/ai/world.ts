@@ -27,7 +27,7 @@ export interface WorldAi {
 /** How a passage is written, whoever writes it. */
 const PROSE = `- Follow every line of "voice". It is the narrator speaking.
 - Carry straight on from the last passage in "recent". The reader has just read it: do not set the scene again, do not describe again what has been described, and do not use its phrases, openings or gestures again. Begin somewhere new: with speech, with a person, with the thing itself.
-- The reader typed "line" and sees it above your passage. Never open with the narrator saying it over. Begin with what comes of it: the reply, or the act already under way. Where the words themselves matter, as an answer does, let them be heard in passing and not as they were typed.
+- The reader typed "line" and sees it above your passage, so it has been told. A line that is itself something said ("he is a cooper", "is she cold?") has been said, in those words: the narrator does not say it again, in speech or in summary, and nobody repeats it, even where "outcome" says that it was said. Begin with what comes of it: the first word or act of whoever heard it. Only where the line says what to do ("ask her name") are the words of it still to be heard, and then they are the narrator's own.
 - "manner" is how someone behaves. Let it be heard in what they say and seen in what they do, and never name it: no "dryly", no "in a tired voice".
 - Most speech needs no gesture. One that is there tells what the words do not: never a raised eyebrow, a twitch of the mouth, folded arms or a tap on the nearest thing, only to fill a pause.
 - When the player lets time pass, begin with what happens, not with waiting or quiet.
