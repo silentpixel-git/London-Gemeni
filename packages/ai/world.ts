@@ -48,12 +48,11 @@ THE WORLD MOVES. Everyone wants something and acts on it. What "recent" has begu
 
 IF THE PLAYER LETS TIME PASS, the others fill it. The outcome is what they do and say, never that the player waits, that it is quiet or that time goes by.
 
-FIELDS.
+FIELDS. The player is waiting: leave out every field that has nothing to hold this turn, and put no line breaks or indents between fields. Only "outcome", "about" and "minutes" are always there.
 - outcome: what happens, as notes for the writer, under 70 words: who does what, and the substance of everything said. No scene-setting, no gestures. Leave out what "happens" tells.
-- about: every person the line or the outcome mentions, each with the id they have in "people" or "newPeople". Two people never share an id, and one person never has two.
+- about: every person but the player whom the line or the outcome mentions, each with the id they have in "people" or "newPeople". Two people never share an id, and one person never has two.
 - moved: everyone who changes place or posture, or leaves ("away"), with where they are once this turn is over. Someone who comes in and goes out again within it has not moved, and is left out. Nobody goes without the outcome saying so. The player stays in the place they are in.
 - passed: every thing that changes hands or is put down, with who or what place has it now.
-- facts: each lasting thing the player learns this turn that is not in "established": what someone carries, says, admits or promises. One short sentence each, with the id it is about. Not passing gestures, not the player's own guesses.
 - The things and habits in "leaveAlone" have been worn out lately: give people something else to do and speak of.
 - minutes: how long it takes, usually 1 to 3.
 - If "yourLastTryWasRefused" is given, those are the reasons. Mend them all.`;
@@ -91,15 +90,15 @@ const CHECK = `You are the continuity editor of a story told turn by turn. You a
 These are not errors: a new harmless detail; a person who moves with a word to say so; a sign seen before and mentioned in answer to a question about it; an ordinary word used twice; the style.
 "fixed" is so whatever any other field says: where "established" or "recent" disagrees with it, the passage is right to follow "fixed" and wrong to follow them. What is not yet "noticed" need not be mentioned, but a passage that says otherwise is a contradiction; there, "why" says only which words must go, never what is so.
 Quote the offending words exactly and say why in one sentence. If nothing is wrong, "problems" is empty, and that is the usual case.
-"learned": up to three lasting details the passage adds that are not in "established" or "outcome" and must hold from now on, each with the id it is about. Leave out gestures, moods and weather.`;
+"learned": up to four lasting things the reader learns from the passage that are not in "established" and must hold from now on: a name, what someone carries, says of themselves, admits or promises. One short sentence each, with the id it is about. Only what the passage says, never what only "fixed" or "outcome" does. Leave out what "people" and "things" already hold, where anyone or anything is or who has it (that changes, and is kept elsewhere), gestures, moods, weather and the player's own guesses. Often there is nothing.`;
 
 const Passage = z.object({ passage: z.string() });
 
 /** None: each job is one short reply, the engine checks it, and thinking doubles the wait. */
 const THINKING = 0;
 const CALLS = { propose: 15_000, write: 12_000, check: 8_000 };
-/** How long a call may say nothing before it is asked again beside itself: past what nineteen in twenty take. */
-const STALLED = { propose: 6_000, write: 5_000, check: 4_000 };
+/** How long a call may take before it is asked again beside itself: past what nearly all take. */
+const STALLED = { propose: 3_500, write: 5_000, check: 4_000 };
 
 /**
  * The first of at most two tries to succeed. The second starts when the first fails, or has taken `stalled` ms. Null when neither does.
@@ -126,7 +125,7 @@ export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
 
   /** One job: asked twice at most, because a reply that is cut short, malformed or stuck is usually whole the second time. */
   async function ask<T>(job: keyof typeof CALLS, model: string, system: string, input: object, schema: z.ZodType<T>, temperature: number, signal: AbortSignal, onReply?: (soFar: string) => void): Promise<T | null> {
-    const { $schema: _dialect, ...responseJsonSchema } = z.toJSONSchema(schema) as Record<string, unknown>;
+    const { $schema: _dialect, ...responseJsonSchema } = z.toJSONSchema(schema, { io: 'input' }) as Record<string, unknown>;
     return soonest(async (stop, lead) => {
       try {
         const request = {

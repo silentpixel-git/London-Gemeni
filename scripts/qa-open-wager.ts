@@ -43,7 +43,7 @@ const SOLDIER = ['soldier', 'sergeant', 'regiment', 'infantry'], ACTOR = ['actor
 class Game {
   store = memoryStore(); id = ''; n = 0; turn: Turn = {}; asked: string[][] = []; brief = false; must: string[] = []; text = '';
   ai: WorldAi = {
-    propose: async i => { this.asked.push(i.yourLastTryWasRefused ?? []); this.guard('propose', i); return { outcome: 'Holmes answers.', about: [], newPeople: [], newThings: [], moved: [], passed: [], facts: [], signs: [], answers: [], reading: null, told: null, happens: 'A boy shouts in the street.', minutes: 1, ...(this.asked.length > 1 ? this.turn.again ?? this.turn.did : this.turn.did) }; },
+    propose: async i => { this.asked.push(i.yourLastTryWasRefused ?? []); this.guard('propose', i); return { outcome: 'Holmes answers.', about: [], newPeople: [], newThings: [], moved: [], passed: [], signs: [], answers: [], reading: null, told: null, happens: 'A boy shouts in the street.', minutes: 1, ...(this.asked.length > 1 ? this.turn.again ?? this.turn.did : this.turn.did) }; },
     write: async i => { this.brief = 'brief' in i; this.must = i.must ?? []; this.text = i.readStraightAfter ?? ''; this.guard('write', i, true); return this.turn.write ?? SAY[this.n % SAY.length]; },
     check: async i => { this.guard('check', i, true); return { problems: [], learned: [] }; },
     judge: async () => this.turn.judge?.shift() ?? null,

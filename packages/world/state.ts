@@ -118,7 +118,7 @@ export function apply(story: WorldStory, s: World, e: WorldEvent): World {
 export function happen(story: WorldStory, s: World, e: Pick<WorldTurned, 'did'> & Partial<Pick<WorldTurned, 'verdicts'>>): World {
   const turn = s.turn + 1, d = e.did;
   const people = { ...s.people }, things = { ...s.things }, flags = { ...s.flags }, touched = { ...s.touched };
-  const facts = [...s.facts, ...d.facts.map(f => ({ ...f, turn }))];
+  const facts = [...s.facts];
   for (const a of d.about) if (people[a.id]) touched[a.id] = true;
   for (const p of d.newPeople) people[p.id] = { id: p.id, name: p.name, place: p.place, where: p.where, look: p.look, manner: [p.manner], wants: p.wants, truth: p.truth, made: true, stays: false, hidden: false, met: turn, tries: 0 };
   for (const t of d.newThings) things[t.id] = { id: t.id, name: t.name, at: t.at, about: t.about, item: true, made: true };

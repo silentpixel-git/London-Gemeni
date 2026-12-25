@@ -135,7 +135,10 @@ export type WorldStory = z.infer<typeof WorldStory>;
 const Fact = z.object({ subject: z.string(), text: z.string().min(1) });
 export type Fact = z.infer<typeof Fact>;
 
-/** One turn as data, before a word of it is written. Loose where a model is loose; accept.ts is the strict part. */
+/**
+ * One turn as data, before a word of it is written. Loose where a model is loose; accept.ts is the strict part.
+ * The player waits while it comes: what holds nothing is left out, and what they learn is taken from the passage (Reading).
+ */
 export const Proposal = z.object({
   /** What happens, in plain sentences, with the substance of what is said. */
   outcome: z.string().min(1),
@@ -144,24 +147,22 @@ export const Proposal = z.object({
   newPeople: z.array(z.object({
     id: z.string(), name: z.string(), place: z.string(), where: z.string(),
     look: z.array(z.string()), manner: z.string(), truth: z.string(), wants: z.string(),
-  })),
-  newThings: z.array(z.object({ id: z.string(), name: z.string(), at: z.string(), about: z.string() })),
+  })).default([]),
+  newThings: z.array(z.object({ id: z.string(), name: z.string(), at: z.string(), about: z.string() })).default([]),
   /** Who changes place or posture, themselves or with help. */
-  moved: z.array(z.object({ id: z.string(), place: z.string(), where: z.string() })),
+  moved: z.array(z.object({ id: z.string(), place: z.string(), where: z.string() })).default([]),
   /** What changes hands or is put down. */
-  passed: z.array(z.object({ thing: z.string(), to: z.string() })),
-  /** What the player now knows that was not established: seen, heard or said. */
-  facts: z.array(Fact),
+  passed: z.array(z.object({ thing: z.string(), to: z.string() })).default([]),
   /** Signs of an unsettled truth the player sees this turn. */
-  signs: z.array(z.string()),
+  signs: z.array(z.string()).default([]),
   /** The truths the player's line gives an answer to, each with the words of the line that give it. */
-  answers: z.array(z.object({ truth: z.string(), said: z.string() })),
+  answers: z.array(z.object({ truth: z.string(), said: z.string() })).default([]),
   /** The player says what someone made in play is, and how near they are. */
-  reading: z.object({ person: z.string(), verdict: z.enum(['right', 'partly', 'wrong']) }).nullable(),
+  reading: z.object({ person: z.string(), verdict: z.enum(['right', 'partly', 'wrong']) }).nullable().default(null),
   /** Someone made in play whose truth is said aloud this turn. */
-  told: z.string().nullable(),
+  told: z.string().nullable().default(null),
   /** What someone does unprompted this turn, if anything. */
-  happens: z.string().nullable(),
+  happens: z.string().nullable().default(null),
   minutes: z.number(),
 });
 export type Proposal = z.infer<typeof Proposal>;

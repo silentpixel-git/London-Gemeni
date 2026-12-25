@@ -9,8 +9,8 @@
  */
 import { join } from 'node:path';
 import {
-  accept, checkInput, cutLeaks, dueScene, faults, fold, happen, initialWorld, nextHint, proposeInput, validateWorld, worldFeed, worldView, worn, writeInput, WorldEvent,
-  type Asked, type Proposal, type Reading, type WorldTurned,
+  accept, checkInput, cutLeaks, dueScene, faults, fold, happen, initialWorld, nextHint, proposeInput, settleFacts, validateWorld, worldFeed, worldView, worn, writeInput, WorldEvent, Proposal,
+  type Asked, type Fact, type Reading, type WorldTurned,
 } from '../packages/world/index.js';
 import { isQuestion } from '../packages/ai/selection.js';
 import { soonest, type WorldAi } from '../packages/ai/world.js';
@@ -29,7 +29,7 @@ function check(name: string, ok: boolean, detail: unknown = '') {
 const FIXTURES = join('packages', 'schema', 'fixtures');
 const load = fileWorldLoader([FIXTURES]);
 const story = load('night_halt')!;
-const P = (p: Partial<Proposal>): Proposal => ({ outcome: 'Nothing much happens.', about: [], newPeople: [], newThings: [], moved: [], passed: [], facts: [], signs: [], answers: [], reading: null, told: null, happens: null, minutes: 1, ...p });
+const P = (p: Partial<Proposal>): Proposal => ({ outcome: 'Nothing much happens.', about: [], newPeople: [], newThings: [], moved: [], passed: [], signs: [], answers: [], reading: null, told: null, happens: null, minutes: 1, ...p });
 const T = (did: Partial<Proposal>, more: Partial<WorldTurned> = {}): WorldTurned => ({ kind: 'WorldTurned', text: 'x', did: P(did), scenes: [], passage: 'A line of prose.', learned: [], verdicts: [], notes: { refused: [], caught: [], left: [], ms: {} }, ...more });
 const nurse = { id: 'nurse', name: 'the woman with the basket', place: 'platform', where: 'by the weighing machine', look: ['cracked red hands', 'a watch pinned upside down', 'sensible shoes'], manner: 'Short and tired.', truth: 'a midwife going home from a long confinement', wants: 'to sit down' };
 /** Answers with no words copied out, so the judge hears the whole line. */
@@ -74,8 +74,9 @@ const line = (text: string): Asked => ({ line: text, press: false });
   check('a sign told without being listed counts as seen', untold.did.signs.includes('black_boots'), untold.did.signs);
   const early = no({ outcome: 'By the lamp the label shows a crown stamped over a broad arrow on the cage label.' });
   check('one told without what it needs is refused', early.refused.some(r => r.includes('cage_label')) && !early.did.signs.length, early.refused);
-  const leak = no({ outcome: 'Mr Tolley winks. He is a warder, plainly.', about: [{ phrase: 'he', id: 'birdcage_man' }], facts: [{ subject: 'birdcage_man', text: 'He works at the prison.' }] });
-  check('an outcome that gives the answer away is refused, and cut', leak.refused.some(r => r.includes('warder')) && !/warder/i.test(leak.did.outcome) && leak.did.facts.length === 0, leak);
+  const leak = no({ outcome: 'Mr Tolley winks. He is a warder, plainly.', about: [{ phrase: 'he', id: 'birdcage_man' }] });
+  const keeps = (facts: Fact[], at = w, asked = 'x') => settleFacts(story, at, facts, asked).map(f => f.text).join();
+  check('an outcome that gives the answer away is refused, and cut', leak.refused.some(r => r.includes('warder')) && !/warder/i.test(leak.did.outcome) && keeps([{ subject: 'birdcage_man', text: 'He works at the prison.' }]) === '', leak);
   check('a word the player said is no leak', no({ outcome: 'She says he is a warder.', about: [{ phrase: 'he', id: 'birdcage_man' }] }, line('I say he is a warder')).refused.length === 0);
   check('the same word about someone else is no leak', no({ outcome: 'Mr Tolley had a brother who was a warder at Durham.', about: [{ phrase: 'Tolley', id: 'tolley' }] }).refused.length === 0);
   check('naming him in the passage is enough to make it one', faults(story, w, 'The man with the birdcage was a warder.', 'x', '', []).length === 1);
@@ -86,8 +87,8 @@ const line = (text: string): Asked => ({ line: text, press: false });
   const tried = fold(story, [T({ newPeople: [nurse] }), T({ reading: { person: 'nurse', verdict: 'partly' } })]);
   check('once the player has tried, it may be told', no({ told: 'nurse' }, line('what is she then?'), tried).did.told === 'nurse');
   check('a quiet spell must be broken', no({}, { line: 'x', press: true }).refused.length === 1 && no({ happens: 'The hatch rattles.' }, { line: 'x', press: true }).refused.length === 0);
-  const told2 = no({ newPeople: [nurse], outcome: 'A woman sits down. She is a midwife going home from a long confinement.', facts: [{ subject: 'nurse', text: 'She is a midwife, home from a confinement.' }, { subject: 'nurse', text: 'She wants to sit down.' }], happens: 'The midwife talks of the confinement.' }).did;
-  check('and what is left says nothing of it', told2.outcome === 'A woman sits down.' && told2.facts.length === 1 && !told2.happens, told2);
+  const told2 = no({ newPeople: [nurse], outcome: 'A woman sits down. She is a midwife going home from a long confinement.', happens: 'The midwife talks of the confinement.' }).did;
+  check('and what is left says nothing of it', told2.outcome === 'A woman sits down.' && !told2.happens, told2);
   const named = no({ newPeople: [{ ...nurse, id: 'midwife' }], about: [{ phrase: 'her', id: 'midwife' }], moved: [{ id: 'midwife', place: 'platform', where: 'on the bench' }] });
   check('an id that gives a made person away is changed, wherever it is used', !named.refused.length && !JSON.stringify([named.did.newPeople[0].id, named.did.about, named.did.moved]).includes('midwife') && named.did.about[0].id === named.did.newPeople[0].id, named);
   const two = fold(story, [T({ newPeople: [nurse, { ...nurse, id: 'tall', name: 'the tall boy', truth: 'an apprentice run from his indentures' }] })]);
@@ -142,7 +143,7 @@ const line = (text: string): Asked => ({ line: text, press: false });
 // ── What is remembered ───────────────────────────────────────────────────────
 {
   const w = fold(story, [
-    T({ newPeople: [nurse], facts: [{ subject: 'nurse', text: 'She has a kitten in the basket.' }] }, { text: 'who is that', passage: 'A woman stood by the weighing machine.' }),
+    T({ newPeople: [nurse] }, { learned: [{ subject: 'nurse', text: 'She has a kitten in the basket.' }], text: 'who is that', passage: 'A woman stood by the weighing machine.' }),
     T({ passed: [{ thing: 'hand_lamp', to: 'player' }], moved: [{ id: 'nurse', place: 'platform', where: 'on the bench' }] }, { text: 'borrow the lamp', learned: [{ subject: 'tolley', text: 'Mr Tolley has a bad knee.' }] }),
   ]);
   const p = proposeInput(story, w, line('look at her'), []), before = JSON.stringify(p);
@@ -157,7 +158,7 @@ const line = (text: string): Asked => ({ line: text, press: false });
   check('the editor knows a sign nobody has noticed, and the writer does not', edits(w).fixed.some(f => f.text.startsWith(boots) && !f.noticed) && !JSON.stringify(writeInput(story, w, w, 'x', P({}), [], [])).includes(boots));
   check('nor is the editor given the answer', !/warder|prison/i.test(JSON.stringify(edits(w))));
   check('the writer is not given a private truth either', !JSON.stringify(writeInput(story, w, w, 'x', P({}), [], [])).includes('midwife'));
-  const v = worldView(story, [T({ newPeople: [nurse], facts: [{ subject: 'nurse', text: 'She has a kitten in the basket.' }] })]);
+  const v = worldView(story, [T({ newPeople: [nurse] }, { learned: [{ subject: 'nurse', text: 'She has a kitten in the basket.' }] })]);
   check('nor is the screen', !/midwife|warder|prison/i.test(JSON.stringify(v)) && v.diary.persons.some(x => x.id === 'nurse' && x.told.length === 1), v.diary.persons);
   check('someone not yet come is nowhere on it', !JSON.stringify(v).includes('the guard'));
   check('three quiet turns are counted, and something happening ends them', fold(story, [T({}), T({}), T({})]).quiet === 3 && fold(story, [T({}), T({}), T({ happens: 'A shout.' })]).quiet === 0);
@@ -222,12 +223,13 @@ const line = (text: string): Asked => ({ line: text, press: false });
   check('what is told of one is not a sign seen of another', !cloth.did.signs.length, cloth.did.signs);
   const lad = go({ newPeople: [{ ...nurse, id: 'lad', name: 'the lad' }], about: [{ phrase: 'the lad', id: 'lad' }], outcome: 'The lad moves his lips each time anyone goes by on the platform, counting.' }, line('look for a lad'), w2);
   check('nor when the other is new', !lad.did.signs.length, lad.did.signs);
-  check('a sign told in part is kept as it was told', go({ about: [{ phrase: 'the boy', id: 'sack_boy' }], facts: [{ subject: 'sack_boy', text: 'A pheasant feather.' }] }, line('look at the boy'), w2).did.facts.length === 1);
-  const slip = go({ outcome: 'The stove ticks. "The boy is a poacher," says Tolley.', facts: [{ subject: 'sack_boy', text: 'He is a poacher.' }] }, line('x'), w2);
-  check('an answer is kept by whatever short name its man goes', slip.refused.length === 1 && slip.did.outcome === 'The stove ticks.' && !slip.did.facts.length, slip);
-  check('and before he has been brought on', !/poach/.test(JSON.stringify(go({ outcome: 'The boy with the sack is a poacher.', facts: [{ subject: 'sack_boy', text: 'He is a poacher.' }, { subject: 'sack_boy', text: 'He is cold.' }] }, line('x'), after1).did)) && !go({ facts: [{ subject: 'sack_boy', text: 'He is cold.' }] }, line('x'), after1).did.facts.length);
-  const double = go({ newPeople: [{ ...nurse, id: 'thin', name: 'the thin man', truth: 'a gaoler on leave' }], about: [{ phrase: 'the thin man', id: 'thin' }], outcome: 'Mr Tolley nods. The thin man waves his cap.', facts: [{ subject: 'thin', text: 'He has a cough.' }] }, line('x'), w2);
-  check('someone turned away is not in what happened either', double.did.outcome === 'Mr Tolley nods.' && !double.did.facts.length, double.did);
+  const keep = (facts: Fact[], at = w2, asked = 'x') => settleFacts(st, at, facts, asked).map(f => f.text).join();
+  check('a sign told in part is kept as it was told', keep([{ subject: 'sack_boy', text: 'A pheasant feather.' }], w2, 'look at the boy') === 'A pheasant feather.');
+  const slip = go({ outcome: 'The stove ticks. "The boy is a poacher," says Tolley.' }, line('x'), w2);
+  check('an answer is kept by whatever short name its man goes', slip.refused.length === 1 && slip.did.outcome === 'The stove ticks.' && !keep([{ subject: 'sack_boy', text: 'He is a poacher.' }], w2), slip);
+  check('and before he has been brought on', !/poach/.test(JSON.stringify(go({ outcome: 'The boy with the sack is a poacher.' }, line('x'), after1).did)) && !keep([{ subject: 'sack_boy', text: 'He is a poacher.' }, { subject: 'sack_boy', text: 'He is cold.' }], after1));
+  const double = go({ newPeople: [{ ...nurse, id: 'thin', name: 'the thin man', truth: 'a gaoler on leave' }], about: [{ phrase: 'the thin man', id: 'thin' }], outcome: 'Mr Tolley nods. The thin man waves his cap.' }, line('x'), w2);
+  check('someone turned away is not in what happened either', double.did.outcome === 'Mr Tolley nods.' && !double.did.newPeople.length, double.did);
   check('only what someone is makes them a double, not what they wear', !go({ newPeople: [{ ...nurse, id: 'laundress', name: 'the laundress', truth: 'she has lost a shirt', look: ['a shawl of prison grey', 'hands raw to the wrist'] }] }, line('x'), w2).refused.length);
   const scrub = Y([one, T({ moved: [{ id: 'charwoman', place: 'office', where: 'at the door' }] })]);
   const borrowed = go({ passed: [{ thing: 'hand_lamp', to: 'charwoman' }], moved: [{ id: 'charwoman', place: 'away', where: 'gone' }] }, line('lend her the lamp'), scrub);
@@ -257,9 +259,9 @@ const line = (text: string): Asked => ({ line: text, press: false });
   const end = worldView(st, [...run, T({}, { scenes: ['train'] })]);
   check('a scene may say what someone is now called', end.persons.some(p => p.name === 'Mr Ames') && !!end.ended, end.persons);
   check('a scene may ask for very little before it', writeInput(st, shut, shut, 'x', P({}), [], [st.scenes[5]]).brief === true && !('brief' in writeInput(st, shut, shut, 'x', P({}), [], [st.scenes[3]])));
-  const seen = worldView(st, [one, two, T({ signs: ['feathers'], facts: [{ subject: 'sack_boy', text: 'He is cold.' }] })]).diary.persons.find(p => p.id === 'sack_boy')!;
+  const seen = worldView(st, [one, two, T({ signs: ['feathers'] }, { learned: [{ subject: 'sack_boy', text: 'He is cold.' }] })]).diary.persons.find(p => p.id === 'sack_boy')!;
   check('a sign found is in the diary in its own words', seen.told.some(t => t.text === 'There is a pheasant feather stuck to the wet sacking.') && seen.told.length === 2, seen);
-  check('and is not written there twice', go({ signs: ['feathers'], facts: [{ subject: 'sack_boy', text: 'A pheasant feather is stuck to the sacking.' }, { subject: 'sack_boy', text: 'He is cold.' }] }, line('look at the boy'), w2).did.facts.map(f => f.text).join() === 'He is cold.');
+  check('and is not written there twice', keep([{ subject: 'sack_boy', text: 'A pheasant feather is stuck to the sacking.' }, { subject: 'sack_boy', text: 'He is cold.' }], happen(st, w2, go({ signs: ['feathers'] }, line('look at the boy'), w2)), 'look at the boy') === 'He is cold.');
   const hint = (shown: string[], at = w2) => nextHint(st, { ...at, hints: Object.fromEntries(shown.map(h => [h, true as const])) })?.id;
   check('hints not yet shown come first, each ladder in turn', [hint([]), hint(['look']), hint(['look', 'told']), hint(['look', 'told', 'boy'])].join() === 'look,told,boy,always', [hint([]), hint(['look']), hint(['look', 'told']), hint(['look', 'told', 'boy'])]);
   check('when all are shown, the first that holds is given again', hint(['look', 'told', 'boy', 'always']) === 'told');
@@ -392,6 +394,8 @@ async function post(store: InvestigationStore, body: object, s: Script = { propo
   check('a try that has begun to show is not overtaken', led === 'one' && tries === 1 && late, [led, tries]);
   tries = 0;
   check('and if it breaks off, no other follows it', await soonest(async (_stop, lead) => { tries++; lead(); throw new Error('broke off'); }, 10) === null && tries === 1);
+  const bare = Proposal.parse({ outcome: 'Mr Tolley nods.', about: [], minutes: 1 });
+  check('a decision may leave out what holds nothing', !accept(story, initialWorld(story), line('nod to Tolley'), bare).refused.length && bare.moved.length === 0 && bare.happens === null);
   check('and two failures are none', await run([[1, null], [1, null]]) === 'null after 2');
 }
 

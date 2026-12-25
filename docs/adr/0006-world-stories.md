@@ -8,10 +8,10 @@ After twenty logged games the owner found the engine linear, forgetful and full 
 
 A **World Story** is played another way. Each turn:
 
-1. The AI **proposes** what happens, as data: who is involved, who is new, who moves, what changes hands, what is learned, what is said.
+1. The AI **proposes** what happens, as data: who is involved, who is new, who moves, what changes hands, what is said. The player waits for this one, so it holds nothing another step can give.
 2. The engine **accepts or refuses** (`packages/world/accept.ts`). Everyone mentioned has one identity and is in one place. Things pass only between hands in reach. A sign is seen only by someone who could see it. An authored answer is never said before the player has given one. After a quiet spell something must happen. A refusal goes back once, with its reasons; what is still wrong is cut out.
 3. The AI **writes** the passage, with the last passages, everything established and the words lately worn out in front of it.
-4. The passage is shown a paragraph at a time as it is written. Code reads each paragraph first, so an answer the player has still to work out is never shown. An **editor** (the AI) reads the whole while the player does, for contradictions, repeats, things dropped and things impossible. What it finds stays as it was read; the passage carries a note of the slip in front of every AI job after it, and the slip is not established. What the passage added is established from then on.
+4. The passage is shown a paragraph at a time as it is written. Code reads each paragraph first, so an answer the player has still to work out is never shown. An **editor** (the AI) reads the whole while the player does, for contradictions, repeats, things dropped and things impossible. What it finds stays as it was read; the passage carries a note of the slip in front of every AI job after it, and the slip is not established. What the reader learned from the passage is established from then on, and only that.
 
 The author writes the skeleton: places, things, the people who matter and what they want, the **Truths** to be worked out and their **Signs**, and a few set scenes kept word for word.
 

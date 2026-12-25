@@ -79,7 +79,7 @@ An authored nudge in the narrator's inner voice that the player asks for. The St
 A Story that authors only a skeleton (places, things, main people, Truths, Scenes) and lets play add the rest. Nothing below applies to other Stories, and Rules, Beats and the Candidate Set do not apply to a World Story.
 
 **Proposal**:
-One turn as data, put forward by the AI before a word is written: what happens, who is new, who moves, what changes hands, what is learned. It is nothing until the engine accepts it.
+One turn as data, put forward by the AI before a word is written: what happens, who is new, who moves, what changes hands. It is nothing until the engine accepts it.
 
 **Truth**:
 What is so about one person and must be worked out by the player: an authored answer, its question and its Signs. It is **settled** by the player's first answer, right or wrong, given to whoever must hear it. A Scene may **close** it unanswered: nobody rules on it then, and nobody says it. Someone the AI brings in has a truth of their own, for sport; it settles nothing.
