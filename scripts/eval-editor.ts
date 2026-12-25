@@ -2,7 +2,7 @@
  * scripts/eval-editor.ts
  *
  * Live check of the continuity editor (packages/ai/world.ts): passages with one planted fault each must be flagged,
- * and sound ones let through. A missed fault is what the player would have read; a false alarm costs a rewrite. Run it
+ * and sound ones let through. The player reads the passage meanwhile: a missed fault is built on, and a false alarm misleads whoever writes next. Run it
  * after changing the editor's prompt or model.
  *
  *   GEMINI_API_KEY=… npx tsx scripts/eval-editor.ts      Exit 1 if fewer than 9 in 10 faults are flagged.

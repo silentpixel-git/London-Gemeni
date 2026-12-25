@@ -140,7 +140,7 @@ export async function handleTurn(request: Request, deps: TurnDeps): Promise<Resp
           const { rows } = number(turn.story, turn.state, [close], turn.seqFrom + turn.events.length);
           await deps.store.append(turn.investigationId, rows).catch(e => console.error('api/turn close:', e));
         }
-        send({ kind: 'error', message: 'narration failed' });
+        send({ kind: 'error', message: 'The narration failed; the turn was recorded without it.' });
       }
       try { controller.close(); } catch { /* the client cancelled */ }
     },

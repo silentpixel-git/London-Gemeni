@@ -27,8 +27,8 @@ export interface World {
   facts: Array<Fact & { turn: number }>;
   /** Flag → the turn that set it. */
   flags: Record<Id, number>;
-  /** Everything read so far, a turn at a time, oldest first. */
-  told: Array<{ line: string | null; text: string }>;
+  /** Everything read so far, a turn at a time, oldest first. `wrong`: what the editor found in it once it had been read. */
+  told: Array<{ line: string | null; text: string; wrong?: string[] }>;
   quiet: number;
   /** People and things the player has turned to. */
   touched: Record<Id, true>;
@@ -85,6 +85,9 @@ export function nextHint(story: WorldStory, w: World): WorldStory['hints'][numbe
   return now.find(h => !w.hints[h.id]) ?? now[0];
 }
 
+/** Faults that would mislead whoever goes on from a passage. A repeat or a word out of its period is only a blemish. */
+const MISLEADS = new Set(['contradiction', 'impossible', 'dropped', 'unanswered']);
+
 export const sceneText = (s: Scene): string => (s.lines ?? []).map(l => l.text).join('\n\n');
 
 export function fold(story: WorldStory, events: WorldEvent[]): World {
@@ -100,10 +103,11 @@ export function apply(story: WorldStory, s: World, e: WorldEvent): World {
       let w = happen(story, s, e);
       for (const scene of played) w = play(w, scene, w.turn);
       const text = [e.passage, ...played.map(sceneText)].filter(Boolean).join('\n\n');
+      const wrong = e.notes.left.filter(p => MISLEADS.has(p.kind)).map(p => (p.quote ? `"${p.quote}": ${p.why}` : p.why));
       return {
         ...w,
         facts: [...w.facts, ...e.learned.map(f => ({ ...f, turn: w.turn }))],
-        told: [...w.told, { line: e.text, text }],
+        told: [...w.told, { line: e.text, text, ...(wrong.length ? { wrong } : {}) }],
         quiet: e.did.happens || played.length ? 0 : s.quiet + 1,
       };
     }

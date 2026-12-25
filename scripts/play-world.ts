@@ -22,7 +22,7 @@ if (!story) throw new Error(`no World Story in ${dir}`);
 const lines = readFileSync(file, 'utf8').split('\n').map(l => l.trim()).filter(Boolean);
 meterSpend(lines.length * Number(runs) * WORLD_TURN);
 const ai = createWorldAi(configFromEnv(process.env), process.env);
-const total: number[] = [], spent: Record<string, number[]> = {};
+const total: number[] = [], first: number[] = [], spent: Record<string, number[]> = {};
 let refused = 0, caught = 0, left = 0, lost = 0;
 console.info = () => {};
 
@@ -31,14 +31,17 @@ async function run(n: number): Promise<string> {
   for (const line of lines) {
     const w = fold(story!, events);
     if (w.ended) { out.push(`[ended: ${w.ended.name}]`); break; }
-    const t = Date.now(), e = await playTurn(story!, w, line === '-' ? null : line, ai), took = Date.now() - t;
+    const t = Date.now();
+    let began = 0;
+    const e = await playTurn(story!, w, line === '-' ? null : line, ai, () => { began ||= Date.now() - t; }), took = Date.now() - t;
     total.push(took);
+    if (began) first.push(began);
     if (!e) { lost++; out.push(`\n> ${line}\n[no turn, ${took} ms]`); continue; }
     for (const [k, v] of Object.entries(e.notes.ms)) (spent[k] ??= []).push(v);
     refused += e.notes.refused.length ? 1 : 0; caught += e.notes.caught.length ? 1 : 0; left += e.notes.left.length ? 1 : 0;
     const shown = worldFeed(story!, [...events, e]).slice(worldFeed(story!, events).length).filter(f => f.kind !== 'player').map(f => ('text' in f ? f.text : `[ending: ${f.name}]`));
     events.push(e);
-    out.push(`\n> ${line}   [${(took / 1000).toFixed(1)} s]\n${shown.join('\n\n')}`);
+    out.push(`\n> ${line}   [first words ${(began / 1000).toFixed(1)} s, all ${(took / 1000).toFixed(1)} s]\n${shown.join('\n\n')}`);
     out.push(`   = ${e.did.outcome}`);
     for (const p of e.did.newPeople) out.push(`   + ${p.name}: ${p.truth}`);
     if (e.did.happens) out.push(`   ~ ${e.did.happens}`);
@@ -54,5 +57,5 @@ async function run(n: number): Promise<string> {
 const at = (xs: number[], q: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * q))];
 const texts = await Promise.all(Array.from({ length: Number(runs) }, (_, i) => run(i + 1)));
 console.log(texts.join('\n'));
-console.log(`\n${total.length} turns; p50 ${at(total, 0.5)} ms, p95 ${at(total, 0.95)} ms, max ${Math.max(...total)} ms; refused ${refused}, caught ${caught}, left ${left}, lost ${lost}`);
+console.log(`\n${total.length} turns; first words p50 ${at(first, 0.5)} ms, p95 ${at(first, 0.95)} ms; whole turn p50 ${at(total, 0.5)} ms, p95 ${at(total, 0.95)} ms, max ${Math.max(...total)} ms; refused ${refused}, caught ${caught}, left ${left}, lost ${lost}`);
 console.log(Object.entries(spent).map(([k, v]) => `${k} ${at(v, 0.5)}/${at(v, 0.95)}`).join(', '), '(p50/p95 ms)');

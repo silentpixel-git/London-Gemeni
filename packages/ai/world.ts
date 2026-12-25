@@ -4,7 +4,7 @@ import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { Proposal, Reading, type Problem } from '../world/schema.js';
 import type { checkInput, proposeInput, WriteInput } from '../world/context.js';
-import { gemini, plainProse } from './gemini.js';
+import { gemini, plainProse, proseSoFar } from './gemini.js';
 import type { AiConfig, JudgeInput, Judgement } from './types.js';
 
 export type ProposeInput = ReturnType<typeof proposeInput>;
@@ -13,8 +13,8 @@ export type CheckInput = ReturnType<typeof checkInput>;
 export interface WorldAi {
   /** One turn as data. Null when no usable reply came. */
   propose(input: ProposeInput, signal: AbortSignal): Promise<Proposal | null>;
-  /** The passage the player reads; with `again`, the draft put right. Empty when none came. */
-  write(input: WriteInput, signal: AbortSignal, again?: { draft: string; problems: Problem[] }): Promise<string>;
+  /** The passage the player reads; with `again`, the draft put right. Empty when none came whole. `onText` is given it as it is written. */
+  write(input: WriteInput, signal: AbortSignal, again?: { draft: string; problems: Problem[] }, onText?: (delta: string) => void): Promise<string>;
   /** Null when the editor could not read it. */
   check(input: CheckInput, signal: AbortSignal): Promise<Reading | null>;
   /** Null when it could not be ruled on. */
@@ -23,7 +23,7 @@ export interface WorldAi {
 
 const PROPOSE = `You run the world of a text adventure. The player may type anything at all. You decide what truly happens, as data; another writer turns it into prose, and an engine refuses what does not fit.
 
-WHAT IS FIXED. "setting", "play", "places", "people", "things" and "established" are true. "recent" is what the player has read, and is as true. Build on them, and never contradict them. "her", "the other one", "that man" mean someone already there.
+WHAT IS FIXED. "setting", "play", "places", "people", "things" and "established" are true. "recent" is what the player has read, and is as true. Build on them, and never contradict them. Where a passage in "recent" has "wrongInThisPassage", those are slips the player has read: go on from what is right, not from the slip. Nobody remarks on it; what was left out may still come out. "her", "the other one", "that man" mean someone already there.
 
 ANSWER THE LINE. The outcome is about what the player typed, taken in the most sensible way. Whatever they try is really tried and has a result; whatever they ask gets a real answer with something in it: an opinion, a memory, a joke, a refusal with its reason. Nothing is "not understood", nobody only smiles and says nothing, and no one says again what they said in "recent". What cannot be done in this time and place comes to nothing in a way that is part of the story.
 
@@ -68,7 +68,7 @@ const WRITE = `You write one passage of a story told by its narrator, turn by tu
 - When the player lets time pass, begin with what happens, not with waiting or quiet.
 - Speech is speech, inside double quotation marks that open and close. Give people something worth saying. Each new speaker begins a paragraph.
 - What "must" settles is settled: any doubt or waiting in "outcome" gives way to it.
-- "established" and "people" are true. Do not contradict them. People are where "where" says, and only those in reach can touch.
+- "established" and "people" are true. Do not contradict them. "wrongInThisPassage" names a slip in a passage already read: write what is right, and do not remark on the slip. People are where "where" says, and only those in reach can touch.
 - Say what is seen. What it means is for the reader, unless "outcome" or "must" says it.
 - What "mayYetTurnUp" names has not been found yet, and may be in the next moment: nobody, the narrator included, says there is none, or that they are not there.
 - You may add a passing detail. You may not add a person, a name, an object that matters, an event or an explanation.
@@ -101,13 +101,23 @@ const CALLS = { propose: 15_000, write: 12_000, check: 8_000 };
 /** How long a call may say nothing before it is asked again beside itself: past what nineteen in twenty take. */
 const STALLED = { propose: 6_000, write: 5_000, check: 4_000 };
 
-/** The first of at most two tries to succeed. The second starts when the first fails, or has taken `stalled` ms. Null when neither does. */
-export async function soonest<T>(once: (stop: AbortSignal) => Promise<T>, stalled: number): Promise<T | null> {
-  const stop = new AbortController();
-  const first = once(stop.signal);
+/**
+ * The first of at most two tries to succeed. The second starts when the first fails, or has taken `stalled` ms. Null when neither does.
+ * A try that streams calls `lead` before it shows anything: the first to do so is the only one from then on, whatever becomes of it,
+ * since what has been shown cannot be followed by another try's words. It answers false to a try that came second.
+ */
+export async function soonest<T>(once: (stop: AbortSignal, lead: () => boolean) => Promise<T>, stalled: number): Promise<T | null> {
+  const stops = [new AbortController(), new AbortController()];
+  let leader: number | undefined;
+  const go = (n: number) => once(stops[n].signal, () => {
+    if (leader === undefined) { leader = n; stops[1 - n].abort(); }
+    return leader === n;
+  });
+  const first = go(0);
   let timer: ReturnType<typeof setTimeout>;
-  const second = new Promise<void>(go => { timer = setTimeout(go, stalled); first.catch(() => go()); }).then(() => once(stop.signal));
-  try { return await Promise.any([first, second]); } catch { return null; } finally { clearTimeout(timer!); stop.abort(); }
+  const second = new Promise<void>(start => { timer = setTimeout(start, stalled); first.catch(() => start()); })
+    .then(() => { if (leader === 0) throw new Error('the first try has begun to show'); return go(1); });
+  try { return await Promise.any([first, second]); } catch { return null; } finally { clearTimeout(timer!); stops.forEach(s => s.abort()); }
 }
 
 export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
@@ -115,18 +125,25 @@ export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
   const { judge } = gemini(config.selectModel, config.narrateModel, config.judgeModel, apiKey);
 
   /** One job: asked twice at most, because a reply that is cut short, malformed or stuck is usually whole the second time. */
-  async function ask<T>(job: keyof typeof CALLS, model: string, system: string, input: object, schema: z.ZodType<T>, temperature: number, signal: AbortSignal): Promise<T | null> {
+  async function ask<T>(job: keyof typeof CALLS, model: string, system: string, input: object, schema: z.ZodType<T>, temperature: number, signal: AbortSignal, onReply?: (soFar: string) => void): Promise<T | null> {
     const { $schema: _dialect, ...responseJsonSchema } = z.toJSONSchema(schema) as Record<string, unknown>;
-    return soonest(async stop => {
+    return soonest(async (stop, lead) => {
       try {
-        const res = await client.models.generateContent({
+        const request = {
           model, contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
           config: {
             systemInstruction: system, temperature, responseMimeType: 'application/json', responseJsonSchema, maxOutputTokens: 3_000,
             thinkingConfig: { thinkingBudget: THINKING }, abortSignal: AbortSignal.any([signal, stop, AbortSignal.timeout(CALLS[job])]),
           },
-        });
-        return schema.parse(JSON.parse(res.text ?? ''));
+        };
+        let reply = '';
+        if (!onReply) reply = (await client.models.generateContent(request)).text ?? '';
+        else for await (const chunk of await client.models.generateContentStream(request)) {
+          if (!chunk.text) continue;
+          if (!lead()) throw new Error('the other try is showing');
+          onReply(reply += chunk.text);
+        }
+        return schema.parse(JSON.parse(reply));
       } catch (err) {
         if (!stop.aborted) console.warn(`world ${job} failed:`, err instanceof Error ? err.message.slice(0, 300) : err);
         throw err;
@@ -136,8 +153,10 @@ export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
 
   return {
     propose: (input, signal) => ask('propose', config.worldModel, PROPOSE, input, Proposal, 0.9, signal),
-    async write(input, signal, again) {
-      const reply = await ask('write', config.worldModel, again ? WRITE + AGAIN : WRITE, again ? { ...input, ...again } : input, Passage, again ? 0.6 : 0.85, signal);
+    async write(input, signal, again, onText) {
+      let sent = 0;
+      const onReply = onText && ((soFar: string) => { const text = proseSoFar(soFar, 'passage'); if (text.length > sent) { onText(text.slice(sent)); sent = text.length; } });
+      const reply = await ask('write', config.worldModel, again ? WRITE + AGAIN : WRITE, again ? { ...input, ...again } : input, Passage, again ? 0.6 : 0.85, signal, onReply);
       return plainProse(reply?.passage ?? '').trim();
     },
     check: (input, signal) => ask('check', config.worldModel, CHECK, input, Reading, 0, signal),

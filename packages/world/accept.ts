@@ -260,6 +260,12 @@ const signIn = (story: WorldStory, f: Fact, found: (sign: Id) => boolean) => sto
   return words.filter(x => key.some(k => near(k, x))).length >= Math.max(2, words.length / 2);
 }));
 
+/** What a passage adds, less what restates words the editor found to be untrue: a slip is not established. */
+export function soundFacts(facts: Fact[], problems: Problem[]): Fact[] {
+  const slips = problems.filter(p => p.kind === 'contradiction' || p.kind === 'impossible').map(p => telling(p.quote));
+  return facts.filter(f => { const key = telling(f.text); return !slips.some(s => key.filter(x => s.some(y => near(x, y))).length * 2 >= Math.max(key.length, 1)); });
+}
+
 /** The last resort against a passage that gives a truth away: its sentence goes. */
 export function cutLeaks(story: WorldStory, w: World, passage: string, line: string | null, about: Id[]): string {
   const words = leaks(story, w, passage, line, about);

@@ -2,7 +2,7 @@
 // the Story, which holds the solution. Nothing here names a truth the player has not settled or been told.
 import type { Id } from '../schema/common.js';
 import type { FeedItem, PlayerView } from '../schema/view.js';
-import { PLAYER, type WorldEvent, type WorldStory } from './schema.js';
+import { PLAYER, type Settled, type WorldEvent, type WorldStory } from './schema.js';
 import { apply, initialWorld, known, overlooked, type World } from './state.js';
 
 const upper = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -103,11 +103,11 @@ export function worldView(story: WorldStory, events: WorldEvent[]): PlayerView {
 }
 
 /** Did this turn add to the diary's clues? */
-export const noted = (story: WorldStory, e: WorldEvent): boolean =>
+export const noted = (story: WorldStory, e: WorldEvent | Settled): boolean =>
   e.kind === 'WorldTurned' && (e.verdicts.length > 0 || e.scenes.some(id => story.scenes.find(s => s.id === id)?.diary));
 
 /** The sounds a turn makes. */
-export function worldCues(story: WorldStory, e: WorldEvent): Id[] {
+export function worldCues(story: WorldStory, e: WorldEvent | Settled): Id[] {
   if (e.kind !== 'WorldTurned') return [];
   const seen = story.truths.some(t => t.signs.some(g => g.needs && e.did.signs.includes(g.id)));
   return [

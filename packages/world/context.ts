@@ -20,7 +20,7 @@ const established = (story: WorldStory, w: World) => [
   ...story.scenes.filter(s => s.lines?.length && w.flags[s.id] <= w.turn - RECENT).map(s => ({ about: 'read earlier', text: sceneText(s) })),
   ...labelled(w, w.facts),
 ];
-const recent = (w: World) => w.told.slice(-RECENT).map(t => ({ ...(t.line ? { line: t.line } : {}), text: t.text }));
+const recent = (w: World) => w.told.slice(-RECENT).map(t => ({ ...(t.line ? { line: t.line } : {}), text: t.text, ...(t.wrong ? { wrongInThisPassage: t.wrong } : {}) }));
 /** What a scene says, for whoever must not get ahead of it. */
 const coming = (s?: Scene) => (s ? [...(s.must ?? []), ...(s.lines?.length ? [sceneText(s)] : [])] : []);
 

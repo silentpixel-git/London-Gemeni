@@ -266,24 +266,37 @@ const line = (text: string): Asked => ({ line: text, press: false });
 }
 
 // ── Whole turns through the endpoint ─────────────────────────────────────────
-interface Script { propose: Array<Partial<Proposal> | null>; write?: string[]; check?: Array<Partial<Reading>>; judge?: Judgement | null }
+/** `stream`: the first writing comes a few letters at a time; `breaks`: and never ends. */
+interface Script { propose: Array<Partial<Proposal> | null>; write?: string[]; stream?: boolean; breaks?: boolean; check?: Array<Partial<Reading>>; judge?: Judgement | null }
+type Line = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let script: Script = { propose: [] };
-const calls = { propose: 0, write: 0, check: 0, judge: 0, refused: [] as string[][], mended: 0, must: [] as string[] };
+const calls = { propose: 0, write: 0, check: 0, judge: 0, refused: [] as string[][], mended: 0, must: [] as string[], shownAtCheck: '', recent: [] as Line[] };
 const PLAIN = ['Mr Tolley scratched his chin. "Could be," he said.', 'The stove ticked as it cooled.', '"I had an aunt with a parrot," said Mr Tolley.', 'I wiped the glass with my cuff.', 'He offered me half of a pork pie.', 'Someone laughed out there, once.'];
 let plain = 0;
 const ai: WorldAi = {
   async propose(input) { calls.propose++; calls.refused.push(input.yourLastTryWasRefused ?? []); const p = script.propose.shift(); return p === null ? null : P(p ?? {}); },
-  async write(input, _signal, again) { calls.write++; if (again) calls.mended++; calls.must = input.must ?? []; return script.write?.shift() ?? PLAIN[plain++ % PLAIN.length]; },
-  async check() { calls.check++; return { problems: [], learned: [], ...script.check?.shift() }; },
+  async write(input, _signal, again, onText) {
+    calls.write++; if (again) calls.mended++; calls.must = input.must ?? []; calls.recent = input.recent;
+    const text = script.write?.shift() ?? PLAIN[plain++ % PLAIN.length];
+    if (script.stream && onText) for (let i = 0; i < text.length; i += 7) { onText(text.slice(i, i + 7)); await new Promise(r => setTimeout(r)); }
+    return script.breaks && !again ? '' : text;
+  },
+  async check() { calls.check++; await new Promise(r => setTimeout(r, 20)); calls.shownAtCheck = streamed; return { problems: [], learned: [], ...script.check?.shift() }; },
   async judge() { calls.judge++; return script.judge ?? null; },
 };
-type Line = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+/** What has reached the client of the turn in hand. */
+let streamed = '';
 async function post(store: InvestigationStore, body: object, s: Script = { propose: [] }) {
-  script = s; Object.assign(calls, { propose: 0, write: 0, check: 0, judge: 0, refused: [], mended: 0, must: [] });
+  script = s; Object.assign(calls, { propose: 0, write: 0, check: 0, judge: 0, refused: [], mended: 0, must: [], shownAtCheck: '' }); streamed = '';
   const res = await handleTurn(new Request('http://localhost/api/turn', { method: 'POST', body: JSON.stringify(body) }), {
     store, loadStory: () => null, world: { load, ai }, ai: { select: async () => { throw new Error('the older engine was asked'); }, narrate: () => { throw new Error('the older engine was asked'); } },
   });
-  const lines: Line[] = (await res.text()).split('\n').filter(Boolean).map(l => JSON.parse(l));
+  let raw = '';
+  for await (const chunk of res.body!.pipeThrough(new TextDecoderStream()) as unknown as AsyncIterable<string>) {
+    raw += chunk;
+    streamed = raw.split('\n').slice(0, -1).map(l => JSON.parse(l) as Line).filter(l => l.kind === 'text').map(l => l.delta).join('');
+  }
+  const lines: Line[] = raw.split('\n').filter(Boolean).map(l => JSON.parse(l));
   return { status: res.status, lines, done: lines.find(l => l.kind === 'done'), turn: lines.find(l => l.kind === 'turn') };
 }
 {
@@ -301,9 +314,27 @@ async function post(store: InvestigationStore, body: object, s: Script = { propo
   check('one row a turn', (await log()).length === 2 && refusedOnce.done!.feed.map((f: Line) => f.kind).join() === 'player,prose');
   check('she can be looked at from the sidebar', refusedOnce.done!.view.objects.some((o: Line) => o.id === 'nurse'));
 
-  const mended = await say('talk to Tolley', { propose: [{}], write: ['The woman had gone.', 'Mr Tolley told me about his knee.'], check: [{ problems: [{ kind: 'contradiction', quote: 'had gone', why: 'She is by the weighing machine.' }] }, { learned: [{ subject: 'Mr Tolley', text: 'His knee foretells snow.' }] }] });
-  check('an error the editor finds is mended before it is read', calls.mended === 1 && mended.done!.narrated.text.includes('knee') && !JSON.stringify(mended.lines).includes('had gone'));
+  const mended = await say('talk to Tolley', { propose: [{}], write: ['The woman in the long blue cloak had gone. Mr Tolley told me about his knee.'], check: [{
+    problems: [{ kind: 'contradiction', quote: 'The woman in the long blue cloak had gone', why: 'She is by the weighing machine.' }, { kind: 'repeat', quote: 'his knee', why: 'Again.' }],
+    learned: [{ subject: 'Mr Tolley', text: 'His knee foretells snow.' }, { subject: 'nurse', text: 'The woman in the cloak has gone.' }],
+  }] });
+  const facts = async () => fold(story, (await log()).map(e => e.payload as unknown as WorldEvent)).facts;
+  check('the passage is read before the editor has done with it, and is not written again', calls.mended === 0 && calls.shownAtCheck === mended.done!.narrated.text && calls.shownAtCheck.includes('had gone'), calls);
+  check('a slip the player has read is not established', !(await facts()).some(f => /has gone/.test(f.text)), await facts());
   check('what the passage added holds from then on', fold(story, (await log()).map(e => e.payload as unknown as WorldEvent)).facts.some(f => f.subject === 'tolley' && f.text.includes('snow')));
+  await say('and then?', { propose: [{}] });
+  check('whoever writes next is told of the slip, and of nothing that does not matter to them', JSON.stringify(calls.recent.map(r => r.wrongInThisPassage).filter(Boolean)) === JSON.stringify([['"The woman in the long blue cloak had gone": She is by the weighing machine.']]), calls.recent);
+
+  const THREE = ['Mr Tolley put his boots up on the fender.', 'Rain had begun on the glass, very lightly.', 'He found a biscuit in his waistcoat and halved it.'];
+  const flow = await say('sit with him', { propose: [{}], stream: true, write: [THREE.join('\n\n')] });
+  check('a passage is shown a paragraph at a time, after the turn line', flow.lines.map(l => l.kind).join() === 'turn,text,text,text,done' && flow.lines[1].delta === THREE[0], flow.lines.map(l => l.delta ?? l.kind));
+  check('and what was shown is what is recorded', flow.lines.filter(l => l.kind === 'text').map(l => l.delta).join('') === flow.done!.narrated.text && flow.done!.feed[1].text === THREE.join('\n\n'));
+  const slip = await say('what of him', { propose: [{ about: [{ phrase: 'him', id: 'birdcage_man' }] }], stream: true, write: ['Mr Tolley sucked his teeth a while.\n\n"A prison man," he said. The kettle lid jumped.\n\nHe moved it off the heat.'] });
+  check('an answer let slip further on is cut out before it is shown', !/prison/.test(JSON.stringify(slip.lines)) && slip.done!.narrated.text === 'Mr Tolley sucked his teeth a while.\n\nThe kettle lid jumped.\n\nHe moved it off the heat.' && calls.mended === 0 && slip.lines.filter(l => l.kind === 'text').map(l => l.delta).join('') === slip.done!.narrated.text, slip.lines);
+  const later = await say('go on', { propose: [{}], stream: true, write: ['"That one was in a prison," said Mr Tolley.\n\nHe meant the birdcage man, and winked.', 'Mr Tolley only winked at me.'] });
+  check('nor is it shown when only the next words say whose it is', !/prison/.test(JSON.stringify(later.lines)) && calls.mended === 1, later.lines);
+  const broken = await say('and so to bed', { propose: [{}], stream: true, breaks: true, write: ['He yawned until his jaw cracked.\n\nThe lamp', 'He yawned until his jaw cracked.\n\nThe lamp burned lower.'] });
+  check('a passage that breaks off is finished', calls.mended === 1 && broken.done!.narrated.text.endsWith('burned lower.') && broken.lines[1].delta === 'He yawned until his jaw cracked.', broken.lines);
 
   const leaky = await say('what is he', { propose: [{ about: [{ phrase: 'he', id: 'birdcage_man' }] }], write: ['Mr Tolley leaned in. "A prison man," he said. He sat back.', 'Mr Tolley leaned over. "A gaol man," he said. He sat down again.'] });
   check('an answer the writer lets slip twice is cut out', leaky.done!.narrated.text === 'Mr Tolley leaned over. He sat down again.', leaky.done!.narrated.text);
@@ -331,8 +362,8 @@ async function post(store: InvestigationStore, body: object, s: Script = { propo
   check('a hint costs no turn and no AI', hint.done!.feed[0].kind === 'hint' && calls.propose === 0 && hint.done!.feed[0].text === story.hints[2].text);
 
   const [a, b] = await Promise.all([say('one', { propose: [{}, {}] }), say('two')]);
-  check('of two turns at once, one is recorded and the other refused', [a.status, b.status].sort().join() === '200,409', [a.status, b.status]);
-  const ended = a.status === 200 ? a : b;
+  check('of two turns at once, one is recorded and the other refused', [a, b].filter(r => r.done).length === 1 && [a, b].filter(r => r.lines.some(l => l.kind === 'error')).length === 1, [a.lines, b.lines]);
+  const ended = a.done ? a : b;
   check('the ending plays a turn after the verdict, as written', ended.done!.view.ended?.name === 'Away North' && ended.done!.feed.map((f: Line) => f.kind).join() === 'player,prose,notice,prose,ending', ended.done!.feed);
   check('after it, no more turns', (await say('hello')).status === 410);
   const resumed = await post(store, { investigationId: id, resume: true });
@@ -353,6 +384,14 @@ async function post(store: InvestigationStore, body: object, s: Script = { propo
   check('a call that answers in time is asked once', await run([[5, 'one']]) === 'one after 1');
   check('one that stalls is asked again, and the first to answer is taken', await run([[400, 'one'], [5, 'two']]) === 'two after 2' && await run([[60, 'one'], [400, 'two']]) === 'one after 2');
   check('one that fails is asked again at once', await run([[1, null], [1, 'two']]) === 'two after 2');
+  let tries = 0, late = true;
+  const led = await soonest(async (stop, lead) => {
+    if (++tries === 1) { lead(); await after(60, 'x'); if (stop.aborted) throw new Error('stopped'); return 'one'; }
+    late = lead(); return 'two';
+  }, 10);
+  check('a try that has begun to show is not overtaken', led === 'one' && tries === 1 && late, [led, tries]);
+  tries = 0;
+  check('and if it breaks off, no other follows it', await soonest(async (_stop, lead) => { tries++; lead(); throw new Error('broke off'); }, 10) === null && tries === 1);
   check('and two failures are none', await run([[1, null], [1, null]]) === 'null after 2');
 }
 

@@ -91,7 +91,7 @@ Something that can be seen of a person and points to their Truth. Some need a th
 An authored set piece, due when its flags and clock say so: lines read word for word, or what the passage must carry, or both. It may bring on someone hidden until then, clear the room, or have someone new read aloud.
 
 **Editor**:
-The reading every passage gets before the player's, by code and by the AI: contradictions, repeats, things dropped, things impossible. A faulty passage is written again.
+The reading every passage gets, by code before it is shown and by the AI while the player reads it: contradictions, repeats, things dropped, things impossible. Code holds back what must not be shown; what the AI finds is told to whoever goes on from the passage.
 
 ### Memory
 

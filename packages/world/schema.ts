@@ -188,10 +188,12 @@ export const WorldEvent = z.discriminatedUnion('kind', [
     scenes: z.array(Id),
     passage: z.string(),
     learned: z.array(Fact),
-    /** What was refused, caught and spent on the way: how a run of faults is read back from the log. */
+    /** What was refused, caught and spent on the way: how a run of faults is read back from the log. `left`: faults still in the passage as read. */
     notes: z.object({ refused: z.array(z.string()), caught: z.array(Problem), left: z.array(Problem), ms: z.record(z.string(), z.number()) }),
   }),
   z.object({ kind: z.literal('WorldHint'), hint: Id }),
 ]);
 export type WorldEvent = z.infer<typeof WorldEvent>;
 export type WorldTurned = Extract<WorldEvent, { kind: 'WorldTurned' }>;
+/** What is known of a turn before its passage is written. */
+export type Settled = Pick<WorldTurned, 'kind' | 'did' | 'verdicts' | 'scenes'>;
