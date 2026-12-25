@@ -136,3 +136,38 @@
 .links button:hover { text-decoration: underline }
 .play:disabled { cursor: wait }
 .page { height: 100dvh; overflow-y: auto }
+
+/* ── Into the game (hooks/gameState/useEntrance.ts owns the phases and their times) ──
+   The cover stays up over the mounting game. The veil is the game page's own
+   colour, so once it is shut the cover can go without a seam. */
+.veil, .fog { display: none; position: fixed; inset: 0; pointer-events: none }
+.veil { background: rgb(var(--lb-bg)); opacity: 0 }
+.fog { overflow: hidden }
+.fog i {
+  position: absolute; left: 0; width: 400%; height: 130%;
+  background-size: 50% 100%; animation: drift 38s linear infinite; will-change: transform;
+}
+.fog i:nth-child(1) { top: -45% }
+.fog i:nth-child(2) { top: -10%; opacity: .9; animation-duration: 26s }
+.fog i:nth-child(3) { top: 20%; opacity: .8; animation-duration: 17s }
+.page[data-leave] { position: fixed; inset: 0; z-index: 100; overflow: hidden; pointer-events: none }
+.page[data-leave] .veil { display: block }
+.page[data-leave] header, .page[data-leave] .cover { animation: out .5s cubic-bezier(.23, 1, .32, 1) both }
+
+.page[data-leave=fog] .street { animation: approach 3.2s cubic-bezier(.45, 0, .55, 1) both }
+.page[data-leave=fog] .veil { animation: in 1s cubic-bezier(.45, 0, .55, 1) 1.5s both }
+.page[data-leave=fog] .fog { display: block; animation: close-in 2.9s cubic-bezier(.45, 0, .55, 1) both }
+.page[data-leave=fog][data-phase=lifting] { background: none }
+.page[data-leave=fog][data-phase=lifting] :is(.street, .veil, header, .cover) { display: none }
+.page[data-leave=fog][data-phase=lifting] .fog { animation: thin 2.2s cubic-bezier(.45, 0, .55, 1) both }
+
+.page[data-leave=fade] .veil { animation: dim .45s ease both }
+.page[data-leave=fade][data-phase=lifting] { animation: out .6s cubic-bezier(.45, 0, .55, 1) both }
+
+@keyframes drift { to { transform: translateX(-50%) } }
+@keyframes approach { to { transform: scale(1.14) } }
+@keyframes close-in { 0%, 5% { opacity: 0 } 66% { opacity: 1 } 100% { opacity: .3 } }
+@keyframes thin { from { opacity: .3 } to { opacity: 0 } }
+@keyframes in { to { opacity: 1 } }
+@keyframes out { to { opacity: 0 } }
+@keyframes dim { to { opacity: .65 } }

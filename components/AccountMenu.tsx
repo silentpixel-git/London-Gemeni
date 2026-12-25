@@ -228,6 +228,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
 
   return (
     <div
+      data-account
       ref={layerRef}
       inert={!isSidebarOpen && !isDocked}
       className={`

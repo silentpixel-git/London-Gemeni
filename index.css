@@ -169,6 +169,13 @@ html { background: rgb(var(--lb-bg)); }
 @keyframes lb-in-pop  { from { opacity: 0; transform: scale(.95); } }
 @keyframes lb-in-drop { from { opacity: 0; transform: translateY(-1rem); } }
 
+/* The game coming out of the front page's fog (hooks/gameState/useEntrance.ts): the title, the scene, then the rest. */
+.lb-arriving [data-lockup] { animation: lb-in-fade .9s cubic-bezier(.23,1,.32,1) .1s backwards; }
+.lb-arriving [data-feed]   { animation: lb-in-rise .7s cubic-bezier(.23,1,.32,1) .4s backwards; }
+.lb-arriving form          { animation: lb-in-rise .7s cubic-bezier(.23,1,.32,1) .7s backwards; }
+.lb-arriving :is(aside, header, [data-account]) { animation: lb-in-fade .9s cubic-bezier(.23,1,.32,1) .5s backwards; }
+@keyframes lb-in-rise { from { opacity: 0; transform: translateY(10px); } }
+
 /* ── Watson's diary: tab panels ────────────────────────────────────────────
    All panels share one grid cell so a tab change never resizes the card.
    Transitions (not keyframes), so quick tab hopping retargets mid-motion.

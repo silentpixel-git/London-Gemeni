@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { WEATHER_LAYERS } from '../../services/audioManifest';
-import { createStreetPainter } from './street';
+import { audioManager } from '../../services/AudioManager';
+import { createStreetPainter, fogStrip } from './street';
 import { useSupabase } from '../SupabaseProvider';
 import { AuthModal } from '../AuthModal';
 import { InvestigationRepository, type InvestigationSummary } from '../../services/InvestigationRepository';
 import type { Entry } from '../../hooks/useInvestigation';
+import type { Leave, Phase } from '../../hooks/gameState/useEntrance';
 import styles from './FrontPage.module.css';
 
 const soundLabels = {
@@ -15,7 +17,7 @@ const soundLabels = {
   failed: 'Retry sound',
 };
 
-const SoundControl: React.FC = () => {
+const SoundControl: React.FC<{ leave: Leave | null }> = ({ leave }) => {
   const [status, setStatus] = useState<keyof typeof soundLabels>('starting');
   const tracks = useRef<HTMLAudioElement[]>([]);
 
@@ -41,14 +43,22 @@ const SoundControl: React.FC = () => {
     tracks.current = [rain, music];
     start();
     return () => {
+      tracks.current.forEach(track => track.pause()); // none once the game has taken them over
       tracks.current = [];
-      rain.pause();
-      music.pause();
     };
   }, [start]);
 
+  // Going in: the rain and music are handed to the game, which lets them sink under its first lines.
+  useEffect(() => {
+    const [rain, music] = tracks.current;
+    if (!leave || !rain) return;
+    tracks.current = [];
+    if (status !== 'muted' && status !== 'failed') audioManager.takeCover(rain, music, leave === 'fog');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leave]);
+
   // If autoplay was blocked, retry on the first interaction with the cover.
-  // The sound button handles its own click and Play leaves this screen.
+  // The sound button handles its own click; Play starts it on the way in (above).
   useEffect(() => {
     if (status !== 'blocked') return;
     const unlock = (event: MouseEvent | KeyboardEvent) => {
@@ -122,7 +132,21 @@ const Street: React.FC<{ moving: boolean }> = ({ moving }) => {
   );
 };
 
-export const FrontPage: React.FC<{ onPlay: (entry: Entry) => void }> = ({ onPlay }) => {
+/** The street's fog, closing over the whole cover on the way into a new game. Drawn ahead of time: the press must not stall. */
+const Fog: React.FC = () => {
+  const [strip, setStrip] = useState('');
+  useEffect(() => setStrip(`url(${fogStrip().toDataURL()})`), []);
+  return <div className={styles.fog} aria-hidden="true">{[0, 1, 2].map(i => <i key={i} style={{ backgroundImage: strip }} />)}</div>;
+};
+
+interface FrontPageProps {
+  onPlay: (entry: Entry, leave: Leave) => void;
+  /** On the way into the game, which is mounted underneath (hooks/gameState/useEntrance.ts). */
+  leave: Leave | null;
+  phase: Phase | null;
+}
+
+export const FrontPage: React.FC<FrontPageProps> = ({ onPlay, leave, phase }) => {
   const { user, isGuest, isAuthReady, logout, signInAsGuest, authError } = useSupabase();
   const [login, setLogin] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -144,6 +168,7 @@ export const FrontPage: React.FC<{ onPlay: (entry: Entry) => void }> = ({ onPlay
   const [starting, setStarting] = useState(false);
   const start = async () => {
     if (!saves || starting) return;
+    audioManager.unlock(); // while the press still counts as a gesture
     setStarting(true);
     if (!user && !(await signInAsGuest())) {
       setStarting(false);
@@ -152,8 +177,9 @@ export const FrontPage: React.FC<{ onPlay: (entry: Entry) => void }> = ({ onPlay
     let number = 1;
     const names = new Set(saves.map(save => save.name));
     while (names.has('Investigation ' + number)) number++;
-    onPlay({ start: 'Investigation ' + number });
+    onPlay({ start: 'Investigation ' + number }, motion ? 'fog' : 'fade');
   };
+  const enter = (entry: Entry) => { audioManager.unlock(); onPlay(entry, 'fade'); };
   const [motion, setMotion] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [visible, setVisible] = useState(() => !document.hidden);
   useEffect(() => {
@@ -170,8 +196,8 @@ export const FrontPage: React.FC<{ onPlay: (entry: Entry) => void }> = ({ onPlay
 
   const motionLabel = motion ? 'Pause motion' : 'Resume motion';
   return (
-    <main className={styles.page}>
-      <Street moving={motion && visible} />
+    <main className={styles.page} data-leave={leave} data-phase={phase} inert={!!leave}>
+      <Street moving={motion && visible && phase !== 'lifting'} />
       <header>
         <div className={styles.date}>
           <svg viewBox="0 0 48 56" aria-hidden="true">
@@ -188,7 +214,7 @@ export const FrontPage: React.FC<{ onPlay: (entry: Entry) => void }> = ({ onPlay
             </svg>
             <span>{motionLabel}</span>
           </button>
-          <SoundControl />
+          <SoundControl leave={leave} />
           {isAuthReady && (user && !isGuest
             ? <button type="button" onClick={() => void logout()}>Log out</button>
             : <button type="button" disabled={starting} onClick={() => setLogin(true)}>Log in</button>)}
@@ -205,19 +231,21 @@ export const FrontPage: React.FC<{ onPlay: (entry: Entry) => void }> = ({ onPlay
             Couldn’t load saves. Retry
           </button>
         ) : (
-          <button className={styles.play} disabled={!saves || starting} onClick={latest ? () => onPlay({ resume: latest.id }) : start}>
+          <button className={styles.play} disabled={!saves || starting} onClick={latest ? () => enter({ resume: latest.id }) : start}>
             {starting ? 'Starting…' : !saves ? 'Checking saves…' : latest ? 'Continue game' : 'Start new game'}
           </button>
         )}
         {latest && (
           <div className={styles.links}>
             <button onClick={start}>Start new game</button>
-            <button onClick={() => onPlay('picker')}>Your investigations</button>
+            <button onClick={() => enter('picker')}>Your investigations</button>
           </div>
         )}
         {!login && authError && <div role="alert">{authError}</div>}
         <AuthModal isOpen={login} onClose={() => setLogin(false)} />
       </div>
+      <div className={styles.veil} />
+      <Fog />
     </main>
   );
 };

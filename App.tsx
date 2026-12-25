@@ -29,6 +29,8 @@ import { DiaryModal, diaryTabTotals, type DiaryTab } from './components/DiaryMod
 import { DiaryToast } from './components/DiaryToast';
 import { useInvestigation, type Entry } from './hooks/useInvestigation';
 import { useShownView } from './hooks/gameState/useShownView';
+import { audioManager } from './services/AudioManager';
+import { useEntrance, type Leave } from './hooks/gameState/useEntrance';
 import { useAppearance } from './hooks/gameState/useAppearance';
 import { suggestionsFor } from './services/viewFormat';
 import { useAudio } from './hooks/useAudio';
@@ -37,7 +39,18 @@ const sumTotals = (t: Record<DiaryTab, number>) => t.evidence + t.persons + t.do
 
 // ── Inner app (has access to Supabase context) ──────────────────────────────
 
-const AppContent: React.FC<{ entry: Entry; onMainMenu: () => void }> = ({ entry, onMainMenu }) => {
+interface AppContentProps {
+  entry: Entry;
+  onMainMenu: () => void;
+  /** The front page is still shut over the game. */
+  isCovered: boolean;
+  /** The front page's fog is thinning off the game. */
+  isArriving: boolean;
+  /** There is a page to show, or a failure to report: the cover may lift. */
+  onReady: () => void;
+}
+
+const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, isArriving, onReady }) => {
   const { user, isGuest, isAuthReady, isNewUser, userProfile, authError, logout } = useSupabase();
   // Open by default on desktop (lg+); closed on smaller devices where the
   // sidebar is an overlay drawer that would otherwise cover the game.
@@ -65,18 +78,21 @@ const AppContent: React.FC<{ entry: Entry; onMainMenu: () => void }> = ({ entry,
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const inv = useInvestigation({ entry, userId: isAuthReady ? user?.id ?? null : null });
-  const view = inv.view;
+  // A new game's first words wait for the cover to lift, or they would fade in unseen behind it.
+  const isHeld = isCovered && typeof entry === 'object' && 'start' in entry;
+  const view = isHeld ? null : inv.view;
   // What the panels say waits for the prose that tells it.
   const { shown, shownDiaryNoted, onRevealing } = useShownView(inv.investigationId, view, inv.diaryNoted);
   // Nothing to show yet, but something is coming: signing in, resuming the last investigation, or opening a new
   // one. Auth ready without a user means there is no backend to wait for.
-  const isGameLoading = !view && (!isAuthReady || (!!user && !inv.isReady) || inv.isBusy);
-  const appearance = useAppearance({ user, userProfile, clock: view?.clock });
+  const isGameLoading = !inv.view && (!isAuthReady || (!!user && !inv.isReady) || inv.isBusy);
+  useEffect(() => { if (!isGameLoading) onReady(); }, [isGameLoading, onReady]);
+  const appearance = useAppearance({ user, userProfile, clock: inv.view?.clock });
 
   // Ambient bed from what the player can see; one-shots from the latest turn's cues.
   useAudio({
-    bed: view?.ambience.bed ?? null,
-    weather: view?.ambience.weather ?? null,
+    bed: inv.view?.ambience.bed ?? null,
+    weather: inv.view?.ambience.weather ?? null,
     cues: inv.cues,
     soundEffects: appearance.soundEffects,
     ambientAudio: appearance.ambientAudio,
@@ -208,11 +224,11 @@ const AppContent: React.FC<{ entry: Entry; onMainMenu: () => void }> = ({ entry,
     }
   };
 
-  const history = inv.history;
+  const history = isHeld ? [] : inv.history;
 
   return (
     <div
-      className="flex h-screen h-dvh w-full overflow-hidden font-sans selection:bg-lb-accent selection:text-white bg-lb-bg text-lb-primary"
+      className={`flex h-screen h-dvh w-full overflow-hidden font-sans selection:bg-lb-accent selection:text-white bg-lb-bg text-lb-primary ${isArriving ? 'lb-arriving' : ''}`}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
@@ -328,19 +344,31 @@ const AppContent: React.FC<{ entry: Entry; onMainMenu: () => void }> = ({ entry,
 const App: React.FC = () => {
   const [entry, setEntry] = useState<Entry | null>(() => window.history.state?.playing ? 'reload' : null);
 
-  const play = (action: Entry) => {
+  const { leave, phase, begin, onReady } = useEntrance();
+  // Each visit to the front page is a new one: the last one's sound went with the player.
+  const [visit, setVisit] = useState(0);
+
+  const play = (action: Entry, how: Leave) => {
     window.history.replaceState({ ...window.history.state, playing: true }, '');
+    begin(how);
     setEntry(action);
   };
   const mainMenu = () => {
     window.history.replaceState({ ...window.history.state, playing: false }, '');
+    audioManager.stopCover();
+    begin(null);
+    setVisit(v => v + 1);
     setEntry(null);
   };
 
   return (
     <ErrorBoundary>
       <SupabaseProvider autoGuest={!!entry}>
-        {entry ? <AppContent entry={entry} onMainMenu={mainMenu} /> : <FrontPage onPlay={play} />}
+        {entry && (
+          <AppContent entry={entry} onMainMenu={mainMenu} onReady={onReady}
+            isCovered={phase === 'closing'} isArriving={phase === 'lifting' && leave === 'fog'} />
+        )}
+        {(!entry || leave) && <FrontPage key={visit} onPlay={play} leave={leave} phase={phase} />}
       </SupabaseProvider>
     </ErrorBoundary>
   );

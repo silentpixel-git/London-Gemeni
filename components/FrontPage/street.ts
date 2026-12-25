@@ -15,7 +15,7 @@ function glow(context: CanvasRenderingContext2D, x: number, y: number, rx: numbe
 
 // Paint a seamless strip once, from broad clouds down to fine wisps.
 // Wrap strokes over the ends so the wind can carry them steadily down the lane.
-function fogStrip() {
+export function fogStrip() {
   const bank = document.createElement('canvas');
   bank.width = 768;
   bank.height = 192;

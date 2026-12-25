@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Front page to game</title>
+<meta name="claude:search" content="Interactive prototype comparing ways to move from the London Bleeds front page into the game: the cut as it is today, a fog dissolve, a gas lamp going out before a chapter card, and a title that glides into place. Press the game's own buttons to play each one with its music, rain and room sound.">
+<!--
+  PROTOTYPE, throwaway. Question: how should the front page hand over to the game, in picture and in sound?
+    0  Today      the cover is cut, the music is cut, the room is heard only when the server has finished
+    1  Fog        the street's fog closes in and thins on the page
+    2  Lamp       everything goes dark but the gas lamp; it goes out on the act's name, which settles into the feed
+    3  Title      the cover's title travels to its place at the head of the feed
+  Fog was chosen for a new game (hooks/gameState/useEntrance.ts); Continue keeps the short dissolve.
+  "Continue game" is the same short dissolve in 1 to 3: a resumed feed opens at its foot, with no title or act to land on.
+  Cover from components/FrontPage/*, game from index.css and components/{Sidebar,Header,NarrativeFeed}.tsx.
+  Open through a web server (sound needs one): from the repo root, `npm run dev`, then /docs/front-to-game-prototype.html
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@0,400;0,700&display=swap">
+<style>
+@font-face{font-family:"Cover Playfair";src:url(data:font/woff2;base64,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) format("woff2");font-weight:300 900}
+:root{--bg:253 249 245;--paper:255 255 255;--primary:41 51 81;--accent:205 123 0;--ink2:152 90 0;--muted:146 157 191;--border:197 203 221;color-scheme:light}
+[data-theme=dark]{--bg:21 24 31;--paper:30 35 48;--primary:228 221 212;--accent:212 146 10;--ink2:224 165 58;--muted:94 106 136;--border:42 48 64;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:Lato,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden;background:#111}
+button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}
+:focus-visible{outline:2px solid #e4c792;outline-offset:3px}
+[hidden]{display:none!important}
+.i{width:var(--s,16px);height:var(--s,16px);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Prototype strip: not part of the design */
+#strip{flex:none;color:#eee;font:14px/1.35 system-ui,sans-serif;padding:8px 14px 10px;display:grid;gap:8px;z-index:9}
+.rowx{display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap}
+.set{display:flex;gap:4px;align-items:center}
+#strip button{padding:0 11px;min-height:36px;border-radius:6px;background:#2a2a2a;white-space:nowrap}
+#strip button[aria-pressed=true]{background:#eee;color:#111}
+#strip .lab{color:#b5b5b5;margin-right:4px}
+#say{color:#cfcfcf;flex:1 1 380px;min-height:2.7em;max-width:86ch}
+#mix{display:grid;grid-template-columns:auto 90px;gap:3px 8px;align-items:center;font-size:13px;color:#b5b5b5}
+#mix i{height:6px;border-radius:3px;background:#333;overflow:hidden}
+#mix i::after{content:"";display:block;height:100%;background:#e4c792;transform-origin:0 0;transform:scaleX(var(--v,0))}
+
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;container-type:size;background:rgb(var(--bg));isolation:isolate}
+
+/* ── The game ── */
+#game{position:absolute;inset:0;display:flex;background:rgb(var(--bg));color:rgb(var(--primary))}
+aside{width:320px;flex:none;border-right:1px solid rgb(var(--border));padding:32px;display:flex;flex-direction:column;gap:30px;overflow:hidden}
+aside section{display:flex;flex-direction:column;gap:11px}
+.head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgb(var(--accent))}
+aside h2{font:700 24px/1.2 "Playfair Display",serif}
+.when{font-style:italic;opacity:.75;line-height:1.5}
+aside li{display:flex;align-items:center;gap:10px;font-size:15px;line-height:29px}
+aside li::before{content:"";width:6px;height:6px;border-radius:50%;background:rgb(var(--accent))}
+main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+#bar{padding:16px 64px;display:flex;justify-content:space-between;border-bottom:1px solid rgb(var(--border))}
+.ring{width:40px;height:40px;border-radius:50%;border:1px solid rgb(var(--primary)/.3);display:grid;place-items:center}
+#feed{flex:1;overflow-y:auto;padding:0 64px 150px;min-height:0}
+.measure{max-width:684px;margin:0 auto}
+#lockup{padding-top:56px;margin-bottom:48px}
+#lockup h1{font:400 clamp(44px,7cqw,76px)/1.05 "Playfair Display",serif;letter-spacing:-.01em;width:fit-content}
+#lockup p{font:400 clamp(22px,3.4cqw,40px)/1.5 "Playfair Display",serif;opacity:.9;margin-top:6px;width:fit-content}
+#act{font:400 32px/1.15 "Playfair Display",serif;letter-spacing:-.01em;width:fit-content;max-width:100%}
+.date{margin-top:6px;font-size:15px;opacity:.7}
+.place{margin:20px 0 28px;font-size:18px;line-height:1.3;font-weight:700;display:flex;align-items:center;gap:7px}
+.place svg{color:rgb(var(--accent))}.place span{font-size:.85em;font-weight:400;opacity:.7;margin-left:4px}
+.prose{font-size:18px;line-height:1.8;max-width:38em}.prose p+p{margin-top:1.2em}
+.said{margin:52px 0 20px auto;width:fit-content;max-width:80%;background:rgb(var(--primary)/.06);border:1px solid rgb(var(--border));border-radius:18px 18px 4px 18px;padding:7px 16px;font-size:16px}
+#dock{position:absolute;inset:auto 0 0;padding:48px 64px 24px;background:linear-gradient(to top,rgb(var(--bg)) 72%,rgb(var(--bg)/0))}
+#dock input{display:block;width:100%;max-width:684px;margin:auto;padding:15px 24px;border-radius:99px;border:1px solid rgb(var(--border));background:rgb(var(--paper));font-size:18px}
+#dock input::placeholder{color:rgb(var(--primary)/.6);font-style:italic}
+.sk{display:flex;align-items:center;height:var(--h)}
+.sk::before{content:"";width:var(--w);height:calc(var(--h)*.45);border-radius:4px;background:rgb(var(--primary)/.11);animation:br 1.8s ease-in-out infinite}
+@keyframes br{50%{opacity:.45}}
+
+/* ── Between ── */
+#veil{position:absolute;inset:0;background:rgb(var(--bg));opacity:0;pointer-events:none}
+#fog{position:absolute;inset:0;overflow:hidden;opacity:0;pointer-events:none}
+#fog i{position:absolute;left:0;height:130%;width:400%;background-repeat:repeat-x;background-size:50% 100%;animation:drift var(--d) linear infinite;will-change:transform}
+@keyframes drift{to{transform:translateX(-50%)}}
+#card{position:absolute;inset:0;display:none;place-content:center;text-align:center;color:#f0e4d0;pointer-events:none;padding:24px}
+#card h2{font:400 clamp(44px,7cqw,76px)/1.15 "Playfair Display",serif;letter-spacing:-.01em;width:fit-content;margin:auto;transform-origin:0 0}
+#card p{font-size:18px;margin-top:14px;color:#d8c8ae}
+
+/* ── The cover, from FrontPage.module.css (vw/svh became cqw/cqh: the stage is not the window here) ── */
+#cover{position:absolute;inset:0;font:1rem/1.5 Georgia,'Times New Roman',serif;color:#f6ecdd;overflow:hidden}
+.street{position:absolute;inset:0;overflow:hidden;background:#080b0e}
+.cam{position:absolute;inset:0}
+.plate{position:absolute;width:max(100cqw,100cqh*1672/941);aspect-ratio:1672/941;top:22%;left:72%;transform:translate(-72%,-22%)}
+.plate img{display:block;width:100%;height:auto}
+.plate canvas{position:absolute;right:0;top:0;width:calc(100%*1072/1672);height:100%}
+.shade{position:absolute;inset:0;background:linear-gradient(#04070ad9,transparent 14%,transparent 82%,#04070a77),linear-gradient(90deg,#030506ca,#040608a6 35%,transparent 64%)}
+@property --r{syntax:"<length>";inherits:false;initial-value:3000px}
+@property --hole{syntax:"<number>";inherits:false;initial-value:0}
+#dark{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at var(--x,80%) var(--y,20%),rgb(5 6 8/var(--hole)) 0,rgb(5 6 8/calc(var(--hole) + .25)) calc(var(--r)*.45),#050608 var(--r))}
+#text{position:absolute;inset:0;display:flex;align-items:center}
+#top{position:absolute;top:clamp(12px,3cqh,38px);left:4%;right:4%;display:flex;justify-content:space-between;align-items:center;text-shadow:0 1px 4px #030609}
+#top span{color:#e4c792;font-size:1.125rem;font-style:italic}
+#sound{min-height:44px;padding:0 4px}#sound:hover{color:#e4c792}
+.copy{width:min(45cqw,69cqh,44rem);margin-left:6%;text-align:center}
+.copy h1{font:italic clamp(1.6rem,min(3cqw,4.8cqh),3rem)/1.15 Baskerville,Georgia,serif;color:#e4c792}
+.title{display:block;container-type:inline-size;margin:auto auto .5em}
+.title b{display:block;font:720 25cqw/.76 "Cover Playfair",Georgia,serif;font-variation-settings:"wdth" 90,"opsz" 112;text-transform:uppercase;letter-spacing:-.025em;color:#f5e4c5}
+.title b+b{color:#c72c27;font-size:27.8cqw}
+.sub{display:inline-block}
+.copy .blurb{margin:clamp(12px,3.4cqh,44px) auto;max-width:45ch;font-size:clamp(1rem,1.5cqw,1.375rem);text-wrap:balance;text-shadow:0 2px 6px #050607}
+.play{min-height:54px;padding:10px 44px;background:#96221d;color:#fff5e2;font-size:1.3125rem;transition:background-color .18s,transform .16s cubic-bezier(.23,1,.32,1)}
+.play:active,.alt:active{transform:scale(.97)}
+.alt{display:block;margin:.6rem auto 0;min-height:44px;color:#e4c792;text-shadow:0 1px 4px #000}
+@media(hover:hover){.play:hover{background:#b32c24}.alt:hover{text-decoration:underline}}
+#skip{position:absolute;right:20px;bottom:16px;padding:10px 14px;min-height:44px;color:#d9d2c6;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s;background:rgb(0 0 0/.5);border-radius:99px}
+#skip.on{opacity:.9;pointer-events:auto}
+@container (max-width:900px){
+  aside{display:none}#bar{padding:12px 16px}#feed{padding:0 16px 130px}#dock{padding:40px 16px 16px}#lockup{padding-top:32px}#act{font-size:28px}
+  .copy{width:49%;margin-left:4%}
+}
+@container (max-aspect-ratio:1/1){
+  .cam{bottom:auto;height:52cqh}.plate{width:max(100cqw,52cqh*1672/941);left:92%;top:0;transform:translateX(-92%)}
+  .shade{bottom:auto;height:52.2cqh;background:linear-gradient(#020509d9,transparent 16%,transparent 79%,#080b0e 100%)}
+  #text{align-items:flex-end;padding-bottom:3cqh}.copy{width:min(88%,48cqh,34rem);margin:0 auto}
+}
+@media(max-width:700px){#strip{padding:6px 10px 8px;gap:6px}.rowx{gap:6px 12px}.rowx.keys{flex-wrap:nowrap;overflow-x:auto}.set,.rowx.keys>button{flex:none}#mix{display:none}#say{flex-basis:100%;font-size:13px;min-height:4em}}
+@media(prefers-reduced-motion:reduce){#fog i,.sk::before{animation:none}}
+</style>
+</head>
+<body>
+<div id="strip" role="region" aria-label="Prototype controls">
+  <div class="rowx keys">
+    <div class="set" id="ways"></div>
+    <div class="set" id="waits"><span class="lab">Server takes</span></div>
+    <button id="slow" aria-pressed="false">Half speed</button>
+    <button id="theme" aria-pressed="false">Light page</button>
+    <button id="again">Back to front page</button>
+  </div>
+  <div class="rowx"><p id="say" role="status"></p><div id="mix" aria-hidden="true"><span>Music</span><i id="m-music"></i><span>Rain</span><i id="m-rain"></i><span>Room</span><i id="m-room"></i></div></div>
+</div>
+<div id="stage">
+  <div id="game" inert>
+    <aside id="side"></aside>
+    <main>
+      <div id="bar"><span class="ring" id="r1"></span><span class="ring" id="r2"></span></div>
+      <div id="feed"><div class="measure">
+        <div id="lockup"><h1>London Bleeds</h1><p>The Whitechapel Diaries</p></div>
+        <div id="story"></div>
+      </div></div>
+      <div id="dock"><input id="cmd" aria-label="Command" placeholder="What will you do?"></div>
+    </main>
+  </div>
+  <div id="cover">
+    <div class="street" id="street"><div class="cam" id="cam"><div class="plate" id="plate"><img id="art" alt="Watson stands beneath a gas lamp, medical bag in hand, as Holmes strides ahead into the Whitechapel fog." width="1672" height="941"><canvas id="cv" width="1072" height="941"></canvas></div></div><div class="shade" id="shade"></div></div>
+    <div id="dark"></div>
+    <div id="text">
+      <div class="copy">
+        <h1><span class="title" id="ctitle"><b>London</b><b>Bleeds</b></span><span class="sub" id="csub">The Whitechapel Diaries</span></h1>
+        <p class="blurb" id="blurb">Play as Dr Watson alongside Sherlock Holmes in a dark text adventure set during the Whitechapel murders.</p>
+        <div id="cta"><button class="play" id="new">Start new game</button><button class="alt" id="cont">Continue game</button></div>
+      </div>
+      <div id="top"><span>London, 1888</span><button id="sound">Enable sound</button></div>
+    </div>
+  </div>
+  <div id="veil"></div>
+  <div id="fog"></div>
+  <div id="card"><h2 id="cname">The Wager</h2><p id="cdate">Monday 6 August 1888 (Bank Holiday)</p></div>
+  <button id="skip">Skip</button>
+</div>
+<script>
+{
+const ICONS = {"hand":"<path d=\"M18 11V6a2 2 0 0 0-4 0\"/><path d=\"M14 10V4a2 2 0 0 0-4 0v2\"/><path d=\"M10 10.5V6a2 2 0 0 0-4 0v8\"/><path d=\"M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15\"/>","bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>","door":"<path d=\"M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14\"/><path d=\"M2 20h20\"/><path d=\"M14 12v.01\"/>","lock-open":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 9.9-1\"/>","map-pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"/>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","compass":"<path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","cloudy":"<path d=\"M17.5 21H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z\"/><path d=\"M22 10a3 3 0 0 0-3-3h-2.207a5.502 5.502 0 0 0-10.702.5\"/>","panel-left-close":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"m16 15-3-3 3-3\"/>","panel-left-open":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"m14 9 3 3-3 3\"/>","book-open-text":"<path d=\"M12 7v14\"/><path d=\"M16 12h2\"/><path d=\"M16 8h2\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/><path d=\"M6 12h2\"/><path d=\"M6 8h2\"/>","settings":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","folder-open":"<path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\"/>","log-out":"<path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/>","log-in":"<path d=\"m10 17 5-5-5-5\"/><path d=\"M15 12H3\"/><path d=\"M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>","chevrons-up-down":"<path d=\"m7 15 5 5 5-5\"/><path d=\"m7 9 5-5 5 5\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/>","moon":"<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"/>","clock":"<path d=\"M12 6v6l4 2\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","volume-2":"<path d=\"M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z\"/><path d=\"M16 9a5 5 0 0 1 0 6\"/><path d=\"M19.364 18.364a9 9 0 0 0 0-12.728\"/>","waves":"<path d=\"M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1\"/><path d=\"M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1\"/><path d=\"M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1\"/>","mouse-pointer-click":"<path d=\"M14 4.1 12 6\"/><path d=\"m5.1 8-2.9-.8\"/><path d=\"m6 12-1.9 2\"/><path d=\"M7.2 2.2 8 5.1\"/><path d=\"M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z\"/>"};
+
+const random = (min, max) => min + Math.random() * (max - min);
+
+function glow(context, x, y, rx, ry, colour, opacity) {
+  context.save();
+  context.translate(x, y);
+  context.scale(rx, ry);
+  const gradient = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+  gradient.addColorStop(0, colour);
+  gradient.addColorStop(1, colour + '00');
+  context.fillStyle = gradient;
+  context.globalAlpha = opacity;
+  context.fillRect(-1, -1, 2, 2);
+  context.restore();
+}
+
+// Paint a seamless strip once, from broad clouds down to fine wisps.
+// Wrap strokes over the ends so the wind can carry them steadily down the lane.
+function fogStrip() {
+  const bank = document.createElement('canvas');
+  bank.width = 768;
+  bank.height = 192;
+  const brush = bank.getContext('2d');
+  for (let scale = 1; scale <= 8; scale *= 2) {
+    for (let i = 0; i < 44 * scale; i++) {
+      const x = random(0, bank.width);
+      const angle = x / bank.width * Math.PI * 2;
+      const y = 96 + 21 * Math.sin(3 * angle) + 12 * Math.sin(7 * angle) + random(-18, 18);
+      const rx = random(60, 136) / scale;
+      const ry = random(20, 44) / scale;
+      const opacity = random(.06, .24);
+      glow(brush, x, y, rx, ry, '#c2deef', opacity);
+      if (x < rx || x > bank.width - rx) {
+        glow(brush, x < rx ? x + bank.width : x - bank.width, y, rx, ry, '#c2deef', opacity);
+      }
+    }
+  }
+  return bank;
+}
+// The canvas covers the right-hand 1072 pixels of the 1672 × 941 painting.
+// Draw in the painting's coordinates so highlights stay registered when cropped.
+function createStreetPainter(ctx) {
+  ctx.setTransform(1, 0, 0, 1, -600, 0);
+  const mist = fogStrip();
+  const fogMask = ctx.createLinearGradient(732, 0, 1200, 0);
+  fogMask.addColorStop(0, 'transparent');
+  fogMask.addColorStop(.27, 'white');
+  fogMask.addColorStop(.75, 'white');
+  fogMask.addColorStop(1, 'transparent');
+
+  function drawFog(t) {
+    // Leftward breeze follows the line of Holmes's cape. Nearer strands overtake
+    // the distant haze, thinning and gathering around his ankles as they pass.
+    function drift(offset, y, height, opacity) {
+      const start = 732 - offset % mist.width;
+      ctx.globalAlpha = opacity;
+      ctx.drawImage(mist, start, y - height / 2, mist.width, height);
+      ctx.drawImage(mist, start + mist.width, y - height / 2, mist.width, height);
+    }
+    drift(110 + 11 * t, 315 + 9 * Math.sin(t / 4), 240, .30);
+    drift(380 + 24 * t, 456 + 13 * Math.cos(t / 3), 210, .46);
+    drift(42 * t, 512 + 8 * Math.sin(t / 2), 115, .47);
+    drift(260 + 54 * t, 574 + 14 * Math.cos(t / 4), 145, .23);
+    // Mask only the mist, before compositing lamplight and rain.
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = fogMask;
+    ctx.fillRect(600, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawLight(t) {
+    const flutter = Math.sin(13 * t) * .06 + Math.sin(23 * t) * .04;
+    const light = .55 + .17 * Math.sin(3 * t) + flutter - .34 * Math.pow(Math.sin(1.32 * t), 32);
+    glow(ctx, 1462, 132, 134, 146, '#ffb448', light * .35);
+    glow(ctx, 1462, 132, 49, 58, '#fff2b4', light * .45);
+    glow(ctx, 1462, 132 + 4 * flutter, 8, 10 + light * 16, '#ffffec', light);
+    glow(ctx, 1466, 854, 86, 118, '#ffac3c', light * .32);
+    glow(ctx, 1570, 210, 125, 184, '#ffac42', light * .13);
+  }
+
+  // Each short streak ends at its own point on the street. A brighter impact
+  // and a widening, foreshortened ripple linger in the pools of reflected light.
+  const drops = Array.from({length: 56}, () => {
+    const x = random(850, 1510);
+    // Keep impacts clear of Watson's boots and the base of the lamp.
+    const y = x < 1140 ? random(605, 940) : random(825, 940);
+    return {period: random(.85, 1.9), delay: random(0, 2), x, y, speed: random(860, 1280)};
+  });
+  function drawRain(t) {
+    for (const drop of drops) {
+      const {x, y, speed} = drop;
+      const age = (t + drop.delay) % drop.period - .56;
+      const depth = (y - 505) / 435;
+      ctx.strokeStyle = x > 1090 ? '#ffdfa7' : '#cef0ff';
+      if (age < 0) {
+        const height = -age * speed;
+        const length = 6 + depth * 13;
+        const nearLamp = x + height * .14 > 1400;
+        ctx.globalAlpha = (nearLamp ? .23 : .12) * depth * Math.min(1, (age + .56) * 9);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x + height * .14, y - height);
+        ctx.lineTo(x + (height + length) * .14, y - height - length);
+        ctx.stroke();
+      } else if (age < .42) {
+        const progress = age / .42;
+        const radius = (2 + 16 * Math.sqrt(progress)) * depth;
+        ctx.globalAlpha = .64 * (1 - progress) * depth;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.ellipse(x, y, radius, radius * .22, 0, 0, Math.PI * 2);
+        if (age < .1) {
+          ctx.moveTo(x - 2, y - 4 * depth);
+          ctx.lineTo(x, y);
+          ctx.lineTo(x + 3, y - 6 * depth);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  return (elapsed) => {
+    ctx.clearRect(600, 0, ctx.canvas.width, ctx.canvas.height);
+    drawFog(elapsed);
+    drawLight(elapsed);
+    drawRain(elapsed);
+  };
+}
+
+const $ = id => document.getElementById(id);
+const icon = (n, s = 16) => `<svg class="i" style="--s:${s}px" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+// The repo serves this file from docs/; the published copy has the same files beside it.
+const base = location.pathname.includes('/docs/') ? '../public/' : '';
+$('art').src = base + 'front-page/whitechapel.webp';
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+const WAYS = [
+  ['Today', 'As it is now: the cover and the music are both cut on the press. The room is silent until the server has finished.'],
+  ['Fog', 'The fog already in the street closes over the cover and thins to the page. While the server writes, you wait in the fog. The music turns muffled, as if heard from indoors.'],
+  ['Lamp', 'Everything goes dark except the gas lamp, which burns for as long as the server takes. A bell, the act’s name, and the lamp goes out. The name then settles into its place above the first lines.'],
+  ['Title', 'The quickest. The painting fades and the title travels to its place at the head of the game page. Placeholders show if the server is slow.'],
+];
+const S = { way: 2, wait: 3, slow: 1, run: 0, skip: false, busy: false, started: false, muted: false };
+
+// ── Sound: three faders over streamed files ────────────────────────────────
+const FULL = { music: .38, rain: .35, room: .35 };
+let ctx, master, lp, bell; const T = {};
+function openSound() {
+  if (ctx) { ctx.resume(); return; }
+  ctx = new AudioContext();
+  master = ctx.createGain(); master.connect(ctx.destination);
+  lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.connect(master);
+  for (const [k, f] of [['music', 'front-page/shadows-of-baker-street.mp3'], ['rain', 'audio/weather/rain.mp3'], ['room', 'audio/ambient/holiday-street.mp3']]) {
+    const el = new Audio(base + f); el.loop = true;
+    const g = ctx.createGain(); g.gain.value = 0;
+    ctx.createMediaElementSource(el).connect(g).connect(k === 'room' ? master : lp);
+    T[k] = { el, g };
+  }
+  fetch(base + 'audio/sfx/act-bell.mp3').then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => bell = b).catch(() => {});
+}
+function fade(k, to, s = 0) {
+  if (!ctx) return;
+  const p = T[k].g.gain, now = ctx.currentTime, v = p.value;
+  p.cancelScheduledValues(now); p.setValueAtTime(v, now);
+  if (s) p.linearRampToValueAtTime(to * FULL[k], now + s * S.slow); else p.setValueAtTime(to * FULL[k], now);
+}
+function muffle(hz, s) {
+  if (!ctx) return;
+  const p = lp.frequency, now = ctx.currentTime, v = p.value;
+  p.cancelScheduledValues(now); p.setValueAtTime(v, now);
+  if (s) p.exponentialRampToValueAtTime(hz, now + s * S.slow); else p.setValueAtTime(hz, now);
+}
+function toll() {
+  if (!bell) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = bell; g.gain.value = .175; s.connect(g).connect(master); s.start(); toll.s = s;
+}
+function coverSound() {
+  openSound(); S.started = true;
+  for (const k in T) T[k].el.play().catch(() => {});
+  muffle(20000); fade('music', 1, .6); fade('rain', 1, .6); fade('room', 0);
+  label();
+}
+const label = () => $('sound').textContent = !S.started ? 'Enable sound' : S.muted ? 'Sound off' : 'Sound on';
+$('sound').onclick = () => {
+  if (!S.started) return coverSound();
+  S.muted = !S.muted; master.gain.setTargetAtTime(S.muted ? 0 : 1, ctx.currentTime, .05); label();
+};
+// Browsers refuse sound before a first click, on the real front page too.
+document.addEventListener('click', e => { if (!S.started && !S.busy && !e.target.closest('#sound,#new,#cont')) coverSound(); });
+
+// ── Moving things ──────────────────────────────────────────────────────────
+const OUT = 'cubic-bezier(.23,1,.32,1)', INOUT = 'cubic-bezier(.77,0,.175,1)', SOFT = 'cubic-bezier(.45,0,.55,1)';
+let anims = [], wakes = new Set();
+function an(id, frames, ms, easing = OUT, delay = 0) {
+  const el = typeof id === 'string' ? $(id) : id;
+  const a = el.animate(frames, { duration: ms, easing, delay, fill: 'both' });
+  a.playbackRate = 1 / S.slow; anims.push(a);
+  if (S.skip) a.finish();
+  return a;
+}
+const sleep = (ms, run, server) => new Promise((ok, no) => {
+  const done = () => { clearTimeout(t); wakes.delete(w); run === S.run ? ok() : no('stale'); };
+  const w = { done, server };
+  const t = setTimeout(done, S.skip && !server ? 0 : ms * (server ? 1 : S.slow));
+  wakes.add(w);
+});
+const show = o => [{ opacity: 0 }, { opacity: o ?? 1 }], hide = [{ opacity: 1 }, { opacity: 0 }];
+const rise = y => [{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: 'none' }];
+
+// ── The game screen ────────────────────────────────────────────────────────
+const bar = (w, h) => `<div class="sk" style="--w:${w};--h:${h}px"></div>`;
+const SIDE = [
+  ['map-pin', 'Current Location', '<h2>221B Baker Street</h2><p class="when">7.30 pm — Monday 6 August 1888 (Bank Holiday)</p>', ['62%', '88%']],
+  ['briefcase', 'Carried', '<p class="when">Nothing carried.</p>', ['46%']],
+  ['users', 'Present in Location', '<ul><li>Sherlock Holmes</li></ul>', ['40%']],
+  ['eye', 'Objects of Interest', '<ul><li>the open window</li><li>the violin</li><li>the chemistry bench</li><li>the mantelpiece</li></ul>', ['52%', '38%']],
+];
+const PROSE = ['It had been a close and airless bank holiday, the sort of day that empties London of everyone who can afford to be emptied and leaves the rest of us to sit in our shirtsleeves and resent them.',
+  'Both windows of the sitting room stood open to Baker Street. The holiday came up off the pavement: barrel-organs, a brass band somewhere off, and under it the murmur of a hundred thousand people with nothing to do.',
+  'Holmes stood at the open window with his little opera glass at his eye, looking down into the crowd. He had not yet said a word.'];
+const actHead = `<div id="scene"><h2 id="act">The Wager</h2><p class="date" id="date">Act 0, Monday 6 August 1888 (Bank Holiday)</p><p class="place" id="place">${icon('map-pin', 17)}221B Baker Street<span>7.30 pm</span></p></div>`;
+$('r1').innerHTML = icon('panel-left-close', 18); $('r2').innerHTML = icon('book-open-text', 18);
+function side(ready) {
+  $('side').innerHTML = SIDE.map(([i, t, html, w]) => `<section><div class="head">${icon(i, 15)}${t}</div>${ready ? html : w.map(x => bar(x, 26)).join('')}</section>`).join('');
+}
+function placeholders() {
+  side(false);
+  $('story').innerHTML = bar('36%', 37) + bar('30%', 24) + '<br>' + ['100%', '96%', '58%'].map(w => bar(w, 32)).join('');
+}
+function scene() {
+  side(true); $('skip').classList.remove('on');
+  $('story').innerHTML = actHead + '<div class="prose" id="prose"></div>';
+  $('feed').scrollTop = 0;
+}
+function resumed() {
+  side(true);
+  $('story').innerHTML = actHead + `<div class="prose">${PROSE.map(p => `<p>${p}</p>`).join('')}</div>
+    <p class="said">examine the violin</p><div class="prose"><p>The violin lay in its open case upon the chair, the bow beside it, untouched since the morning.</p></div>
+    <p class="said">talk to Holmes</p><div class="prose"><p>He raised one finger, without lowering the glass, and I held my peace.</p></div>`;
+  $('feed').scrollTop = 1e6;
+}
+async function type(run) {
+  const box = $('prose');
+  for (const text of PROSE) {
+    const p = box.appendChild(document.createElement('p'));
+    if (calm.matches) { p.textContent = text; continue; }
+    for (let n = 0; n < text.length; n += 5) { p.textContent = text.slice(0, n + 5); await sleep(16, run); }
+  }
+}
+function live() { $('cover').style.visibility = 'hidden'; $('game').inert = false; $('skip').classList.remove('on'); S.busy = false; painting(false); }
+
+// The music never stops at the door: it sinks under the first lines and is gone by the time they have been read.
+function roomSound() { fade('room', 1, 3); fade('music', 0, 9); fade('rain', 0, 1.5); }
+
+// ── The four ways in ───────────────────────────────────────────────────────
+const GO = [
+  async (run, server) => {
+    for (const k in T) if (k !== 'room') fade(k, 0);
+    placeholders(); live();
+    await server;
+    scene(); an('scene', rise(8), 300); fade('room', 1, 1.2);
+    await type(run);
+  },
+  async (run, server) => {
+    an('text', hide, 500);
+    an('cam', [{ transform: 'none' }, { transform: 'scale(1.14)' }], 3200, SOFT);
+    an('fog', show(), 1900, SOFT, 150);
+    fade('rain', .25, 2.5); fade('music', .55, 2.5); muffle(700, 2.6);
+    await sleep(1500, run);
+    an('veil', show(), 1000, SOFT); an('fog', [{ opacity: 1 }, { opacity: .3 }], 1100, SOFT, 300);
+    await sleep(1400, run); await server;
+    scene(); $('cover').style.visibility = 'hidden';
+    muffle(500, 5); roomSound();
+    an('veil', [{ opacity: 0 }, { opacity: 0 }], 1);
+    an('fog', [{ opacity: .3 }, { opacity: 0 }], 2200, SOFT);
+    an('side', show(), 900, OUT, 500); an('bar', show(), 900, OUT, 500); an('dock', rise(12), 700, OUT, 700);
+    an('lockup', show(), 900, OUT, 100); an('scene', rise(8), 700, OUT, 400);
+    await sleep(1000, run); live();
+    await type(run);
+  },
+  async (run, server) => {
+    const st = $('stage').getBoundingClientRect(), pl = $('plate').getBoundingClientRect(), u = pl.width / 1672;
+    const x = pl.left - st.left + 1462 * u, y = pl.top - st.top + 132 * u;
+    $('dark').style.setProperty('--x', x + 'px'); $('dark').style.setProperty('--y', y + 'px');
+    const far = Math.hypot(Math.max(x, st.width - x), Math.max(y, st.height - y)) * 2.4;
+    an('text', hide, 450);
+    an('dark', [{ opacity: 0, '--r': far + 'px' }, { opacity: 1, offset: .25 }, { opacity: 1, '--r': 210 * u + 'px' }], 1700, SOFT);
+    fade('rain', .3, 1.8); fade('music', .5, 1.8); muffle(1400, 1.8);
+    await sleep(1900, run); await server;
+    toll(); $('card').style.display = 'grid';
+    an('dark', [{ '--hole': 0 }, { '--hole': .5, offset: .3 }, { '--hole': .3, offset: .45 }, { '--hole': 1 }], 900, 'linear');
+    an('cname', [{ opacity: 0 }, { opacity: 1 }], 900, OUT, 250);
+    an('cdate', show(), 700, OUT, 750);
+    fade('rain', 0, 1.2); fade('music', .3, 2);
+    await sleep(2300, run);
+    scene(); roomSound();
+    // FLIP: the card's name shrinks to exactly where the feed has it.
+    const a = $('cname').getBoundingClientRect(), b = $('act').getBoundingClientRect(), k = b.height / a.height;
+    const ink = getComputedStyle($('act')).color;
+    $('act').style.visibility = 'hidden'; $('cover').style.visibility = 'hidden';
+    an('game', show(), 900, SOFT);
+    $('stage').style.background = '#050608';
+    an('cdate', hide, 250);
+    const move = an('cname', [{ transform: 'none', color: '#f0e4d0' }, { transform: `translate(${b.left - a.left}px,${b.top - a.top}px) scale(${k})`, color: ink }], 1000, INOUT);
+    for (const [id, d] of [['date', 700], ['place', 800], ['dock', 700]]) an(id, id === 'date' ? show(.7) : rise(8), 600, OUT, d);
+    await move.finished.catch(() => {}); if (run !== S.run) throw 'stale';
+    $('act').style.visibility = ''; $('card').style.display = 'none'; $('stage').style.background = '';
+    await sleep(150, run); live();
+    await type(run);
+  },
+  async (run, server) => {
+    placeholders();
+    const pairs = [[$('ctitle'), $('lockup').children[0]], [$('csub'), $('lockup').children[1]]].map(p => [...p, ...p.map(e => e.getBoundingClientRect())]);
+    fade('rain', 0, 1.6); fade('music', .55, 1.6);
+    an('blurb', hide, 250); an('cta', hide, 250); an('top', hide, 250);
+    an('street', hide, 900, SOFT); an('shade', hide, 900, SOFT);
+    pairs.forEach(([c, g, a, b], i) => {
+      const sx = b.width / a.width, sy = b.height / a.height;
+      const mid = r => [r.left + r.width / 2, r.top + r.height / 2], [ax, ay] = mid(a), [bx, by] = mid(b);
+      an(c, [{ transform: 'none', opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(3px)', offset: .62 }, { transform: `translate(${bx - ax}px,${by - ay}px) scale(${sx},${sy})`, opacity: 0, filter: 'blur(3px)' }], 950, INOUT, i * 40);
+      const g2 = g.cloneNode(true); // drawn above the cover while it travels
+      const o = i ? .9 : 1; g.style.visibility = 'hidden';
+      const st = $('stage').getBoundingClientRect(), cs = getComputedStyle(g);
+      Object.assign(g2.style, { position: 'absolute', margin: 0, left: b.left - st.left + 'px', top: b.top - st.top + 'px', width: b.width + 1 + 'px', font: cs.font, letterSpacing: cs.letterSpacing, color: cs.color, whiteSpace: 'nowrap', pointerEvents: 'none' });
+      g2.className = 'ghost'; $('stage').append(g2);
+      an(g2, [{ transform: `translate(${ax - bx}px,${ay - by}px) scale(${1 / sx},${1 / sy})`, opacity: 0, filter: 'blur(3px)' }, { opacity: 0, filter: 'blur(3px)', offset: .38 }, { transform: 'none', opacity: o, filter: 'blur(0)' }], 950, INOUT, i * 40)
+        .finished.then(() => { g.style.visibility = ''; g2.remove(); }).catch(() => {});
+    });
+    an('side', [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], 600, OUT, 450);
+    an('bar', show(), 600, OUT, 450); an('dock', rise(16), 600, OUT, 550); an('story', show(), 400, OUT, 700);
+    await sleep(1050, run); live();
+    fade('room', .5, 2); // the room opens early: today's silence is the wait for the server
+    await server;
+    scene(); roomSound(); an('scene', rise(8), 300);
+    await type(run);
+  },
+];
+// Continue, and everything under reduced motion: one short dissolve with the same sound.
+async function dissolve(run, server, fresh) {
+  an('text', hide, 300);
+  fade('rain', 0, 1.2); fade('music', .5, 1);
+  an('cover', [{ opacity: 1 }, { opacity: .35 }], 500, SOFT);
+  await sleep(300, run); await server;
+  fresh ? scene() : resumed();
+  roomSound(); an('cover', [{ opacity: .35 }, { opacity: 0 }], 600, SOFT);
+  await sleep(600, run); live();
+  if (fresh) await type(run);
+}
+
+async function play(fresh) {
+  if (S.busy) return;
+  if (!S.started) coverSound();
+  const run = ++S.run; S.busy = true; S.skip = false;
+  $('text').inert = true;
+  if (S.way) $('skip').classList.add('on');
+  const server = sleep((fresh ? S.wait : Math.min(S.wait, 1)) * 1000, run, true); server.catch(() => {});
+  try {
+    if (S.way === 0 && !fresh) { fade('music', 0); fade('rain', 0); placeholders(); live(); await server; resumed(); fade('room', 1, 1.2); }
+    else if (S.way && (!fresh || calm.matches)) await dissolve(run, server, fresh);
+    else await GO[S.way](run, server);
+  } catch (e) { if (e !== 'stale') throw e; }
+}
+// Skips the choreography, never the server.
+$('skip').onclick = () => { S.skip = true; anims.forEach(a => { try { a.finish(); } catch {} }); [...wakes].forEach(w => w.server || w.done()); $('skip').classList.remove('on'); setTimeout(() => S.skip = false, 1500); };
+
+function reset() {
+  S.run++; S.busy = false; S.skip = false;
+  [...wakes].forEach(w => w.done());
+  anims.forEach(a => a.cancel()); anims = [];
+  document.querySelectorAll('.ghost').forEach(g => g.remove());
+  document.querySelectorAll('#lockup *').forEach(e => e.style.visibility = '');
+  $('card').style.display = 'none'; $('stage').style.background = ''; $('cover').style.visibility = '';
+  $('text').inert = false; $('game').inert = true; $('skip').classList.remove('on');
+  $('story').innerHTML = ''; side(false); $('feed').scrollTop = 0;
+  try { toll.s?.stop(); } catch {}
+  if (S.started) coverSound();
+  painting(true); strip();
+}
+
+// ── Street and fog ─────────────────────────────────────────────────────────
+const draw = createStreetPainter($('cv').getContext('2d'));
+let on = false, frame, last = 0, elapsed = 0;
+function painting(yes) {
+  cancelAnimationFrame(frame); on = yes && !calm.matches;
+  if (yes) draw(elapsed);
+  if (on) frame = requestAnimationFrame(tick);
+}
+function tick(now) {
+  frame = requestAnimationFrame(tick);
+  if (now - last < 32) return;
+  elapsed += Math.min(now - last, 80) / 1000; last = now; draw(elapsed);
+}
+{
+  const url = fogStrip().toDataURL();
+  $('fog').innerHTML = [[-45, 38, 1], [-10, 26, .9], [20, 17, .8]].map(([t, d, o]) => `<i style="top:${t}%;--d:${d}s;opacity:${o};background-image:url(${url})"></i>`).join('');
+}
+
+// ── Strip ──────────────────────────────────────────────────────────────────
+$('ways').innerHTML = WAYS.map(([n], i) => `<button data-way="${i}">${n}</button>`).join('');
+$('waits').insertAdjacentHTML('beforeend', [1, 3, 8].map(s => `<button data-wait="${s}">${s} s</button>`).join(''));
+function strip() {
+  document.querySelectorAll('[data-way]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.way === S.way));
+  document.querySelectorAll('[data-wait]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.wait === S.wait));
+  $('slow').setAttribute('aria-pressed', S.slow === 2);
+  $('theme').setAttribute('aria-pressed', document.documentElement.dataset.theme === 'light');
+  $('say').textContent = WAYS[S.way][1] + (calm.matches && S.way ? ' Your device asks for reduced motion, so all three show as a plain dissolve.' : ' Press Start new game.');
+}
+$('ways').onclick = e => { const b = e.target.closest('button'); if (b) { S.way = +b.dataset.way; reset(); } };
+$('waits').onclick = e => { const b = e.target.closest('button'); if (b) { S.wait = +b.dataset.wait; strip(); } };
+$('slow').onclick = () => { S.slow = S.slow === 1 ? 2 : 1; strip(); };
+$('theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light'; strip(); };
+$('again').onclick = reset;
+$('new').onclick = () => play(true); $('cont').onclick = () => play(false);
+calm.addEventListener('change', reset);
+setInterval(() => { for (const k of ['music', 'rain', 'room']) $('m-' + k).style.setProperty('--v', S.muted || !ctx ? 0 : T[k].g.gain.value / FULL[k]); }, 60);
+window.proto = { S, T, reset };
+reset();
+}
+</script>
+</body>
+</html>
