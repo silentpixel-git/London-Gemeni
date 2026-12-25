@@ -15,7 +15,7 @@ Ideas that are neither built nor rejected. Nothing here is scheduled. Each entry
 ## Player-facing
 
 - **Search and filter in the diary.** By act and text. Diaries get long over a full playthrough.
-- **Punctuation-aware typewriter pacing.** The reveal already skips on click; it does not yet pause at full stops or move faster through dialogue. Small, but it is the prose's first impression.
+- **Punctuation-aware reveal pacing.** The word fade already skips on click; it does not yet pause at full stops or move faster through dialogue. Small, but it is the prose's first impression.
 - **A diegetic evidence board.** A corkboard or desk of discovered clues and their connections, framed as Watson's desk. The Clue data already holds the connections. It strains the UI restraint principles, which `game-direction` lists as an open question, so it needs the owner's decision first.
 - **Pre-generated location plates.** Period-styled illustrations, gated by act, never generated at runtime. Adds atmosphere without touching the engine.
 - **A turn-failure screen.** The approved 2026-08 design was written for the deleted hook and is obsolete in mechanism: the server now records a turn even when narration fails, so retrying can no longer re-run the engine. Its intent survives:

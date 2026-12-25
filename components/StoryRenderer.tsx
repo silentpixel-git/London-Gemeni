@@ -4,11 +4,37 @@ import React from 'react';
 export interface Mark { phrase: string; name: string }
 
 /**
+ * Plain text as it stands in a reveal: words out are text, words fading in carry their opacity, the rest are absent.
+ * Words are counted by the whitespace between them, so a word split by markup or a mark is still one word.
+ */
+export class Reveal {
+  word = 0;
+  constructor(private opacityOf: (word: number) => number) {}
+  get reached() { return this.opacityOf(this.word) > 0; }
+  render(text: string): React.ReactNode {
+    const parts: React.ReactNode[] = [];
+    let plain = '';
+    for (const part of text.split(/(\s+)/)) {
+      if (!part) continue;
+      const opacity = this.opacityOf(this.word);
+      if (/^\s/.test(part)) this.word++;
+      if (opacity <= 0) continue;
+      if (opacity >= 1 || /^\s/.test(part)) { plain += part; continue; }
+      parts.push(plain, <span key={this.word} style={{ opacity }}>{part}</span>);
+      plain = '';
+    }
+    parts.push(plain);
+    return parts;
+  }
+}
+
+/**
  * Plain text with each still-unplaced mark's first whole-word occurrence as a button that puts "examine <name>"
  * in the command line. `left` is shared across the block's lines and consumed, so a thing is marked once.
  */
-const withMarks = (text: string, left: Mark[] | undefined, onMark: ((name: string) => void) | undefined, key: string): React.ReactNode => {
-  if (!left?.length || !onMark) return text;
+const withMarks = (text: string, left: Mark[] | undefined, onMark: ((name: string) => void) | undefined, key: string, reveal?: Reveal): React.ReactNode => {
+  const shown = (t: string) => reveal ? reveal.render(t) : t;
+  if (!left?.length || !onMark) return shown(text);
   let best: { m: Mark; at: number; phrase: string } | null = null;
   for (const m of left) {
     const phrase = curlQuotes(m.phrase);
@@ -19,14 +45,17 @@ const withMarks = (text: string, left: Mark[] | undefined, onMark: ((name: strin
       break;
     }
   }
-  if (!best) return text;
+  if (!best) return shown(text);
   left.splice(left.indexOf(best.m), 1);
   const { m, at, phrase } = best;
+  const before = shown(text.slice(0, at));
+  const reached = !reveal || reveal.reached;
+  const marked = shown(phrase);
   return (
     <React.Fragment key={key}>
-      {text.slice(0, at)}
+      {before}
       {/* A span, not a button: a button is an inline block and a phrase of several words could not wrap. */}
-      <span
+      {reached && <span
         role="button"
         tabIndex={0}
         onClick={() => onMark(m.name)}
@@ -34,31 +63,32 @@ const withMarks = (text: string, left: Mark[] | undefined, onMark: ((name: strin
         title={`Examine ${m.name}`}
         className="cursor-pointer border-b border-dotted border-lb-accent hover:text-lb-accent-ink hover:border-solid rounded-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lb-accent"
       >
-        {phrase}
-      </span>
-      {withMarks(text.slice(at + phrase.length), left, onMark, `${key}.`)}
+        {marked}
+      </span>}
+      {withMarks(text.slice(at + phrase.length), left, onMark, `${key}.`, reveal)}
     </React.Fragment>
   );
 };
 
-const parseInlineMarkdown = (text: string, left?: Mark[], onMark?: (name: string) => void) => {
+const parseInlineMarkdown = (text: string, left?: Mark[], onMark?: (name: string) => void, reveal?: Reveal) => {
+  const shown = (t: string) => reveal ? reveal.render(t) : t;
   const parts = text.split(/(\*\*\*.*?\*\*\*|\*\*.*?\*\*|\*.*?\*|_.*?_)/g);
 
   return parts.map((part, j) => {
     if (part.startsWith('***') && part.endsWith('***') && part.length >= 6) {
-      return <span key={j} className="font-bold italic text-lb-accent">{part.slice(3, -3)}</span>;
+      return <span key={j} className="font-bold italic text-lb-accent">{shown(part.slice(3, -3))}</span>;
     }
     if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
-      return <span key={j} className="font-bold text-lb-accent">{part.slice(2, -2)}</span>;
+      return <span key={j} className="font-bold text-lb-accent">{shown(part.slice(2, -2))}</span>;
     }
     if (part.startsWith('*') && part.endsWith('*') && part.length >= 2) {
-      return <span key={j} className="italic">{withMarks(part.slice(1, -1), left, onMark, `${j}`)}</span>;
+      return <span key={j} className="italic">{withMarks(part.slice(1, -1), left, onMark, `${j}`, reveal)}</span>;
     }
     if (part.startsWith('_') && part.endsWith('_') && part.length >= 2) {
-      return <span key={j} className="italic">{withMarks(part.slice(1, -1), left, onMark, `${j}`)}</span>;
+      return <span key={j} className="italic">{withMarks(part.slice(1, -1), left, onMark, `${j}`, reveal)}</span>;
     }
 
-    return <span key={j}>{withMarks(part, left, onMark, `${j}`)}</span>;
+    return <span key={j}>{withMarks(part, left, onMark, `${j}`, reveal)}</span>;
   });
 };
 
@@ -73,7 +103,7 @@ const normalizeInlineBlockquotes = (text: string): string =>
 // start of a line, a space, a bracket or an opening mark, and after a dash or emphasis marker when a word follows
 // ("—“Stop”", but "surely—” he"); anything else closes. A single mark before a lowercase letter or a digit is an
 // elision ('e, '88), never an opening. Each mark depends on what precedes it and the one character after, so a
-// partly typed line curls as the whole line will, save possibly its last character.
+// partly streamed line curls as the whole line will, save possibly its last character.
 export const curlQuotes = (text: string): string => {
   let out = '';
   for (let i = 0; i < text.length; i++) {
@@ -91,28 +121,20 @@ export const curlQuotes = (text: string): string => {
 
 interface StoryRendererProps {
   text: string;
-  /** Typewriter caret. Rendered inside the final block so it sits against the
-      last character rather than dropping onto its own line beneath the prose. */
-  caret?: React.ReactNode;
+  /** While the text is coming in: how far the nth word has faded in, 0 for not yet out. */
+  opacityOf?: (word: number) => number;
   /** Phrases naming things the player could examine (FeedItem marks): each one's first mention is a button. */
   marks?: Mark[];
   onMark?: (name: string) => void;
 }
 
-export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret, marks, onMark }) => {
+export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", opacityOf, marks, onMark }) => {
   const safeText = curlQuotes(normalizeInlineBlockquotes(text || ""));
   const lines = safeText.split('\n');
   const left = marks ? [...marks] : undefined;
 
-  // Blank lines render nothing, so the caret belongs on the last line that has
-  // content. Before any text has arrived there is no block to put it in, and it
-  // falls back to the wrapper.
-  let caretLine = -1;
-  if (caret) {
-    for (let i = lines.length - 1; i >= 0; i--) {
-      if (lines[i].trim()) { caretLine = i; break; }
-    }
-  }
+  const reveal = opacityOf && new Reveal(opacityOf);
+  let first = true;
 
   return (
     // The reading settings signed off in the feed prototype: Lato 18px / 1.8, a 38em measure (about 74
@@ -123,18 +145,18 @@ export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret, 
       text-lb-primary
       max-w-[38em]
     ">
-      {caretLine === -1 && caret}
       {lines.map((line, i) => {
         const trimmed = line.trim();
         if (!trimmed) return null;
-        const tail = i === caretLine ? caret : null;
+        if (reveal && !first) reveal.word++;
+        first = false;
+        if (reveal && !reveal.reached) return null;
 
         if (line.startsWith('###')) {
           return (
             <div key={i} className="pt-8 pb-4">
               <h4 className="text-sm font-bold tracking-[0.2em] uppercase text-lb-primary opacity-80 font-sans">
-                {line.replace(/###\s*/, '')}
-                {tail}
+                {reveal ? reveal.render(line.replace(/###\s*/, '')) : line.replace(/###\s*/, '')}
               </h4>
             </div>
           );
@@ -144,8 +166,7 @@ export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret, 
           return (
             <div key={i} className="pl-6 border-l-[3px] border-lb-accent my-6 py-1">
               <p className="italic text-lb-primary leading-relaxed opacity-90">
-                {parseInlineMarkdown(line.replace(/>\s*/, ''), left, onMark)}
-                {tail}
+                {parseInlineMarkdown(line.replace(/>\s*/, ''), left, onMark, reveal)}
               </p>
             </div>
           );
@@ -156,15 +177,14 @@ export const StoryRenderer: React.FC<StoryRendererProps> = ({ text = "", caret, 
           return (
             <div key={i} className="flex items-start gap-3 ml-2 my-2">
               <div className="mt-2.5 w-1.5 min-w-[6px] h-1.5 rounded-full bg-lb-accent opacity-90" />
-              <div>{parseInlineMarkdown(content, left, onMark)}{tail}</div>
+              <div>{parseInlineMarkdown(content, left, onMark, reveal)}</div>
             </div>
           );
         }
 
         return (
           <p key={i} className="m-0 p-0">
-            {parseInlineMarkdown(line, left, onMark)}
-            {tail}
+            {parseInlineMarkdown(trimmed, left, onMark, reveal)}
           </p>
         );
       })}
