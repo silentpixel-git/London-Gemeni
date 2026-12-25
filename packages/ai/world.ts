@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Proposal, Reading, type Problem } from '../world/schema.js';
 import type { checkInput, proposeInput, WriteInput } from '../world/context.js';
 import { gemini, plainProse } from './gemini.js';
-import type { AiConfig, JudgeInput, Judgement } from './types.js';
+import type { Ai, AiConfig, JudgeInput, Judgement } from './types.js';
 
 export type ProposeInput = ReturnType<typeof proposeInput>;
 export type CheckInput = ReturnType<typeof checkInput>;
@@ -110,23 +110,33 @@ export async function soonest<T>(once: (stop: AbortSignal) => Promise<T>, stalle
   try { return await Promise.any([first, second]); } catch { return null; } finally { clearTimeout(timer!); stop.abort(); }
 }
 
+/** One request to a provider: the reply's JSON text, which the caller validates. Throws when none came. */
+export type Send = (r: { system: string; user: string; schema: Record<string, unknown>; temperature: number; maxTokens: number; signal: AbortSignal }) => Promise<string>;
+
 export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
   const client = new GoogleGenAI({ apiKey });
-  const { judge } = gemini(config.selectModel, config.narrateModel, config.judgeModel, apiKey);
+  return worldOver(async r => (await client.models.generateContent({
+    model: config.worldModel, contents: [{ role: 'user', parts: [{ text: r.user }] }],
+    config: {
+      systemInstruction: r.system, temperature: r.temperature, responseMimeType: 'application/json', responseJsonSchema: r.schema, maxOutputTokens: r.maxTokens,
+      thinkingConfig: { thinkingBudget: THINKING }, abortSignal: r.signal,
+    },
+  })).text ?? '', gemini(config.selectModel, config.narrateModel, config.judgeModel, apiKey).judge!);
+}
+
+/** The four jobs over any provider. */
+export function worldOver(send: Send, judge: NonNullable<Ai['judge']>): WorldAi {
 
   /** One job: asked twice at most, because a reply that is cut short, malformed or stuck is usually whole the second time. */
-  async function ask<T>(job: keyof typeof CALLS, model: string, system: string, input: object, schema: z.ZodType<T>, temperature: number, signal: AbortSignal): Promise<T | null> {
+  async function ask<T>(job: keyof typeof CALLS, system: string, input: object, schema: z.ZodType<T>, temperature: number, signal: AbortSignal): Promise<T | null> {
     const { $schema: _dialect, ...responseJsonSchema } = z.toJSONSchema(schema) as Record<string, unknown>;
     return soonest(async stop => {
       try {
-        const res = await client.models.generateContent({
-          model, contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
-          config: {
-            systemInstruction: system, temperature, responseMimeType: 'application/json', responseJsonSchema, maxOutputTokens: 3_000,
-            thinkingConfig: { thinkingBudget: THINKING }, abortSignal: AbortSignal.any([signal, stop, AbortSignal.timeout(CALLS[job])]),
-          },
+        const text = await send({
+          system, user: JSON.stringify(input), schema: responseJsonSchema, temperature, maxTokens: 3_000,
+          signal: AbortSignal.any([signal, stop, AbortSignal.timeout(CALLS[job])]),
         });
-        return schema.parse(JSON.parse(res.text ?? ''));
+        return schema.parse(JSON.parse(text));
       } catch (err) {
         if (!stop.aborted) console.warn(`world ${job} failed:`, err instanceof Error ? err.message.slice(0, 300) : err);
         throw err;
@@ -135,15 +145,15 @@ export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
   }
 
   return {
-    propose: (input, signal) => ask('propose', config.worldModel, PROPOSE, input, Proposal, 0.9, signal),
+    propose: (input, signal) => ask('propose', PROPOSE, input, Proposal, 0.9, signal),
     async write(input, signal, again) {
-      const reply = await ask('write', config.worldModel, again ? WRITE + AGAIN : WRITE, again ? { ...input, ...again } : input, Passage, again ? 0.6 : 0.85, signal);
+      const reply = await ask('write', again ? WRITE + AGAIN : WRITE, again ? { ...input, ...again } : input, Passage, again ? 0.6 : 0.85, signal);
       return plainProse(reply?.passage ?? '').trim();
     },
-    check: (input, signal) => ask('check', config.worldModel, CHECK, input, Reading, 0, signal),
+    check: (input, signal) => ask('check', CHECK, input, Reading, 0, signal),
     async judge(input, signal) {
       for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
-        try { return await judge!(input, signal); } catch (err) { console.warn('world judge failed:', err instanceof Error ? err.message.slice(0, 300) : err); }
+        try { return await judge(input, signal); } catch (err) { console.warn('world judge failed:', err instanceof Error ? err.message.slice(0, 300) : err); }
       }
       return null;
     },
