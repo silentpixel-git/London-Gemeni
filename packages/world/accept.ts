@@ -155,12 +155,11 @@ export function accept(story: WorldStory, w: World, asked: Asked, raw: Proposal)
   });
 
   // A sign told without being listed is still seen, if it could be.
-  const saidAll = [raw.outcome, ...raw.facts.map(f => f.text)].join(' ');
   for (const t of open) for (const g of t.signs) {
     if (signs.includes(g.id) || w.flags[g.id] !== undefined || (!ids.includes(t.person) && ids.some(x => x !== PLAYER && x !== t.to && someone(x)))) continue;
     // Words the signs already listed account for are theirs.
     const theirs = telling(story.truths.flatMap(x => x.signs).filter(x => signs.includes(x.id)).map(x => x.text).join(' '));
-    const key = telling(g.text).filter(k => !theirs.some(x => near(k, x))), out = telling(saidAll).filter(o => key.some(k => near(k, o)));
+    const key = telling(g.text).filter(k => !theirs.some(x => near(k, x))), out = telling(raw.outcome).filter(o => key.some(k => near(k, o)));
     if (out.length < Math.max(3, Math.ceil(key.length * 0.4))) continue;
     if (g.needs && holder(g.needs) !== PLAYER) no(`This describes "${g.id}" (${out.join(', ')}), which cannot be made out without ${w.things[g.needs].name} in ${story.narrator.name}'s hands. Leave it out, or pass it to them.`);
     else signs.push(g.id);
@@ -198,8 +197,7 @@ export function accept(story: WorldStory, w: World, asked: Asked, raw: Proposal)
     told = null;
   }
   // The same rule, for an outcome that says it without saying that it does.
-  const facts = raw.facts.map(f => ({ ...f, subject: id(f.subject) })).filter(f => !turnedAway.some(p => p.id === f.subject) && !w.people[f.subject]?.hidden);
-  const outcome = [raw.outcome, raw.happens ?? '', ...facts.map(f => f.text)].join(' ');
+  const outcome = `${raw.outcome} ${raw.happens ?? ''}`;
   const given: string[] = [];
   for (const x of [...newPeople, ...Object.values(w.people).filter(p => p.truth && p.tries === 0 && !p.read)]) {
     if (told === x.id || reading?.person === x.id || (aloud && fresh.has(x.id))) continue;
@@ -242,23 +240,28 @@ export function accept(story: WorldStory, w: World, asked: Asked, raw: Proposal)
     did: {
       outcome: clean(raw.outcome) || (asked.line ? `${story.narrator.name} does or says it, and nothing comes of it yet.` : 'A little time passes.'),
       about: about.filter(a => someone(a.id)), newPeople, newThings, moved: moved.map(m => ({ ...m, where: clean(m.where) || 'here' })), passed, signs, answers: [...answers].map(([truth, said]) => ({ truth, said })), reading, told, happens,
-      facts: settleFacts(story, w, facts.filter(f => !tells(f.text)), asked.line, signs),
       minutes: Math.min(MAX_MINUTES, Math.max(1, Math.round(raw.minutes) || 1)),
     },
   };
 }
 
 /** Facts fit to keep: about someone or something by id, new, giving nothing away, and not a found sign in other words (state.ts keeps those in the author's). */
-export function settleFacts(story: WorldStory, w: World, facts: Fact[], line: string | null, signs: Id[] = []): Fact[] {
+export function settleFacts(story: WorldStory, w: World, facts: Fact[], line: string | null): Fact[] {
   const all = [...Object.values(w.people), ...Object.values(w.things)];
   return facts.map(f => ({ subject: all.find(x => x.id === f.subject || x.name.toLowerCase() === f.subject.toLowerCase())?.id ?? f.subject, text: f.text.trim() }))
-    .filter(f => f.text && !leaks(story, w, f.text, line, [f.subject]).length && !w.facts.some(x => x.text === f.text) && !signIn(story, f, x => signs.includes(x) || w.flags[x] !== undefined));
+    .filter(f => f.text && !w.people[f.subject]?.hidden && !leaks(story, w, f.text, line, [f.subject]).length && !w.facts.some(x => x.text === f.text) && !signIn(story, f, x => w.flags[x] !== undefined));
 }
 
 const signIn = (story: WorldStory, f: Fact, found: (sign: Id) => boolean) => story.truths.filter(t => t.person === f.subject).some(t => t.signs.filter(g => found(g.id)).some(g => {
   const words = telling(f.text), key = telling(g.text);
   return words.filter(x => key.some(k => near(k, x))).length >= Math.max(2, words.length / 2);
 }));
+
+/** What a passage adds, less what restates words the editor found to be untrue: a slip is not established. */
+export function soundFacts(facts: Fact[], problems: Problem[]): Fact[] {
+  const slips = problems.filter(p => p.kind === 'contradiction' || p.kind === 'impossible').map(p => telling(p.quote));
+  return facts.filter(f => { const key = telling(f.text); return !slips.some(s => key.filter(x => s.some(y => near(x, y))).length * 2 >= Math.max(key.length, 1)); });
+}
 
 /** The last resort against a passage that gives a truth away: its sentence goes. */
 export function cutLeaks(story: WorldStory, w: World, passage: string, line: string | null, about: Id[]): string {

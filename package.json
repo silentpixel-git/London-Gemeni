@@ -17,8 +17,9 @@
     "qa:whitechapel": "npx tsx scripts/qa-whitechapel.ts",
     "qa:world": "npx tsx scripts/qa-world.ts",
     "qa:open-wager": "npx tsx scripts/qa-open-wager.ts",
+    "qa:spend": "npx tsx scripts/qa-spend.ts",
     "qa:browser": "npx tsx scripts/qa-browser.ts",
-    "qa:all": "npm run lint && npm run qa:story && npm run qa:core && npm run qa:prove && npm run qa:stress && npm run qa:gate && npm run qa:turn && npm run qa:world && npm run qa:open-wager && npm run qa:whitechapel"
+    "qa:all": "npm run lint && npm run qa:story && npm run qa:core && npm run qa:prove && npm run qa:stress && npm run qa:gate && npm run qa:turn && npm run qa:world && npm run qa:open-wager && npm run qa:whitechapel && npm run qa:spend"
   },
   "dependencies": {
     "@google/genai": "^1.33.0",

@@ -121,11 +121,11 @@ function parseJson(text: string): unknown {
 }
 
 /**
- * The decoded value of the top-level "prose" string in partial JSON, as far as
+ * The decoded value of the top-level "prose" string (or another `key`) in partial JSON, as far as
  * it has arrived. Stops before an incomplete escape so a later call extends it.
  */
-export function proseSoFar(json: string): string {
-  const key = /"prose"\s*:\s*"/.exec(json);
+export function proseSoFar(json: string, name = 'prose'): string {
+  const key = new RegExp(`"${name}"\\s*:\\s*"`).exec(json);
   if (!key) return '';
   let out = '';
   let i = key.index + key[0].length;

@@ -43,7 +43,7 @@ _Avoid_: interactable, takeable, inventory entry
 An Object that can be carried. The player's inventory is the set of Items they hold.
 
 **Scenery**:
-An Object that can be examined but is not listed as worth the player's attention: not in the objects list, the "You see" line, the Try chips, or the underlined names in the prose. It is there for the room's sake; nothing the player must find should be scenery.
+An Object that can be examined but is not listed as worth the player's attention: not in the objects list, the "You see" line, the Try chips, or the underlined names in the prose. It is there for the room's sake; nothing the player must find should be scenery. In a World Story, whoever and whatever play brings in is treated the same way.
 
 **Period**:
 A named stretch of the day that a Story declares, with its start time. Schedules and conditions refer to Periods; the engine knows nothing about dawn or dusk until a Story names them.
@@ -79,7 +79,7 @@ An authored nudge in the narrator's inner voice that the player asks for. The St
 A Story that authors only a skeleton (places, things, main people, Truths, Scenes) and lets play add the rest. Nothing below applies to other Stories, and Rules, Beats and the Candidate Set do not apply to a World Story.
 
 **Proposal**:
-One turn as data, put forward by the AI before a word is written: what happens, who is new, who moves, what changes hands, what is learned. It is nothing until the engine accepts it.
+One turn as data, put forward by the AI before a word is written: what happens, who is new, who moves, what changes hands. It is nothing until the engine accepts it.
 
 **Truth**:
 What is so about one person and must be worked out by the player: an authored answer, its question and its Signs. It is **settled** by the player's first answer, right or wrong, given to whoever must hear it. A Scene may **close** it unanswered: nobody rules on it then, and nobody says it. Someone the AI brings in has a truth of their own, for sport; it settles nothing.
@@ -91,7 +91,7 @@ Something that can be seen of a person and points to their Truth. Some need a th
 An authored set piece, due when its flags and clock say so: lines read word for word, or what the passage must carry, or both. It may bring on someone hidden until then, clear the room, or have someone new read aloud.
 
 **Editor**:
-The reading every passage gets before the player's, by code and by the AI: contradictions, repeats, things dropped, things impossible. A faulty passage is written again.
+The reading every passage gets, by code before it is shown and by the AI while the player reads it: contradictions, repeats, things dropped, things impossible. Code holds back what must not be shown; what the AI finds is told to whoever goes on from the passage.
 
 ### Memory
 

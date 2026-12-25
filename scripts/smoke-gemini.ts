@@ -17,11 +17,13 @@ import { Story } from '../packages/schema/index.js';
 import { loadStoryDir } from '../packages/schema/load.js';
 import { buildNarrationContext, candidates, initialState, resolveTurn } from '../packages/engine/index.js';
 import { configFromEnv, createAi } from '../packages/ai/index.js';
+import { meterSpend } from './spend.js';
 
 if (!process.env.GEMINI_API_KEY) {
   console.log('SKIP smoke-gemini: GEMINI_API_KEY is not set');
   process.exit(0);
 }
+meterSpend(0.01);
 
 const story = Story.parse(loadStoryDir(join('packages', 'schema', 'fixtures', 'toy')));
 const config = configFromEnv(process.env);

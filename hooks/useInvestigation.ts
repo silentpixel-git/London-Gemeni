@@ -114,9 +114,9 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
         setView(line.view);
         setPending(null);
       } else if (line.kind === 'error') {
-        // The server closed the turn with its Beats; fetch the canonical feed.
+        // The server says what became of the turn; fetch the canonical feed.
         resync = true;
-        setError('The narration failed; the turn was recorded without it.');
+        setError(line.message);
       }
     };
     try {

@@ -21,7 +21,7 @@ The engine is mid-rebuild (`docs/engine-rebuild-plan.md`). Phases 0–4 are done
 
 Read before touching `packages/`, `server/` or `api/`, in this order: `GLOSSARY.md` (the vocabulary: Story, Fact, Flavour, Rule, Event, Investigation, Candidate Set), the plan, `docs/adr/0001`–`0005` (0005 pins the Rule semantics every act is authored against), `server/TURN.md` (the turn endpoint's contract), `packages/schema/README.md`.
 
-**World Stories (ADR-0006, on trial).** A second way to play, beside the engine above and chosen by a Story's `"format": "world"`: the AI proposes each turn as data, the engine accepts or refuses it, and every passage is checked before it is shown. `packages/world/` (schema, `accept`, context, views; no I/O, no AI), `packages/ai/world.ts` (the three prompts), `server/worldTurn.ts` (the turn). For these Stories ADR-0006 replaces the invariant below: the AI may bring in people, things and events, and the engine keeps them consistent and guards the authored Truths. The owner decides between the two engines after playing Act 0 on this one; then the other is deleted.
+**World Stories (ADR-0006, on trial).** A second way to play, beside the engine above and chosen by a Story's `"format": "world"`: the AI proposes each turn as data, the engine accepts or refuses it, and every passage is shown a paragraph at a time, checked by code before it is shown and by the AI while it is read. `packages/world/` (schema, `accept`, context, views; no I/O, no AI), `packages/ai/world.ts` (the prompts; one reply holds the proposal and, usually, its passage), `server/worldTurn.ts` (the turn). For these Stories ADR-0006 replaces the invariant below: the AI may bring in people, things and events, and the engine keeps them consistent and guards the authored Truths. The owner decides between the two engines after playing Act 0 on this one; then the other is deleted.
 
 **The invariant:** the engine decides, the AI narrates. Every Fact (a clue, an exit, where a thing or person is, who knows what) is created only by the engine. The narrator may improvise Flavour, which is recorded as an Observation, and the server-side invention gate rejects names and numbers the turn's context does not hold. The engine stays general: content that does not fit asks "what general mechanism is missing?", never for a story-shaped special case.
 
@@ -49,10 +49,16 @@ There is no unit-test framework; correctness is `tsc` plus scripted `qa:*` harne
 | `qa:world` | World Stories on the `night_halt` fixture, with scripted AI replies, faults included: what is refused, caught, remembered and kept from the player, and whole turns through `handleTurn` |
 | `qa:open-wager` | The golden scenario of `stories/whitechapel_open`: won, lost, broken off, left alone, and what must not happen, with scripted AI replies |
 | `scripts/eval-editor.ts`, `scripts/play-world.ts` | Live, need `GEMINI_API_KEY`: planted faults the editor must flag; a World Story played from a file of lines, printing what was refused and caught. Run the first after changing the editor's prompt or model, the second after changing any prompt |
+| `qa:spend` | The spending meter (`scripts/spend.ts`) on stood-in replies: what a call costs, and that the cap holds |
 | `qa:browser` | Phase 4 acceptance: the real app in Chromium plays Acts 0–I of the stress fixture through the real `handleTurn`; a second browser and a reload must render an identical feed and sidebar. Supabase and the AI are stood in for in-process. Needs Playwright + Chromium; not in `qa:all` |
 | `scripts/eval-open-wager.ts` | The live proof of its two puzzles: the score's table of answers through the judge, and blind readers who must get each man right, and mostly must not without the telling signs. Needs `GEMINI_API_KEY`. Run it after changing a Truth |
 | `scripts/eval-whitechapel.ts` | A puzzle contract's live proof: each trap line through the real select → judge seam, and a blind solver that must answer right from what the player read, and must not with the key cues struck out. Needs `GEMINI_API_KEY`, as below |
 | `scripts/smoke-gemini.ts` | One live select and narrate against Gemini. Needs `GEMINI_API_KEY`; in a cloud session run it with `NODE_USE_ENV_PROXY=1` |
+
+**Live Gemini calls cost the owner real money.** Every script that reaches Gemini, throwaway ones in a scratchpad included, calls `meterSpend(<expected dollars>)` from `scripts/spend.ts` before its first call. It prints the bill, logs it to `.gemini-spend.jsonl` (untracked) and stops the run at $1.
+- Raise the cap (`GEMINI_CAP_USD`) only when the owner has agreed to the amount. Splitting a run to stay under it counts as raising it.
+- Before a series of runs, add up what the series will cost; over $1 in all, ask first. Report what was spent, from the log, when the work is done.
+- To test one phrase, start from Events or a State built in code, as `scripts/eval-whitechapel.ts` does, not by replaying the act live up to it.
 
 ## Architecture
 

@@ -18,6 +18,7 @@ export function validateWorld(raw: unknown): { ok: boolean; issues: string[]; st
   if (!place(s.start.place)) issues.push(`start: nowhere called "${s.start.place}"`);
   for (const p of s.places) for (const o of p.overlooks ?? []) if (!place(o)) issues.push(`places/${p.id}: overlooks "${o}"`);
   for (const t of s.things) at(`things/${t.id}`, t.at);
+  for (const t of s.things) if (t.scenery && t.item) issues.push(`things/${t.id}: scenery that can be carried: the player is never shown it`);
   const bringers = (id: string) => s.scenes.filter(x => x.puts?.some(p => p.id === id && p.at !== AWAY));
   for (const p of s.people) { if (p.place !== AWAY && !place(p.place)) issues.push(`people/${p.id}: nowhere called "${p.place}"`); if (p.hidden && !bringers(p.id).length) issues.push(`people/${p.id}: hidden, and no scene brings them on`); }
   for (const x of s.scenes) {

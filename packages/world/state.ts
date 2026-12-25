@@ -27,8 +27,8 @@ export interface World {
   facts: Array<Fact & { turn: number }>;
   /** Flag → the turn that set it. */
   flags: Record<Id, number>;
-  /** Everything read so far, a turn at a time, oldest first. */
-  told: Array<{ line: string | null; text: string }>;
+  /** Everything read so far, a turn at a time, oldest first. `wrong`: what the editor found in it once it had been read. */
+  told: Array<{ line: string | null; text: string; wrong?: string[] }>;
   quiet: number;
   /** People and things the player has turned to. */
   touched: Record<Id, true>;
@@ -85,6 +85,9 @@ export function nextHint(story: WorldStory, w: World): WorldStory['hints'][numbe
   return now.find(h => !w.hints[h.id]) ?? now[0];
 }
 
+/** Faults that would mislead whoever goes on from a passage. A repeat or a word out of its period is only a blemish. */
+const MISLEADS = new Set(['contradiction', 'impossible', 'dropped', 'unanswered']);
+
 export const sceneText = (s: Scene): string => (s.lines ?? []).map(l => l.text).join('\n\n');
 
 export function fold(story: WorldStory, events: WorldEvent[]): World {
@@ -100,10 +103,11 @@ export function apply(story: WorldStory, s: World, e: WorldEvent): World {
       let w = happen(story, s, e);
       for (const scene of played) w = play(w, scene, w.turn);
       const text = [e.passage, ...played.map(sceneText)].filter(Boolean).join('\n\n');
+      const wrong = e.notes.left.filter(p => MISLEADS.has(p.kind)).map(p => (p.quote ? `"${p.quote}": ${p.why}` : p.why));
       return {
         ...w,
         facts: [...w.facts, ...e.learned.map(f => ({ ...f, turn: w.turn }))],
-        told: [...w.told, { line: e.text, text }],
+        told: [...w.told, { line: e.text, text, ...(wrong.length ? { wrong } : {}) }],
         quiet: e.did.happens || played.length ? 0 : s.quiet + 1,
       };
     }
@@ -114,7 +118,7 @@ export function apply(story: WorldStory, s: World, e: WorldEvent): World {
 export function happen(story: WorldStory, s: World, e: Pick<WorldTurned, 'did'> & Partial<Pick<WorldTurned, 'verdicts'>>): World {
   const turn = s.turn + 1, d = e.did;
   const people = { ...s.people }, things = { ...s.things }, flags = { ...s.flags }, touched = { ...s.touched };
-  const facts = [...s.facts, ...d.facts.map(f => ({ ...f, turn }))];
+  const facts = [...s.facts];
   for (const a of d.about) if (people[a.id]) touched[a.id] = true;
   for (const p of d.newPeople) people[p.id] = { id: p.id, name: p.name, place: p.place, where: p.where, look: p.look, manner: [p.manner], wants: p.wants, truth: p.truth, made: true, stays: false, hidden: false, met: turn, tries: 0 };
   for (const t of d.newThings) things[t.id] = { id: t.id, name: t.name, at: t.at, about: t.about, item: true, made: true };

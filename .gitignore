@@ -18,6 +18,9 @@ dist-ssr
 .env.*
 !.env.example
 
+# What live scripts spent on Gemini (scripts/spend.ts)
+.gemini-spend.jsonl
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -42,7 +42,9 @@ import { join } from 'node:path';
 import { configFromEnv, createAi } from 'ROOT/packages/ai/index.ts';
 import { memoryStore } from 'ROOT/server/investigationStore.ts';
 import { fileStoryLoader, handleTurn } from 'ROOT/server/turn.ts';
+import { WORLD_TURN, meterSpend } from 'ROOT/scripts/spend.ts';
 const [storyId, ...lines] = process.argv.slice(2);
+meterSpend((lines.length + 1) * WORLD_TURN); // capped at $1 a run; never raise it without the owner's word
 const deps = { store: memoryStore(), ai: createAi(configFromEnv(process.env), process.env),
   loadStory: fileStoryLoader([join('ROOT', 'stories'), join('ROOT', 'packages', 'schema', 'fixtures')]) };
 const post = async (body: unknown) => (await (await handleTurn(new Request('http://localhost/api/turn',

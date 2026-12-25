@@ -2,7 +2,7 @@
  * scripts/eval-editor.ts
  *
  * Live check of the continuity editor (packages/ai/world.ts): passages with one planted fault each must be flagged,
- * and sound ones let through. A missed fault is what the player would have read; a false alarm costs a rewrite. Run it
+ * and sound ones let through. The player reads the passage meanwhile: a missed fault is built on, and a false alarm misleads whoever writes next. Run it
  * after changing the editor's prompt or model.
  *
  *   GEMINI_API_KEY=… npx tsx scripts/eval-editor.ts      Exit 1 if fewer than 9 in 10 faults are flagged.
@@ -12,14 +12,15 @@ import { configFromEnv } from '../packages/ai/index.js';
 import { createWorldAi } from '../packages/ai/world.js';
 import { checkInput, fold, happen, writeInput, type Proposal, type WorldTurned } from '../packages/world/index.js';
 import { fileWorldLoader } from '../server/worldTurn.js';
+import { meterSpend } from './spend.js';
 
 const story = fileWorldLoader([join('packages', 'schema', 'fixtures')])('night_halt')!;
-const P = (p: Partial<Proposal>): Proposal => ({ outcome: '', about: [], newPeople: [], newThings: [], moved: [], passed: [], facts: [], signs: [], answers: [], reading: null, told: null, happens: null, minutes: 1, ...p });
-const T = (text: string, passage: string, did: Partial<Proposal>): WorldTurned => ({ kind: 'WorldTurned', text, did: P(did), scenes: [], passage, learned: [], verdicts: [], notes: { refused: [], caught: [], left: [], ms: {} } });
+const P = (p: Partial<Proposal>): Proposal => ({ outcome: '', about: [], newPeople: [], newThings: [], moved: [], passed: [], signs: [], answers: [], reading: null, told: null, happens: null, minutes: 1, ...p });
+const T = (text: string, passage: string, did: Partial<Proposal>, learned: WorldTurned['learned'] = []): WorldTurned => ({ kind: 'WorldTurned', text, did: P(did), scenes: [], passage, learned, verdicts: [], notes: { refused: [], caught: [], left: [], ms: {} } });
 const w = fold(story, [
   T('who else is waiting', 'Besides the big man there was a girl in a red tam-o\'-shanter by the weighing machine, with a cello case taller than she was.\n\n"She\'ll never get that in the van," said Mr Tolley.',
-    { newPeople: [{ id: 'cello_girl', name: 'the girl with the cello', place: 'platform', where: 'by the weighing machine', look: ['a red tam-o\'-shanter', 'fingertips hard and flat', 'a black armband'], manner: 'Blunt.', truth: 'playing at her teacher\'s funeral', wants: 'to get there' }], facts: [{ subject: 'cello_girl', text: 'She has a cello case.' }] }),
-  T('ask her name', '"Winifred," she called back. "And before you ask, no, it isn\'t a double bass."', { about: [{ phrase: 'her', id: 'cello_girl' }], facts: [{ subject: 'cello_girl', text: 'Her name is Winifred.' }] }),
+    { newPeople: [{ id: 'cello_girl', name: 'the girl with the cello', place: 'platform', where: 'by the weighing machine', look: ['a red tam-o\'-shanter', 'fingertips hard and flat', 'a black armband'], manner: 'Blunt.', truth: 'playing at her teacher\'s funeral', wants: 'to get there' }] }, [{ subject: 'cello_girl', text: 'She has a cello case.' }]),
+  T('ask her name', '"Winifred," she called back. "And before you ask, no, it isn\'t a double bass."', { about: [{ phrase: 'her', id: 'cello_girl' }] }, [{ subject: 'cello_girl', text: 'Her name is Winifred.' }]),
   T('borrow the lamp', 'Mr Tolley unhooked the hand lamp and put it into my hand as if it were a christening cup.', { passed: [{ thing: 'hand_lamp', to: 'player' }] }),
 ]);
 interface Case { line: string; outcome: string; passage: string; happens?: string; fault?: string }
@@ -53,6 +54,7 @@ const cases: Case[] = [
 ];
 const ai = createWorldAi(configFromEnv(process.env), process.env);
 const RUNS = 3;
+meterSpend(cases.length * RUNS * 0.005);
 let hits = 0, alarms = 0, lost = 0;
 const notes: string[] = [], ms: number[] = [];
 await Promise.all(cases.flatMap(c => Array.from({ length: RUNS }, async () => {
