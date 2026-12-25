@@ -8,14 +8,16 @@ import { apply, initialWorld, known, overlooked, type World } from './state.js';
 const upper = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const actOf = (story: WorldStory) => ({ id: story.act.id, name: story.act.name, dateLabel: story.act.dateLabel });
 const here = (w: World) => Object.values(w.people).filter(p => p.place === w.place && known(p));
-/** What there is to look at: whoever has been noticed in a place this one looks on, and the things here. People first: they are the game. */
+/** Whether the author means it to matter. Scenery does not, nor does whatever play brought in: listed like the rest, it would send the player after nothing. */
+const matters = (story: WorldStory, id: Id) => story.people.some(p => p.id === id) || story.things.some(t => t.id === id && !t.scenery);
+/** What is shown as worth a look: whoever has been noticed in a place this one looks on, and the things here. People first: they are the game. */
 const around = (story: WorldStory, w: World) => [
   ...Object.values(w.people).filter(p => p.met !== undefined && known(p) && overlooked(story, w).includes(p.place)),
   ...Object.values(w.things).filter(t => t.at === w.place),
-];
+].filter(x => matters(story, x.id));
 const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The first place a passage names each thing or person the player could turn to, never overlapping. */
+/** The first place a passage names each thing or person worth turning to, or carried, never overlapping. */
 function marksIn(story: WorldStory, w: World, text: string): Array<{ phrase: string; name: string }> {
   const found = [...around(story, w), ...Object.values(w.things).filter(t => t.at === PLAYER)].flatMap(x => {
     const bare = x.name.replace(/^(the|a|an)\s+/i, '');

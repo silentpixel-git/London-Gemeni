@@ -323,7 +323,8 @@ async function post(store: InvestigationStore, body: object, s: Script = { propo
   const refusedOnce = await say('look for a woman', { propose: [{ about: [{ phrase: 'a woman', id: 'woman' }] }, { newPeople: [nurse], about: [{ phrase: 'a woman', id: 'nurse' }], outcome: 'A woman stands by the weighing machine.' }] });
   check('a refused proposal is asked for once more, with the reason', calls.propose === 2 && calls.refused[1][0]?.includes('"a woman"'), calls.refused);
   check('one row a turn', (await log()).length === 2 && refusedOnce.done!.feed.map((f: Line) => f.kind).join() === 'player,prose');
-  check('she can be looked at from the sidebar', refusedOnce.done!.view.objects.some((o: Line) => o.id === 'nurse'));
+  check('someone play brought in is neither listed nor underlined, for she leads nowhere', !refusedOnce.done!.view.objects.some((o: Line) => o.id === 'nurse') && !refusedOnce.done!.feed.some((f: Line) => f.marks?.some((m: Line) => m.name === nurse.name)));
+  check('but she is there to be looked at', tellInput(story, fold(story, (await log()).map(e => e.payload as unknown as WorldEvent)), line('look at her'), []).people.some(p => p.id === 'nurse'));
 
   const mended = await say('talk to Tolley', { propose: [{}], write: ['The woman in the long blue cloak had gone. Mr Tolley told me about his knee.'], check: [{
     problems: [{ kind: 'contradiction', quote: 'The woman in the long blue cloak had gone', why: 'She is by the weighing machine.' }, { kind: 'repeat', quote: 'his knee', why: 'Again.' }],

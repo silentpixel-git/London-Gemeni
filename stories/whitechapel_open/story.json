@@ -115,13 +115,15 @@
       "id": "violin",
       "name": "the violin",
       "at": "sitting_room",
-      "about": "Holmes's violin, in its open case on the chair; he has been at it, on and off, since Saturday."
+      "about": "Holmes's violin, in its open case on the chair; he has been at it, on and off, since Saturday.",
+      "scenery": true
     },
     {
       "id": "monograph",
       "name": "the monograph",
       "at": "sitting_room",
-      "about": "Holmes's own, on the shelf: Upon the Distinction between the Ashes of the Various Tobaccos, a hundred and forty varieties, with coloured plates. Watson opened it once, on a wet Sunday, and never got past the first page."
+      "about": "Holmes's own, on the shelf: Upon the Distinction between the Ashes of the Various Tobaccos, a hundred and forty varieties, with coloured plates. Watson opened it once, on a wet Sunday, and never got past the first page.",
+      "scenery": true
     },
     {
       "id": "windows",
@@ -133,7 +135,8 @@
       "id": "bench",
       "name": "the chemistry bench",
       "at": "sitting_room",
-      "about": "The afternoon's failure: a blackened retort, and a smell that has not left the room."
+      "about": "The afternoon's failure: a blackened retort, and a smell that has not left the room.",
+      "scenery": true
     }
   ],
   "people": [

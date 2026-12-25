@@ -45,6 +45,8 @@ export const Thing = z.object({
   about: z.string().min(1),
   /** It can change hands. */
   item: z.boolean().optional(),
+  /** There for the room's sake: it can be examined, but the player is never shown it as worth their attention. */
+  scenery: z.boolean().optional(),
 }).strict();
 
 export const WorldPerson = z.object({

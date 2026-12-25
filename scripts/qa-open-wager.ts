@@ -102,6 +102,7 @@ const quiet = console.info; console.info = () => {};
   const wager = await g.say('very clever');
   check('the wager follows, word for word', plays(wager, 'wager') && wager.cues.includes('brass-band'), prose(wager));
   check('and both strangers can be looked at', /old fellow by the cab rank/.test(names(wager.view)) && /clergyman across the street/.test(names(wager.view)));
+  check('the list holds what matters and nothing else', wager.view.objects.map(o => o.id).sort().join() === 'clergyman,old_fellow,opera_glass,windows', names(wager.view));
   const twin = await g.say('look for an old soldier', { did: { newPeople: [{ ...GIRL, id: 'veteran', name: 'the man with one arm', truth: 'an old soldier begging his fare' }], outcome: 'There is a man with one arm.' } });
   check('there is no second old soldier in the street, and the AI is not told why', twin.refused.length === 1 && !/soldier/i.test(twin.refused[0]) && !(await g.world()).people.veteran, twin.refused);
   await g.say('look at the old fellow', { did: { ...OLD, signs: ['stance', 'leg'], outcome: 'He stands with heels together and chin up.' } });
