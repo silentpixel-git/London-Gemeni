@@ -226,7 +226,7 @@ export function NarrativeFeed({
     className="relative flex-1 overflow-y-auto px-4 desk:px-16"
   >
     {/* Title lockup */}
-    <div className="max-w-[684px] mx-auto pt-8 desk:pt-14 mb-12 flex flex-col gap-1.5" data-flip>
+    <div className="max-w-[684px] mx-auto pt-8 desk:pt-14 mb-12 flex flex-col gap-1.5" data-flip data-lockup>
       <h1 className="m-0 font-serif font-normal text-[clamp(44px,7vw,76px)] leading-[1.05] tracking-[-0.01em] text-lb-primary text-balance">
         London Bleeds
       </h1>

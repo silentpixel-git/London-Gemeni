@@ -40,6 +40,9 @@ export function useAudio({ bed, weather, cues, soundEffects, ambientAudio }: Use
     audioManager.setAmbient(bed, weather);
   }, [soundEffects, ambientAudio, bed, weather]);
 
+  // Ambient turned off: the front page's music may still be sinking away.
+  useEffect(() => { if (!ambientAudio) audioManager.stopCover(); }, [ambientAudio]);
+
   // Leaving the game for the main menu: the front page has its own sound.
   useEffect(() => () => audioManager.setEnabled({ sfx: false, ambient: false }), []);
 

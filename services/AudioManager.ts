@@ -25,6 +25,8 @@ const SFX_VOLUME = BED_VOLUME * 0.5;
 
 /** A looping layer: a streamed <audio> element through its own gain. */
 interface Layer { key: string; el: HTMLAudioElement; gain: GainNode }
+/** The front page's sound on its way out. */
+interface Cover { rain: Layer; music: Layer }
 
 class AudioManager {
   private ctx: AudioContext | null = null;
@@ -35,6 +37,7 @@ class AudioManager {
   private playing = new Set<AudioBufferSourceNode>();
   private bed: Layer | null = null;
   private weather: Layer | null = null;
+  private cover: Promise<Cover | null> = Promise.resolve(null);
 
   /** Made on first use; one made before the first gesture starts suspended until unlock(). */
   private context(): AudioContext {
@@ -91,6 +94,53 @@ class AudioManager {
     this.weather = this.swap(this.weather, layer ? { key: `${weather}:${layer.volume}`, ...layer } : null);
   }
 
+  /**
+   * Take over the front page's rain and music as the player goes in, so they sink instead of stopping. In fog they
+   * also turn muffled, as if heard from indoors. Music the browser had refused until this press starts here.
+   */
+  takeCover(rainEl: HTMLAudioElement, musicEl: HTMLAudioElement, fog: boolean): void {
+    this.cover = (async () => {
+      const wasSilent = musicEl.paused;
+      // The game's own ambient sound is off: the front page's does not follow the player in.
+      if (wasSilent && !this.ambientEnabled) return null;
+      const ctx = this.context();
+      if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise(r => window.setTimeout(r, 500))]);
+      if (ctx.state !== 'running') { rainEl.pause(); musicEl.pause(); return null; }
+      const muffle = ctx.createBiquadFilter();
+      muffle.type = 'lowpass';
+      muffle.frequency.setValueAtTime(20000, ctx.currentTime);
+      if (fog) muffle.frequency.exponentialRampToValueAtTime(700, ctx.currentTime + 2.6);
+      muffle.connect(ctx.destination);
+      const layer = (key: string, el: HTMLAudioElement): Layer => {
+        const gain = ctx.createGain();
+        gain.gain.value = wasSilent ? 0 : 1; // on top of the element's own volume
+        ctx.createMediaElementSource(el).connect(gain).connect(muffle);
+        if (el.paused) void el.play().catch(() => {});
+        return { key, el, gain };
+      };
+      const cover = { rain: layer('cover-rain', rainEl), music: layer('cover-music', musicEl) };
+      if (this.ambientEnabled) {
+        this.ramp(cover.rain.gain, 0.25, fog ? 2.5 : 1);
+        this.ramp(cover.music.gain, 0.55, fog ? 2.5 : 1);
+      } else {
+        this.fadeOut(cover.rain);
+        this.fadeOut(cover.music);
+      }
+      return cover;
+    })();
+  }
+
+  /** The game is in view: the rain goes, and the music sinks away under the first lines. */
+  settleCover(): void {
+    void this.cover.then(c => { if (c) { this.fadeOut(c.rain, 1.5); this.fadeOut(c.music, 9); } });
+  }
+
+  /** Whatever is left of the front page's sound, out now. */
+  stopCover(): void {
+    void this.cover.then(c => { if (c) { this.fadeOut(c.rain); this.fadeOut(c.music); } });
+    this.cover = Promise.resolve(null);
+  }
+
   // ── Internals ──────────────────────────────────────────────────────────────
 
   private swap(current: Layer | null, next: { key: string; file: string; volume: number } | null): Layer | null {
@@ -121,16 +171,16 @@ class AudioManager {
     return { key, el, gain };
   }
 
-  private fadeOut(layer: Layer): void {
-    this.ramp(layer.gain, 0);
-    window.setTimeout(() => { layer.el.pause(); layer.gain.disconnect(); }, FADE_S * 1000);
+  private fadeOut(layer: Layer, seconds = FADE_S): void {
+    this.ramp(layer.gain, 0, seconds);
+    window.setTimeout(() => { layer.el.pause(); layer.gain.disconnect(); }, seconds * 1000);
   }
 
-  private ramp(gain: GainNode, to: number): void {
+  private ramp(gain: GainNode, to: number, seconds = FADE_S): void {
     const now = this.context().currentTime;
     gain.gain.cancelScheduledValues(now);
     gain.gain.setValueAtTime(gain.gain.value, now);
-    gain.gain.linearRampToValueAtTime(to, now + FADE_S);
+    gain.gain.linearRampToValueAtTime(to, now + seconds);
   }
 }
 

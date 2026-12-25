@@ -323,7 +323,7 @@ try {
     window.seen = [];
     const look = () => {
       const feed = document.querySelector('[data-feed]');
-      if (feed) seen.push([feed.innerText, feed.querySelectorAll('span[style*="opacity"]').length]);
+      if (feed) seen.push([feed.innerText, feed.querySelectorAll('span[style*="opacity"]').length, document.querySelector('main[data-phase]')?.dataset.phase ?? '']);
       requestAnimationFrame(look);
     };
     look();
@@ -333,9 +333,14 @@ try {
   await shot(pageC, '8-revealing');
   await pageC.getByText(THOUGHT).first().waitFor({ timeout: 15000 });
   await settle(pageC);
-  const frames = (await pageC.evaluate('seen')) as Array<[string, number]>;
+  const frames = (await pageC.evaluate('seen')) as Array<[string, number, string]>;
   const proseIn = (t: string) => /The relief boat[^]*?(?=\n|$)/.exec(t)?.[0].trim() ?? '';
   const opening = proseIn(frames.at(-1)![0]);
+  check('the fog closes over the front page, and no word of the opening comes in behind it',
+    frames.some(([,, phase]) => phase === 'closing') && frames.every(([t,, phase]) => phase !== 'closing' || !t));
+  check('…it lifts as the opening comes in, and leaves nothing over the game',
+    frames.some(([t,, phase]) => phase === 'lifting' && !!proseIn(t))
+      && await pageC.locator('main[data-phase]').waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false));
   const steps = [...new Set(frames.map(([t]) => proseIn(t)))].filter(Boolean);
   check('prose with a thought after it comes in word by word, each word fading',
     steps.length > 8 && steps.every(x => opening.startsWith(x)) && frames.some(([, fading]) => fading > 0), JSON.stringify(steps));
