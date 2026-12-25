@@ -1,4 +1,4 @@
-// What each of the three AI jobs is given. The engine builds all of it from the fold, so whatever has been established
+// What each of the AI's jobs is given. The engine builds all of it from the fold, so whatever has been established
 // or read is in front of whoever writes next: that is the game's memory.
 import { PLAYER, type Proposal, type Scene, type WorldStory } from './schema.js';
 import { whereIs, worn, yetToCome, type Asked } from './accept.js';
@@ -24,11 +24,12 @@ const recent = (w: World) => w.told.slice(-RECENT).map(t => ({ ...(t.line ? { li
 /** What a scene says, for whoever must not get ahead of it. */
 const coming = (s?: Scene) => (s ? [...(s.must ?? []), ...(s.lines?.length ? [sceneText(s)] : [])] : []);
 
-export function proposeInput(story: WorldStory, w: World, asked: Asked, refused: string[]) {
+/** The passage is written from this too, so it holds the narrator's voice. */
+export function tellInput(story: WorldStory, w: World, asked: Asked, refused: string[]) {
   const later = yetToCome(w, asked.line);
   const open = openTruths(story, w), answerable = asking(story, w);
   return {
-    setting: story.setting, play: story.play, time: hour(story, w.clock),
+    voice: story.narrator.voice, setting: story.setting, play: story.play, time: hour(story, w.clock),
     player: { id: PLAYER, name: story.narrator.name, place: w.place, where: w.where },
     places: story.places.map(p => ({ id: p.id, about: p.about, ...(p.id === w.place ? { overlooks: p.overlooks ?? [] } : {}) })),
     people: cast(story, w).map(p => {
@@ -43,6 +44,7 @@ export function proposeInput(story: WorldStory, w: World, asked: Asked, refused:
     things: Object.values(w.things).map(t => ({ id: t.id, name: t.name, at: t.at, about: t.about, ...(t.item ? { item: true } : {}) })),
     established: established(story, w), recent: recent(w),
     ...(asked.due?.reads ? { readSomeoneNewAloud: asked.due.must ?? [] } : asked.due ? { comesAtTheEndOfThisTurn: coming(asked.due) } : {}),
+    ...(asked.due?.brief ? { brief: true } : {}),
     somethingMustHappen: asked.press && !asked.due,
     leaveAlone: worn(story, w, asked.line),
     ...(later.length ? { mayYetTurnUp: later } : {}),

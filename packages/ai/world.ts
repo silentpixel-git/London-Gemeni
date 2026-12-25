@@ -1,18 +1,21 @@
-// The AI's three jobs in a World Story (ADR-0006): propose what happens, write it, and read it back as an editor.
+// The AI's jobs in a World Story (ADR-0006): settle what happens and tell it, write it apart when that will not do, and read it back as an editor.
 // Story-agnostic, like prompts.ts: everything particular arrives as data in the input (packages/world/context.ts).
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { Proposal, Reading, type Problem } from '../world/schema.js';
-import type { checkInput, proposeInput, WriteInput } from '../world/context.js';
+import type { checkInput, tellInput, WriteInput } from '../world/context.js';
 import { gemini, plainProse, proseSoFar } from './gemini.js';
 import type { AiConfig, JudgeInput, Judgement } from './types.js';
 
-export type ProposeInput = ReturnType<typeof proposeInput>;
+export type TellInput = ReturnType<typeof tellInput>;
 export type CheckInput = ReturnType<typeof checkInput>;
 
 export interface WorldAi {
-  /** One turn as data. Null when no usable reply came. */
-  propose(input: ProposeInput, signal: AbortSignal): Promise<Proposal | null>;
+  /**
+   * One turn in one reply: as data, then as the passage the player reads. `decided` is given the data as soon as it is whole, once at
+   * most, and says whether the passage may follow; if so `onText` is given it as it is written. The passage, or '' when none came whole.
+   */
+  tell(input: TellInput, signal: AbortSignal, decided: (turn: Proposal) => boolean, onText: (delta: string) => void): Promise<string>;
   /** The passage the player reads; with `again`, the draft put right. Empty when none came whole. `onText` is given it as it is written. */
   write(input: WriteInput, signal: AbortSignal, again?: { draft: string; problems: Problem[] }, onText?: (delta: string) => void): Promise<string>;
   /** Null when the editor could not read it. */
@@ -21,7 +24,23 @@ export interface WorldAi {
   judge(input: JudgeInput, signal: AbortSignal): Promise<Judgement | null>;
 }
 
-const PROPOSE = `You run the world of a text adventure. The player may type anything at all. You decide what truly happens, as data; another writer turns it into prose, and an engine refuses what does not fit.
+/** How a passage is written, whoever writes it. */
+const PROSE = `- Follow every line of "voice". It is the narrator speaking.
+- Carry straight on from the last passage in "recent". The reader has just read it: do not set the scene again, do not describe again what has been described, and do not use its phrases, openings or gestures again. Begin somewhere new: with speech, with a person, with the thing itself.
+- The reader typed "line" and sees it above your passage. Never open with the narrator saying it over. Begin with what comes of it: the reply, or the act already under way. Where the words themselves matter, as an answer does, let them be heard in passing and not as they were typed.
+- "manner" is how someone behaves. Let it be heard in what they say and seen in what they do, and never name it: no "dryly", no "in a tired voice".
+- Most speech needs no gesture. One that is there tells what the words do not: never a raised eyebrow, a twitch of the mouth, folded arms or a tap on the nearest thing, only to fill a pause.
+- When the player lets time pass, begin with what happens, not with waiting or quiet.
+- Speech is speech, inside double quotation marks that open and close. Give people something worth saying. Each new speaker begins a paragraph.
+- "established" and "people" are true. Do not contradict them. "wrongInThisPassage" names a slip in a passage already read: write what is right, and do not remark on the slip. People are where "where" says, and only those in reach can touch.
+- Say what is seen. What it means is for the reader, unless "outcome" or "must" says it.
+- What "mayYetTurnUp" names has not been found yet, and may be in the next moment: nobody, the narrator included, says there is none, or that they are not there.
+- You may add a passing detail. You may not add a person, a name, an object that matters, an event or an explanation.
+- Leave the words in "leaveAlone" alone, and the things and habits they name: they have been worn out lately. Someone's look is for telling them apart, not for mentioning each time.
+- 50 to 130 words, or up to 170 when "must" is given; if "brief" is true, one or two sentences in all. End on something said or done, never on a reflection or a summing up.
+- Ids and field names never appear.`;
+
+const TELL = `You run the world of a text adventure. The player may type anything at all. You decide what truly happens, as data, and then tell it as "passage"; an engine refuses what does not fit.
 
 WHAT IS FIXED. "setting", "play", "places", "people", "things" and "established" are true. "recent" is what the player has read, and is as true. Build on them, and never contradict them. Where a passage in "recent" has "wrongInThisPassage", those are slips the player has read: go on from what is right, not from the slip. Nobody remarks on it; what was left out may still come out. "her", "the other one", "that man" mean someone already there.
 
@@ -49,32 +68,22 @@ THE WORLD MOVES. Everyone wants something and acts on it. What "recent" has begu
 IF THE PLAYER LETS TIME PASS, the others fill it. The outcome is what they do and say, never that the player waits, that it is quiet or that time goes by.
 
 FIELDS. The player is waiting: leave out every field that has nothing to hold this turn, and put no line breaks or indents between fields. Only "outcome", "about" and "minutes" are always there.
-- outcome: what happens, as notes for the writer, under 70 words: who does what, and the substance of everything said. No scene-setting, no gestures. Leave out what "happens" tells.
+- outcome: what happens, as notes for the passage, under 70 words: who does what, and the substance of everything said. No scene-setting, no gestures. Leave out what "happens" tells.
 - about: every person but the player whom the line or the outcome mentions, each with the id they have in "people" or "newPeople". Two people never share an id, and one person never has two.
 - moved: everyone who changes place or posture, or leaves ("away"), with where they are once this turn is over. Someone who comes in and goes out again within it has not moved, and is left out. Nobody goes without the outcome saying so. The player stays in the place they are in.
 - passed: every thing that changes hands or is put down, with who or what place has it now.
 - The things and habits in "leaveAlone" have been worn out lately: give people something else to do and speak of.
 - minutes: how long it takes, usually 1 to 3.
-- If "yourLastTryWasRefused" is given, those are the reasons. Mend them all.`;
+- If "yourLastTryWasRefused" is given, those are the reasons. Mend them all.
+
+THE PASSAGE. "passage" comes last, once everything above is settled, and is all that the reader reads. It tells the whole of "outcome", then "happens", and nothing else that matters. The rest of what you know stays with you: no sign that is not in "signs", nothing of what someone is unless "outcome" says it, nothing of what they want unless they say so. If "comesAtTheEndOfThisTurn" is given, the reader sees it directly after: lead to it and do not say any of it.
+${PROSE}`;
 
 const WRITE = `You write one passage of a story told by its narrator, turn by turn. "outcome" is what happens in this passage, "alsoHappens" what someone then does unprompted, and "must" what has to come out, in this order: outcome, must, alsoHappens. You tell all of it, and nothing else that matters.
 
-- Follow every line of "voice". It is the narrator speaking.
-- Carry straight on from the last passage in "recent". The reader has just read it: do not set the scene again, do not describe again what has been described, and do not use its phrases, openings or gestures again. Begin somewhere new: with speech, with a person, with the thing itself.
-- The reader typed "line" and sees it above your passage. Never open with the narrator saying it over. Begin with what comes of it: the reply, or the act already under way. Where the words themselves matter, as an answer does, let them be heard in passing and not as they were typed.
-- "manner" is how someone behaves. Let it be heard in what they say and seen in what they do, and never name it: no "dryly", no "in a tired voice".
-- Most speech needs no gesture. One that is there tells what the words do not: never a raised eyebrow, a twitch of the mouth, folded arms or a tap on the nearest thing, only to fill a pause.
-- When the player lets time pass, begin with what happens, not with waiting or quiet.
-- Speech is speech, inside double quotation marks that open and close. Give people something worth saying. Each new speaker begins a paragraph.
+${PROSE}
 - What "must" settles is settled: any doubt or waiting in "outcome" gives way to it.
-- "established" and "people" are true. Do not contradict them. "wrongInThisPassage" names a slip in a passage already read: write what is right, and do not remark on the slip. People are where "where" says, and only those in reach can touch.
-- Say what is seen. What it means is for the reader, unless "outcome" or "must" says it.
-- What "mayYetTurnUp" names has not been found yet, and may be in the next moment: nobody, the narrator included, says there is none, or that they are not there.
-- You may add a passing detail. You may not add a person, a name, an object that matters, an event or an explanation.
-- "readStraightAfter" is a passage already written, which the reader sees directly after yours. Lead to it and do not say any of it: whoever it finds in a place is there when yours ends, and whoever arrives in it has not come yet.
-- Leave the words in "leaveAlone" alone, and the things and habits they name: they have been worn out lately. Someone's look is for telling them apart, not for mentioning each time.
-- 50 to 130 words, or up to 170 when "must" is given; if "brief" is true, one or two sentences in all. End on something said or done, never on a reflection or a summing up.
-- Ids and field names never appear.`;
+- "readStraightAfter" is a passage already written, which the reader sees directly after yours. Lead to it and do not say any of it: whoever it finds in a place is there when yours ends, and whoever arrives in it has not come yet.`;
 
 const AGAIN = `
 Your first draft is given with what an editor found wrong in it. Write the whole passage again with each of those put right, and change nothing that was right.`;
@@ -93,12 +102,13 @@ Quote the offending words exactly and say why in one sentence. If nothing is wro
 "learned": up to four lasting things the reader learns from the passage that are not in "established" and must hold from now on: a name, what someone carries, says of themselves, admits or promises. One short sentence each, with the id it is about. Only what the passage says, never what only "fixed" or "outcome" does. Leave out what "people" and "things" already hold, where anyone or anything is or who has it (that changes, and is kept elsewhere), gestures, moods, weather and the player's own guesses. Often there is nothing.`;
 
 const Passage = z.object({ passage: z.string() });
+const Told = Proposal.extend(Passage.shape);
 
 /** None: each job is one short reply, the engine checks it, and thinking doubles the wait. */
 const THINKING = 0;
-const CALLS = { propose: 15_000, write: 12_000, check: 8_000 };
+const CALLS = { tell: 20_000, write: 12_000, check: 8_000 };
 /** How long a call may take before it is asked again beside itself: past what nearly all take. */
-const STALLED = { propose: 3_500, write: 5_000, check: 4_000 };
+const STALLED = { tell: 3_500, write: 5_000, check: 4_000 };
 
 /**
  * The first of at most two tries to succeed. The second starts when the first fails, or has taken `stalled` ms. Null when neither does.
@@ -123,8 +133,9 @@ export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
   const client = new GoogleGenAI({ apiKey });
   const { judge } = gemini(config.selectModel, config.narrateModel, config.judgeModel, apiKey);
 
-  /** One job: asked twice at most, because a reply that is cut short, malformed or stuck is usually whole the second time. */
-  async function ask<T>(job: keyof typeof CALLS, model: string, system: string, input: object, schema: z.ZodType<T>, temperature: number, signal: AbortSignal, onReply?: (soFar: string) => void): Promise<T | null> {
+  /** `onReply` is given the reply so far each time more of it comes, calls `lead` before it uses any of it, and says whether to go on.
+   *  One job: asked twice at most, because a reply that is cut short, malformed or stuck is usually whole the second time. */
+  async function ask<T>(job: keyof typeof CALLS, model: string, system: string, input: object, schema: z.ZodType<T>, temperature: number, signal: AbortSignal, onReply?: (soFar: string, lead: () => void) => boolean): Promise<T | null> {
     const { $schema: _dialect, ...responseJsonSchema } = z.toJSONSchema(schema, { io: 'input' }) as Record<string, unknown>;
     return soonest(async (stop, lead) => {
       try {
@@ -139,8 +150,7 @@ export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
         if (!onReply) reply = (await client.models.generateContent(request)).text ?? '';
         else for await (const chunk of await client.models.generateContentStream(request)) {
           if (!chunk.text) continue;
-          if (!lead()) throw new Error('the other try is showing');
-          onReply(reply += chunk.text);
+          if (!onReply(reply += chunk.text, () => { if (!lead()) throw new Error('the other try is showing'); })) return null;
         }
         return schema.parse(JSON.parse(reply));
       } catch (err) {
@@ -151,10 +161,26 @@ export function worldGemini(config: AiConfig, apiKey: string): WorldAi {
   }
 
   return {
-    propose: (input, signal) => ask('propose', config.worldModel, PROPOSE, input, Proposal, 0.9, signal),
+    async tell(input, signal, decided, onText) {
+      let sent = 0, begun = false;
+      const reply = await ask('tell', config.worldModel, TELL, input, Told, 0.9, signal, (soFar, lead) => {
+        if (!begun) {
+          const at = soFar.search(/,\s*"passage"\s*:/);
+          if (at < 0) return true;
+          const turn = Proposal.parse(JSON.parse(`${soFar.slice(0, at)}}`));
+          lead();
+          begun = true;
+          if (!decided(turn)) return false;
+        }
+        const text = proseSoFar(soFar, 'passage');
+        if (text.length > sent) { onText(text.slice(sent)); sent = text.length; }
+        return true;
+      });
+      return plainProse(reply?.passage ?? '').trim();
+    },
     async write(input, signal, again, onText) {
       let sent = 0;
-      const onReply = onText && ((soFar: string) => { const text = proseSoFar(soFar, 'passage'); if (text.length > sent) { onText(text.slice(sent)); sent = text.length; } });
+      const onReply = onText && ((soFar: string, lead: () => void) => { lead(); const text = proseSoFar(soFar, 'passage'); if (text.length > sent) { onText(text.slice(sent)); sent = text.length; } return true; });
       const reply = await ask('write', config.worldModel, again ? WRITE + AGAIN : WRITE, again ? { ...input, ...again } : input, Passage, again ? 0.6 : 0.85, signal, onReply);
       return plainProse(reply?.passage ?? '').trim();
     },

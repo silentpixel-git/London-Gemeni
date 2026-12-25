@@ -1,4 +1,5 @@
-// POST /api/turn for a World Story (ADR-0006; contract: TURN.md). propose → accept → judge → write → check → append.
+// POST /api/turn for a World Story (ADR-0006; contract: TURN.md). decide → accept → tell, in one reply → check → append.
+// When the passage cannot come with the decision, judge and write come between.
 // The passage is shown a paragraph at a time as it is written; the AI's check of it runs while the player reads.
 // A turn is appended whole once it is settled, so it is recorded entire or not at all: a request that dies leaves the
 // log as it was, and there is no open turn to close.
@@ -6,8 +7,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FeedItem, PlayerView, TurnRequest } from '../packages/schema/index.js';
 import {
-  accept, belongs, checkInput, cutLeaks, dueScene, faults, fold, happen, nextHint, noted, play, proposeInput, settleFacts, soundFacts, worldCues, worldFeed, worldView, writeInput,
-  WorldStory, type Problem, type Scene, type Settled, type World, type WorldEvent, type WorldTurned,
+  accept, belongs, checkInput, cutLeaks, dueScene, faults, fold, happen, nextHint, noted, play, tellInput, settleFacts, soundFacts, worldCues, worldFeed, worldView, writeInput,
+  WorldStory, type Problem, type Proposal, type Scene, type Settled, type World, type WorldEvent, type WorldTurned, type WriteInput,
 } from '../packages/world/index.js';
 import { ParagraphStream, paragraphed } from '../packages/ai/gate.js';
 import { isQuestion } from '../packages/ai/selection.js';
@@ -117,75 +118,99 @@ export async function playTurn(story: WorldStory, w: World, line: string | null,
 
   // What happens.
   const asked = { line, asks: line !== null && isQuestion(line), press: line === null || w.quiet >= story.quietTurns, due: dueScene(story, w, w.turn + 1), lot: { occupationBegins: draw([...'ABCDFGHLMNOPRSTUVW']), tellingSignIn: draw(SIGNS) } };
-  const first = await timed('propose', ai.propose(proposeInput(story, w, asked, []), signal));
-  if (!first) return null;
-  let { did, refused } = accept(story, w, asked, first);
-  const all = [...refused];
-  if (refused.length) {
-    const second = await timed('propose', ai.propose(proposeInput(story, w, asked, refused), signal));
-    if (second) { ({ did, refused } = accept(story, w, asked, second)); all.push(...refused); }
-  }
 
-  // Whether an answer is right. One that is none commits nothing: the player is asked for it plainly.
-  const verdicts: WorldTurned['verdicts'] = [];
-  const must: string[] = [];
-  const truths = story.truths.flatMap(t => { const a = did.answers.find(x => x.truth === t.id); return a ? [{ ...t, said: a.said }] : []; });
-  const rulings = truths.length ? await timed('judge', Promise.all(truths.map(t => ai.judge({
-    text: t.said, recentTexts: w.told.flatMap(x => (x.line ? [x.line] : [])).slice(-RECENT_LINES), subject: w.people[t.person].name, answer: t.answer, question: t.question,
-  }, signal)))) : [];
-  truths.forEach((t, i) => {
-    if (rulings[i] === 'right' || rulings[i] === 'wrong') {
-      verdicts.push({ truth: t.id, right: rulings[i] === 'right' });
-      must.push(...(rulings[i] === 'right' ? t.right : t.wrong));
-    } else must.push(`Nobody takes this for an answer yet. The question is put plainly: ${t.question}`);
-  });
+  // Set once a decision is in, and again if it is asked for twice or an answer in it is judged.
+  let raw: Proposal | undefined, did!: Proposal, now!: World, scenes: Scene[] = [], given!: WriteInput, settled!: Settled;
+  const all: string[] = [];
+  /** What follows of itself from what was decided, and what a passage of it is written from. */
+  const settle = (verdicts: WorldTurned['verdicts'], must: string[], unruled: string[]) => {
+    now = happen(story, w, { did, verdicts });
+    scenes = [];
+    for (let after = now; scenes.length < MAX_SCENES;) {
+      const next = dueScene(story, after, after.turn);
+      if (!next || (next.private && Object.values(after.people).some(p => p.place === after.place && !belongs(story, after, p.id)))) break;
+      // Nobody new to read: put off, but not for ever.
+      if (next.reads && (next !== asked.due || (!did.newPeople.length && w.quiet < story.quietTurns))) break;
+      // An answer nobody could rule on is not shut out by the same turn.
+      if (next.closes?.some(c => unruled.includes(c))) break;
+      scenes.push(next);
+      after = play(after, next, after.turn);
+    }
+    given = writeInput(story, w, now, line, did, [...must, ...scenes.flatMap(s => s.must ?? [])], scenes);
+    settled = { kind: 'WorldTurned', did, verdicts, scenes: scenes.map(s => s.id) };
+  };
 
-  // What follows of itself.
-  const now = happen(story, w, { did, verdicts });
-  const scenes: Scene[] = [];
-  for (let after = now; scenes.length < MAX_SCENES;) {
-    const next = dueScene(story, after, after.turn);
-    if (!next || (next.private && Object.values(after.people).some(p => p.place === after.place && !belongs(story, after, p.id)))) break;
-    // Nobody new to read: put off, but not for ever.
-    if (next.reads && (next !== asked.due || (!did.newPeople.length && w.quiet < story.quietTurns))) break;
-    // An answer nobody could rule on is not shut out by the same turn.
-    if (next.closes?.some(c => truths.some((t, i) => t.id === c && rulings[i] === null))) break;
-    scenes.push(next);
-    after = play(after, next, after.turn);
-  }
-  must.push(...scenes.flatMap(s => s.must ?? []));
-
-  // The passage, shown a paragraph at a time. One waits for the next while code finds fault with what has come so far;
+  // The passage is shown a paragraph at a time. One waits for the next while code finds fault with what has come so far;
   // for that, a word that gives any truth away is a fault whoever it is said of, since what follows may yet say who is meant.
-  const given = writeInput(story, w, now, line, did, must, scenes);
-  const after = given.readStraightAfter ?? '', about = did.about.map(a => a.id), anyone = story.truths.map(t => t.person);
-  const settled: Settled = { kind: 'WorldTurned', did, verdicts, scenes: scenes.map(s => s.id) };
-  let shown = '', written = '';
+  const anyone = story.truths.map(t => t.person);
+  const wrong = (passage: string, about: string[]) => faults(story, now, passage, line, given.readStraightAfter ?? '', about);
+  /** Whoever decides knows more than may be told. A passage that says what the decision itself would be refused for, or tells a sign it does not list, says too much. */
+  const overtold = (passage: string): Problem[] => {
+    const as = accept(story, w, asked, { ...raw!, outcome: passage });
+    const signs = as.did.signs.filter(s => !did.signs.includes(s));
+    return [...as.refused, ...(signs.length ? ['It tells of something the player has not noticed.'] : [])].map(why => ({ kind: 'leak', quote: '', why }));
+  };
+  let shown = '', written = '', together = false;
   const give = (upTo: string) => { if (upTo.length > shown.length) { show(settled, upTo.slice(shown.length)); shown = upTo; } };
-  const paragraphs = new ParagraphStream();
-  const draft = paragraphed(await timed('write', ai.write(given, signal, undefined, delta => {
+  let paragraphs = new ParagraphStream();
+  const onText = (delta: string) => {
     written += paragraphs.push(delta);
     const whole = written.slice(0, Math.max(0, written.lastIndexOf('\n\n')));
-    if (whole.length > shown.length && !faults(story, now, whole, line, after, anyone).length) give(whole);
-  })));
+    if (whole.length > shown.length && !wrong(whole, anyone).length && !(together && overtold(whole).length)) give(whole);
+  };
 
-  const caught: Problem[] = draft ? faults(story, now, draft, line, after, about) : shown ? [{ kind: 'unfinished', quote: shown.slice(-60), why: 'It breaks off there.' }] : [];
-  let passage = draft || shown;
-  // Written again only while nothing has been read, or when what has been read breaks off.
-  if (caught.length && (!shown || !draft)) {
+  // What happens, and the passage with it when nothing stands in the way: a refusal, an answer to be judged, a scene that was not foreseen.
+  const decided = (turn: Proposal) => {
+    const { did: fit, refused } = accept(story, w, asked, turn);
+    raw = turn; did = fit; all.push(...refused); why = refused;
+    settle([], [], []);
+    return together = !refused.length && !did.answers.length && scenes.length === (asked.due ? 1 : 0) && scenes[0] === asked.due;
+  };
+  let why: string[] = [];
+  let draft = paragraphed(await timed('tell', ai.tell(tellInput(story, w, asked, []), signal, decided, onText)));
+  if (!raw) return null;
+  if (why.length) draft = paragraphed(await timed('tell', ai.tell(tellInput(story, w, asked, why), signal, decided, onText)));
+
+  const over = together && draft ? overtold(draft) : [];
+  if (!shown && (!draft || over.length)) {
+    together = false;
+    written = '';
+    paragraphs = new ParagraphStream();
+    // Whether an answer is right. One that is none commits nothing: the player is asked for it plainly.
+    const verdicts: WorldTurned['verdicts'] = [], must: string[] = [];
+    const truths = story.truths.flatMap(t => { const a = did.answers.find(x => x.truth === t.id); return a ? [{ ...t, said: a.said }] : []; });
+    const rulings = truths.length ? await timed('judge', Promise.all(truths.map(t => ai.judge({
+      text: t.said, recentTexts: w.told.flatMap(x => (x.line ? [x.line] : [])).slice(-RECENT_LINES), subject: w.people[t.person].name, answer: t.answer, question: t.question,
+    }, signal)))) : [];
+    truths.forEach((t, i) => {
+      if (rulings[i] === 'right' || rulings[i] === 'wrong') {
+        verdicts.push({ truth: t.id, right: rulings[i] === 'right' });
+        must.push(...(rulings[i] === 'right' ? t.right : t.wrong));
+      } else must.push(`Nobody takes this for an answer yet. The question is put plainly: ${t.question}`);
+    });
+    settle(verdicts, must, truths.filter((_, i) => rulings[i] === null).map(t => t.id));
+    draft = paragraphed(await timed('write', ai.write(given, signal, undefined, onText)));
+  }
+
+  const about = did.about.map(a => a.id), beyond = together && over.length > 0;
+  const caught: Problem[] = draft ? [...wrong(draft, about), ...over] : shown ? [{ kind: 'unfinished', quote: shown.slice(-60), why: 'It breaks off there.' }] : [];
+  // One that says too much is never read, whole or in part, beyond what has been shown.
+  let passage = beyond ? shown : draft || shown;
+  // Written again only while nothing has been read, or when what has been read cannot go on.
+  if ((draft && wrong(draft, about).length && !shown) || (shown && (!draft || beyond))) {
     const mended = paragraphed(await timed('write', ai.write(given, signal, { draft: passage, problems: caught })));
-    if (mended && (!draft || faults(story, now, mended, line, after, about).length <= caught.length)) passage = mended;
+    if (mended && (!draft || beyond || wrong(mended, about).length <= caught.length)) passage = mended;
     passage = cutLeaks(story, now, passage, line, about);
   } else if (caught.some(p => p.kind === 'leak')) {
     passage = [shown, cutLeaks(story, now, draft.slice(shown.length).trim(), line, anyone)].filter(Boolean).join('\n\n');
   }
   if (!passage && !scenes.some(s => s.lines?.length)) return null;
-  // A passage that broke off and was written again replaces what was shown, with the turn's feed.
+  // A passage that was written again replaces what was shown, with the turn's feed.
   if (passage.startsWith(shown)) give(passage);
 
   // An editor's eye on it while the player reads. What it finds stays as it was read, and whoever goes on from the passage is told (state.ts).
   const reading = passage ? await timed('check', ai.check(checkInput(story, now, given, passage), signal)) : null;
-  const found = reading?.problems ?? [], left = [...(passage ? faults(story, now, passage, line, after, about) : []), ...found];
+  const found = reading?.problems ?? [], left = [...(passage ? wrong(passage, about) : []), ...found];
   if (all.length || caught.length || left.length) console.info('api/turn world:', JSON.stringify({ refused: all, caught, left }));
   return { ...settled, text: line, passage, learned: settleFacts(story, now, soundFacts(reading?.learned ?? [], found), line), notes: { refused: all, caught: [...caught, ...found], left, ms } };
 }

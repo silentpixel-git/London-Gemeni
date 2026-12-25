@@ -9,11 +9,11 @@
  */
 import { join } from 'node:path';
 import {
-  accept, checkInput, cutLeaks, dueScene, faults, fold, happen, initialWorld, nextHint, proposeInput, settleFacts, validateWorld, worldFeed, worldView, worn, writeInput, WorldEvent, Proposal,
+  accept, checkInput, cutLeaks, dueScene, faults, fold, happen, initialWorld, nextHint, tellInput, settleFacts, validateWorld, worldFeed, worldView, worn, writeInput, WorldEvent, Proposal,
   type Asked, type Fact, type Reading, type WorldTurned,
 } from '../packages/world/index.js';
 import { isQuestion } from '../packages/ai/selection.js';
-import { soonest, type WorldAi } from '../packages/ai/world.js';
+import { soonest, worldGemini, type WorldAi } from '../packages/ai/world.js';
 import type { Judgement } from '../packages/ai/types.js';
 import { memoryStore, type InvestigationStore } from '../server/investigationStore.js';
 import { handleTurn } from '../server/turn.js';
@@ -146,7 +146,7 @@ const line = (text: string): Asked => ({ line: text, press: false });
     T({ newPeople: [nurse] }, { learned: [{ subject: 'nurse', text: 'She has a kitten in the basket.' }], text: 'who is that', passage: 'A woman stood by the weighing machine.' }),
     T({ passed: [{ thing: 'hand_lamp', to: 'player' }], moved: [{ id: 'nurse', place: 'platform', where: 'on the bench' }] }, { text: 'borrow the lamp', learned: [{ subject: 'tolley', text: 'Mr Tolley has a bad knee.' }] }),
   ]);
-  const p = proposeInput(story, w, line('look at her'), []), before = JSON.stringify(p);
+  const p = tellInput(story, w, line('look at her'), []), before = JSON.stringify(p);
   check('whoever play brought in is there next turn, where they last were', p.people.some(x => x.id === 'nurse' && x.where === 'on the bench' && x.truth === nurse.truth));
   check('what was learned is established', p.established.map(f => f.text).join().includes('kitten') && p.established.map(f => f.text).join().includes('bad knee'));
   check('what was read is in front of the writer', p.recent.some(r => r.text.includes('weighing machine')) && writeInput(story, w, w, 'x', P({}), [], []).recent.length === 3);
@@ -200,8 +200,8 @@ const line = (text: string): Asked => ({ line: text, press: false });
   check('and a person put in somebody\'s hands', bad(s => { s.scenes[1].puts[1].at = 'tolley'; }).includes('sack_boy'));
   const Y = (events: WorldTurned[]) => fold(st, events), go = (p: Partial<Proposal>, asked: Asked, at: ReturnType<typeof Y>) => accept(st, at, asked, P(p));
   const w0 = initialWorld(st), show = st.scenes[0];
-  check('someone hidden is nowhere yet', !proposeInput(st, w0, line('x'), []).people.some(p => p.id === 'birdcage_man') && !worldView(st, []).objects.some(o => o.id === 'birdcage_man'));
-  const later = (text: string) => (proposeInput(st, w0, line(text), []) as { mayYetTurnUp?: string[] }).mayYetTurnUp;
+  check('someone hidden is nowhere yet', !tellInput(st, w0, line('x'), []).people.some(p => p.id === 'birdcage_man') && !worldView(st, []).objects.some(o => o.id === 'birdcage_man'));
+  const later = (text: string) => (tellInput(st, w0, line(text), []) as { mayYetTurnUp?: string[] }).mayYetTurnUp;
   check('looked for by name, they may yet turn up, and only the player\'s word is given away', JSON.stringify(later('is there a boy about?')) === '["boy"]' && !later('look about'), later('is there a boy about?'));
   check('"man" alone is anybody, and a mantel is nobody', !later('who is that man down there?') && !later('take it from the mantel') && JSON.stringify(later('is there a man with a birdcage?')) === '["man with the birdcage"]', later('is there a man with a birdcage?'));
   const sought = writeInput(st, w0, w0, 'is there a boy about?', P({}), [], []);
@@ -211,7 +211,7 @@ const line = (text: string): Asked => ({ line: text, press: false });
   const nobody = go({}, { line: 'x', press: false, due: show }, w0);
   check('a scene that reads someone aloud must have someone', nobody.refused.length === 1, nobody.refused);
   const read = go({ newPeople: [nurse], outcome: 'Mr Tolley says she is a midwife going home from a long confinement.', told: 'nurse' }, { line: 'x', press: false, due: show }, w0);
-  check('and may say what they are at once', read.refused.length === 0 && read.did.outcome.includes('midwife') && !('comesAtTheEndOfThisTurn' in proposeInput(st, w0, { line: 'x', press: false, due: show }, [])), read);
+  check('and may say what they are at once', read.refused.length === 0 && read.did.outcome.includes('midwife') && !('comesAtTheEndOfThisTurn' in tellInput(st, w0, { line: 'x', press: false, due: show }, [])), read);
   const one = T(read.did, { scenes: ['show'] }), after1 = Y([one]);
   check('they are read from then on', after1.people.nurse.read === 'told');
   check('a scene puts a thing down', after1.things.hand_lamp.at === 'office');
@@ -252,9 +252,9 @@ const line = (text: string): Asked => ({ line: text, press: false });
   check('two verdicts in a turn both hold', Object.keys(Y([one, two, answered(2)]).flags).filter(f => /_(settled|right)$/.test(f)).sort().join() === 'birdcage_right,birdcage_settled,sack_settled');
   const run = [one, two, T({ minutes: 20 }, { scenes: ['late'] }), answered(1), T({}, { scenes: ['stopped'] })], shut = Y(run);
   check('a closed question is not open, not settled and not in the diary', !shut.flags.sack_settled && go({ answers: gave('sack') }, line('a poacher'), shut).did.answers.length === 0 && !worldView(st, run).diary.clues.some(c => c.name === 'The Boy'));
-  check('and its answer is still kept', go({ outcome: 'The boy with the sack was a poacher, says Tolley.' }, line('what was the boy?'), shut).refused.length === 1 && proposeInput(st, shut, line('x'), []).people.some(p => p.id === 'sack_boy' && 'neverTold' in p) && !/poach/.test(JSON.stringify(proposeInput(st, shut, line('x'), []))));
+  check('and its answer is still kept', go({ outcome: 'The boy with the sack was a poacher, says Tolley.' }, line('what was the boy?'), shut).refused.length === 1 && tellInput(st, shut, line('x'), []).people.some(p => p.id === 'sack_boy' && 'neverTold' in p) && !/poach/.test(JSON.stringify(tellInput(st, shut, line('x'), []))));
   check('"any" is enough for the next scene', dueScene(st, shut, shut.turn) === undefined && dueScene(st, shut, shut.turn + 1)?.id === 'train');
-  const old = (n: number) => JSON.stringify(proposeInput(st, Y([one, two, ...Array.from({ length: n }, () => T({}))]), line('x'), []).established).includes('He pointed out two of them.');
+  const old = (n: number) => JSON.stringify(tellInput(st, Y([one, two, ...Array.from({ length: n }, () => T({}))]), line('x'), []).established).includes('He pointed out two of them.');
   check('what a set scene said is remembered when its passage is no longer recent', !old(0) && !old(5) && old(6) && old(20));
   const end = worldView(st, [...run, T({}, { scenes: ['train'] })]);
   check('a scene may say what someone is now called', end.persons.some(p => p.name === 'Mr Ames') && !!end.ended, end.persons);
@@ -272,16 +272,25 @@ const line = (text: string): Asked => ({ line: text, press: false });
 interface Script { propose: Array<Partial<Proposal> | null>; write?: string[]; stream?: boolean; breaks?: boolean; check?: Array<Partial<Reading>>; judge?: Judgement | null }
 type Line = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let script: Script = { propose: [] };
-const calls = { propose: 0, write: 0, check: 0, judge: 0, refused: [] as string[][], mended: 0, must: [] as string[], shownAtCheck: '', recent: [] as Line[] };
+const calls = { propose: 0, together: 0, write: 0, check: 0, judge: 0, refused: [] as string[][], mended: 0, must: [] as string[], shownAtCheck: '', recent: [] as Line[] };
 const PLAIN = ['Mr Tolley scratched his chin. "Could be," he said.', 'The stove ticked as it cooled.', '"I had an aunt with a parrot," said Mr Tolley.', 'I wiped the glass with my cuff.', 'He offered me half of a pork pie.', 'Someone laughed out there, once.'];
 let plain = 0;
+async function passage(first: boolean, onText?: (delta: string) => void): Promise<string> {
+  const text = script.write?.shift() ?? PLAIN[plain++ % PLAIN.length];
+  if (script.stream && onText) for (let i = 0; i < text.length; i += 7) { onText(text.slice(i, i + 7)); await new Promise(r => setTimeout(r)); }
+  return script.breaks && first ? '' : text;
+}
 const ai: WorldAi = {
-  async propose(input) { calls.propose++; calls.refused.push(input.yourLastTryWasRefused ?? []); const p = script.propose.shift(); return p === null ? null : P(p ?? {}); },
+  async tell(input, _signal, decided, onText) {
+    calls.propose++; calls.refused.push(input.yourLastTryWasRefused ?? []);
+    const p = script.propose.shift();
+    if (p === null || !decided(P(p ?? {}))) return '';
+    calls.together++; calls.recent = input.recent;
+    return passage(true, onText);
+  },
   async write(input, _signal, again, onText) {
     calls.write++; if (again) calls.mended++; calls.must = input.must ?? []; calls.recent = input.recent;
-    const text = script.write?.shift() ?? PLAIN[plain++ % PLAIN.length];
-    if (script.stream && onText) for (let i = 0; i < text.length; i += 7) { onText(text.slice(i, i + 7)); await new Promise(r => setTimeout(r)); }
-    return script.breaks && !again ? '' : text;
+    return passage(!again && !calls.together, onText);
   },
   async check() { calls.check++; await new Promise(r => setTimeout(r, 20)); calls.shownAtCheck = streamed; return { problems: [], learned: [], ...script.check?.shift() }; },
   async judge() { calls.judge++; return script.judge ?? null; },
@@ -289,7 +298,7 @@ const ai: WorldAi = {
 /** What has reached the client of the turn in hand. */
 let streamed = '';
 async function post(store: InvestigationStore, body: object, s: Script = { propose: [] }) {
-  script = s; Object.assign(calls, { propose: 0, write: 0, check: 0, judge: 0, refused: [], mended: 0, must: [], shownAtCheck: '' }); streamed = '';
+  script = s; Object.assign(calls, { propose: 0, together: 0, write: 0, check: 0, judge: 0, refused: [], mended: 0, must: [], shownAtCheck: '' }); streamed = '';
   const res = await handleTurn(new Request('http://localhost/api/turn', { method: 'POST', body: JSON.stringify(body) }), {
     store, loadStory: () => null, world: { load, ai }, ai: { select: async () => { throw new Error('the older engine was asked'); }, narrate: () => { throw new Error('the older engine was asked'); } },
   });
@@ -377,6 +386,42 @@ async function post(store: InvestigationStore, body: object, s: Script = { propo
 {
   const silent = worldFeed(story, [{ kind: 'WorldStarted', story: 'night_halt' }, T({}, { passage: '', scenes: ['signal'] })]);
   check('a passage cut to nothing leaves no empty paragraph', silent.every(f => !('text' in f) || f.text !== ''), silent);
+}
+
+// ── The decision and the passage in one reply ────────────────────────────────
+{
+  const quiet = console.info; console.info = () => {};
+  const store = memoryStore(), id = (await post(store, { start: { storyId: 'night_halt', name: 'one reply' } })).turn!.investigationId as string;
+  const say = (text: string, s: Script) => post(store, { investigationId: id, text }, s);
+  const sent = (r: { lines: Line[] }) => r.lines.filter(l => l.kind === 'text').map(l => l.delta).join('');
+  const bring: Partial<Proposal> = { newPeople: [nurse], about: [{ phrase: 'a woman', id: 'nurse' }], outcome: 'A woman stands by the weighing machine.' };
+  const plainly = await say('look about', { propose: [bring], stream: true, write: ['The hatch stuck, and then gave.\n\nA woman stood by the weighing machine.'] });
+  check('a plain turn takes one call before it is read', calls.propose === 1 && calls.together === 1 && calls.write === 0 && sent(plainly) === plainly.done!.narrated.text);
+  const about = [{ phrase: 'her', id: 'nurse' }], outcome = 'She shifts her basket.';
+  const spilt = await say('watch her', { propose: [{ about, outcome }], stream: true, write: ['She was a midwife going home from a long confinement.\n\nShe shifted her basket.', 'She shifted her basket to the other arm.'] });
+  check('what only the decision knew is not shown, and the passage is written by one who does not know it', !/midwife/.test(JSON.stringify(spilt.lines)) && calls.write === 1 && calls.mended === 0 && sent(spilt) === 'She shifted her basket to the other arm.', spilt.lines);
+  const later = await say('go on watching', { propose: [{ about, outcome }], stream: true, write: ['The rain came on harder.\n\nShe was a midwife going home from a long confinement.\n\nShe sniffed.', 'The rain came on harder.\n\nShe looked up at it, and sniffed.'] });
+  check('nor when it comes after something harmless', !/midwife/.test(JSON.stringify(later.lines)) && later.done!.narrated.text.endsWith('and sniffed.') && sent(later) === later.done!.narrated.text, later.lines);
+  const sign = await say('look at the man', { propose: [{ about: [{ phrase: 'the man', id: 'birdcage_man' }], outcome: 'He looks at his knees.', happens: 'The hatch rattles.' }], write: [story.truths[0].signs.find(g => !g.needs)!.text, 'He was looking at his own knees.'] });
+  check('a sign the decision does not list is not told', sign.done!.narrated.text === 'He was looking at his own knees.' && calls.write === 1, [sign.lines, calls]);
+  const cut = await say('and now', { propose: [{ happens: 'He coughs.' }], stream: true, breaks: true, write: ['He', 'He coughed twice into his glove.'] });
+  check('one that breaks off before it is read is written apart', calls.write === 1 && calls.mended === 0 && cut.done!.narrated.text === 'He coughed twice into his glove.', cut.lines);
+  await say('He is a parson', { propose: [{ about: [{ phrase: 'he', id: 'birdcage_man' }], answers: gave('birdcage'), happens: 'The hatch rattles.' }], judge: 'wrong' });
+  check('an answer is judged before a word is written', calls.together === 0 && calls.judge === 1 && calls.write === 1);
+  console.info = quiet;
+
+  // The reply as it comes off the wire, a few letters at a time.
+  const reply = JSON.stringify({ outcome: 'He says "the passage": it is shut.', about: [], minutes: 2, passage: '"Shut," he said.\n\nIt was.' });
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(new ReadableStream({ start(c) { for (let i = 0; i < reply.length; i += 9) c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: reply.slice(i, i + 9) }] } }] })}\r\n\r\n`)); c.close(); } }), { headers: { 'content-type': 'text/event-stream' } });
+  const live = worldGemini({ selectModel: 'x', narrateModel: 'x', judgeModel: 'x', worldModel: 'x' }, 'none'), order: string[] = [];
+  const w0 = initialWorld(story), input = tellInput(story, w0, line('x'), []);
+  const whole = await live.tell(input, AbortSignal.timeout(5_000), d => { order.push(`${d.outcome} ${d.minutes} ${d.moved.length}`); return true; }, t => order.push(t));
+  check('the decision is read before the first word of the passage', order[0] === 'He says "the passage": it is shut. 2 0' && order.slice(1).join('') === whole && whole === '"Shut," he said.\n\nIt was.', [order, whole]);
+  let words = 0;
+  const stopped = await live.tell(input, AbortSignal.timeout(5_000), () => false, () => { words++; });
+  check('and a decision that will not do stops the reply there', stopped === '' && words === 0);
+  globalThis.fetch = real;
 }
 
 // ── A model that stalls ──────────────────────────────────────────────────────
