@@ -311,6 +311,52 @@ try {
   }
   const ticksAfter = (await store.load(id))!.events.filter(e => e.payload.kind === 'TickResolved').length;
   check('two idle minutes with no input send one Tick', ticksAfter === ticksBefore + 1, `${ticksBefore} → ${ticksAfter}`);
+
+  const THOUGHT = 'Three dark nights, and nobody on the mainland thought to ask why.';
+  // The reveal, with motion on: every frame of the opening, whose prose has a thought after it.
+  const c = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'no-preference' });
+  await wire(c);
+  const pageC = await c.newPage();
+  await pageC.goto(ORIGIN);
+  // Evaluated as strings: tsx wraps a named function in a helper the page does not have.
+  await pageC.evaluate(`{
+    window.seen = [];
+    const look = () => {
+      const feed = document.querySelector('[data-feed]');
+      if (feed) seen.push([feed.innerText, feed.querySelectorAll('span[style*="opacity"]').length]);
+      requestAnimationFrame(look);
+    };
+    look();
+  }`);
+  await pageC.getByRole('button', { name: 'Start new game' }).click();
+  await pageC.getByText('The relief boat leaves you').first().waitFor({ timeout: 15000 });
+  await shot(pageC, '8-revealing');
+  await pageC.getByText(THOUGHT).first().waitFor({ timeout: 15000 });
+  await settle(pageC);
+  const frames = (await pageC.evaluate('seen')) as Array<[string, number]>;
+  const proseIn = (t: string) => /The relief boat[^]*?(?=\n|$)/.exec(t)?.[0].trim() ?? '';
+  const opening = proseIn(frames.at(-1)![0]);
+  const steps = [...new Set(frames.map(([t]) => proseIn(t)))].filter(Boolean);
+  check('prose with a thought after it comes in word by word, each word fading',
+    steps.length > 8 && steps.every(x => opening.startsWith(x)) && frames.some(([, fading]) => fading > 0), JSON.stringify(steps));
+  check('…the thought waits for its last word', frames.at(-1)![0].includes(THOUGHT) && frames.every(([t]) => !t.includes(THOUGHT) || proseIn(t) === opening), frames.at(-1)![0]);
+  check('…and nothing is left half faded', frames.at(-1)![1] === 0);
+
+  await pageC.locator('form input[type="text"]').fill('kitchen');
+  await pageC.locator('form input[type="text"]').press('Enter');
+  await pageC.locator('[data-feed] span[style*="opacity"]').first().waitFor();
+  const skipped = await pageC.evaluate(`(async () => {
+    const feed = document.querySelector('[data-feed]');
+    const before = feed.innerText.length;
+    feed.querySelector('span[style*="opacity"]').click();
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return { before, after: feed.innerText.length, fading: feed.querySelectorAll('span[style*="opacity"]').length };
+  })()`) as { before: number; after: number; fading: number };
+  await settle(pageC);
+  check('a click brings out the rest at once', skipped.fading === 0 && skipped.after > skipped.before && skipped.after === (await feedText(pageC)).length, JSON.stringify(skipped));
+  await pageC.reload();
+  await pageC.getByText(THOUGHT).first().waitFor({ timeout: 15000 });
+  check('a loaded feed is there whole, not revealed again', await pageC.locator('[data-feed] span[style*="opacity"]').count() === 0);
 } finally {
   await browser.close();
   stop();
