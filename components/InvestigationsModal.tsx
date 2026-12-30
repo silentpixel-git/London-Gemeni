@@ -132,7 +132,7 @@ export const InvestigationsModal: React.FC<InvestigationsModalProps> = ({
 
                         {isConfirming ? (
                           <div className="flex items-center gap-2 shrink-0 lb-in-fade-fast">
-                            <span className="text-xs text-lb-muted">Delete?</span>
+                            <span className="text-xs text-lb-muted">Delete, with its notes?</span>
                             <button
                               onClick={() => { onDelete(inv.id); setConfirmingDelete(null); }}
                               disabled={isBusy}

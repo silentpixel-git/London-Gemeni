@@ -25,9 +25,10 @@ import { CommandInput } from './components/CommandInput';
 import { AuthModal } from './components/AuthModal';
 import { EditProfileModal } from './components/EditProfileModal';
 import { InvestigationsModal } from './components/InvestigationsModal';
-import { DiaryModal, diaryTabTotals, type DiaryTab } from './components/DiaryModal';
+import { DiaryModal, diaryTabTotals, type DiaryTab, type FilledTab } from './components/DiaryModal';
 import { DiaryToast } from './components/DiaryToast';
 import { useInvestigation, type Entry } from './hooks/useInvestigation';
+import { useNotes } from './hooks/useNotes';
 import { useShownView } from './hooks/gameState/useShownView';
 import { audioManager } from './services/AudioManager';
 import { useEntrance, type Leave } from './hooks/gameState/useEntrance';
@@ -35,7 +36,7 @@ import { useAppearance } from './hooks/gameState/useAppearance';
 import { formatClock, suggestionsFor } from './services/viewFormat';
 import { useAudio } from './hooks/useAudio';
 
-const sumTotals = (t: Record<DiaryTab, number>) => t.evidence + t.persons + t.documents;
+const sumTotals = (t: Record<FilledTab, number>) => t.evidence + t.persons + t.documents;
 
 // ── Inner app (has access to Supabase context) ──────────────────────────────
 
@@ -78,6 +79,7 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const inv = useInvestigation({ entry, userId: isAuthReady ? user?.id ?? null : null });
+  const notes = useNotes(inv.investigationId);
   // A new game's first words wait for the cover to lift, or they would fade in unseen behind it.
   const isHeld = isCovered && typeof entry === 'object' && 'start' in entry;
   const view = isHeld ? null : inv.view;
@@ -108,13 +110,13 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
 
   // ── Diary: unread badge, new-tab dots, and a toast when play records something ──
   const totals = shown ? diaryTabTotals(shown.diary) : null;
-  const [diarySeen, setDiarySeen] = useState<Record<DiaryTab, number> | null>(null);
+  const [diarySeen, setDiarySeen] = useState<Record<FilledTab, number> | null>(null);
   const [diaryNewTabs, setDiaryNewTabs] = useState<Set<DiaryTab>>(new Set());
   const [isDiaryToastShown, setIsDiaryToastShown] = useState(false);
   const diaryUnreadCount = totals ? Math.max(0, sumTotals(totals) - (diarySeen ? sumTotals(diarySeen) : 0)) : 0;
   const openDiary = () => {
     if (totals) {
-      setDiaryNewTabs(new Set((Object.keys(totals) as DiaryTab[]).filter(t => totals[t] > (diarySeen?.[t] ?? 0))));
+      setDiaryNewTabs(new Set((Object.keys(totals) as FilledTab[]).filter(t => totals[t] > (diarySeen?.[t] ?? 0))));
       setDiarySeen(totals);
     }
     setIsDiaryToastShown(false);
@@ -340,6 +342,7 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
         onClose={closeDiary}
         view={shown}
         newTabs={diaryNewTabs}
+        notes={notes}
       />
       <AuthModal
         isOpen={isAuthModalOpen}
