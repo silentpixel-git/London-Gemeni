@@ -1,7 +1,7 @@
 // Client side of POST /api/turn (contract: server/TURN.md). Sends one request
 // with the player's Supabase JWT and hands each NDJSON line over as it arrives.
 // Types only from packages/schema: the browser never loads the engine or a Story.
-import type { FeedItem, Observation, PlayerView, TurnRequest } from '../packages/schema/index.js';
+import type { FeedItem, LeftPath, Observation, PlayerView, TurnRequest } from '../packages/schema/index.js';
 import { supabase } from '../supabase';
 
 export type TurnBody = TurnRequest;
@@ -10,7 +10,7 @@ export type TurnLine =
   | { kind: 'turn'; investigationId: string; cues: string[]; diary: boolean }
   | { kind: 'text'; delta: string }
   | { kind: 'done'; narrated: { text: string; beats: string[] }; observations: Observation[]; view: PlayerView; feed: FeedItem[] }
-  | { kind: 'resume'; investigationId: string; name: string; feed: FeedItem[]; view: PlayerView; busy: boolean }
+  | { kind: 'resume'; investigationId: string; name: string; feed: FeedItem[]; view: PlayerView; busy: boolean; left: LeftPath[] }
   | { kind: 'error'; message: string };
 
 /** A refusal before the stream started: 401, 404, 409 (a turn still being narrated), 5xx. */

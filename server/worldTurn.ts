@@ -5,7 +5,7 @@
 // log as it was, and there is no open turn to close.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FeedItem, PlayerView, TurnRequest } from '../packages/schema/index.js';
+import { backs, type FeedItem, type PlayerView, type TurnRequest } from '../packages/schema/index.js';
 import {
   accept, belongs, checkInput, cutLeaks, dueScene, faults, fold, happen, nextHint, noted, play, tellInput, settleFacts, soundFacts, worldCues, worldFeed, worldView, writeInput,
   WorldStory, type Problem, type Proposal, type Scene, type Settled, type World, type WorldEvent, type WorldTurned, type WriteInput,
@@ -13,6 +13,7 @@ import {
 import { ParagraphStream, paragraphed } from '../packages/ai/gate.js';
 import { isQuestion } from '../packages/ai/selection.js';
 import type { WorldAi } from '../packages/ai/world.js';
+import { leftPaths, moveTo, NO_SUCH_MOMENT, withBacks } from './goTo.js';
 import { SeqConflict, type InvestigationStore, type StoredInvestigation } from './investigationStore.js';
 
 const NDJSON = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' };
@@ -56,9 +57,9 @@ export async function worldTurn(body: TurnRequest, story: WorldStory, inv: Store
       return turned(story, id, [], event);
     }
     const id = body.investigationId;
-    // The store types its payloads as the older engine's; a World Story's log holds only WorldEvents.
-    const prior = inv!.events.map(e => e.payload as unknown as WorldEvent);
-    if ('resume' in body) return reply([{ kind: 'resume', investigationId: id, name: inv!.name, feed: worldFeed(story, prior), view: worldView(story, prior), busy: false }]);
+    const prior = payloads(inv!.events);
+    if ('resume' in body) return resumed(story, id, inv!);
+    if ('goTo' in body) return await moveTo(deps.store, id, inv!, body.goTo) ? resumed(story, id, (await deps.store.load(id))!) : refuse(400, NO_SUCH_MOMENT);
 
     const w = fold(story, prior);
     let event: WorldEvent;
@@ -68,7 +69,7 @@ export async function worldTurn(body: TurnRequest, story: WorldStory, inv: Store
       event = { kind: 'WorldHint', hint: h.id };
     } else {
       if (w.ended) return refuse(410, 'This part of the story has ended.');
-      return await told(story, id, prior, inv!.rows.length, w, 'text' in body ? body.text : null, deps);
+      return await told(story, id, prior, inv!, w, 'text' in body ? body.text : null, deps);
     }
     await append(deps.store, id, inv!.rows.length, w.turn, event);
     return turned(story, id, prior, event);
@@ -79,8 +80,8 @@ export async function worldTurn(body: TurnRequest, story: WorldStory, inv: Store
   }
 }
 
-/** A played turn, recorded as row `seq`. The answer starts with its first words, so a turn that comes to nothing before then is still refused with a status of its own. */
-function told(story: WorldStory, id: string, prior: WorldEvent[], seq: number, w: World, line: string | null, deps: WorldDeps): Promise<Response> {
+/** A played turn. The answer starts with its first words, so a turn that comes to nothing before then is still refused with a status of its own. */
+function told(story: WorldStory, id: string, prior: WorldEvent[], inv: StoredInvestigation, w: World, line: string | null, deps: WorldDeps): Promise<Response> {
   return new Promise(answer => {
     const encoder = new TextEncoder();
     let out: ReadableStreamDefaultController<Uint8Array> | undefined, gone = false;
@@ -96,9 +97,9 @@ function told(story: WorldStory, id: string, prior: WorldEvent[], seq: number, w
       try {
         const event = await playTurn(story, w, line, deps.ai, (e, delta) => { open(e); send({ kind: 'text', delta }); });
         if (!event) return fail(503, 'The story could not go on just then, and nothing was lost. Try that again.');
-        await append(deps.store, id, seq, w.turn + 1, event);
+        await append(deps.store, id, inv.rows.length, w.turn + 1, event);
         open(event);
-        send(done(story, prior, event));
+        send(done(story, prior, event, inv.events.at(-1)!.seq));
       } catch (err) {
         if (err instanceof SeqConflict) return fail(409, 'another request got there first; try again');
         console.error('api/turn world:', err);
@@ -227,11 +228,22 @@ function opening(story: WorldStory, id: string, event: Settled | WorldEvent): ob
   return { kind: 'turn', investigationId: id, cues: worldCues(story, event), diary: noted(story, event) };
 }
 
-function done(story: WorldStory, prior: WorldEvent[], event: WorldEvent): object {
+/** `back`: the row a played turn went on from. */
+function done(story: WorldStory, prior: WorldEvent[], event: WorldEvent, back?: number): object {
   const log = [...prior, event];
   const feed: FeedItem[] = worldFeed(story, log).slice(worldFeed(story, prior).length);
   const view: PlayerView = worldView(story, log);
-  return { kind: 'done', narrated: { text: event.kind === 'WorldTurned' ? event.passage : '', beats: [] }, observations: [], view, feed };
+  return { kind: 'done', narrated: { text: event.kind === 'WorldTurned' ? event.passage : '', beats: [] }, observations: [], view, feed: back === undefined ? feed : withBacks(feed, [back]) };
+}
+
+/** The store types its payloads as the older engine's; a World Story's log holds only WorldEvents. */
+const payloads = (path: StoredInvestigation['events']) => path.map(e => e.payload as unknown as WorldEvent);
+
+/** The whole feed, the current view and the paths left behind. */
+function resumed(story: WorldStory, id: string, inv: StoredInvestigation): Response {
+  const log = payloads(inv.events);
+  return reply([{ kind: 'resume', investigationId: id, name: inv.name, feed: withBacks(worldFeed(story, log), backs(inv.events)), view: worldView(story, log), busy: false,
+    left: leftPaths(inv.left, path => fold(story, payloads(path)).clock) }]);
 }
 
 const reply = (lines: object[], status = 200) => new Response(lines.map(l => JSON.stringify(l) + '\n').join(''), { status, headers: NDJSON });

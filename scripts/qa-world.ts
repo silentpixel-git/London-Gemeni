@@ -15,7 +15,7 @@ import {
 import { isQuestion } from '../packages/ai/selection.js';
 import { soonest, worldGemini, type WorldAi } from '../packages/ai/world.js';
 import type { Judgement } from '../packages/ai/types.js';
-import { memoryStore, type InvestigationStore } from '../server/investigationStore.js';
+import { memoryStore, SeqConflict, type InvestigationStore } from '../server/investigationStore.js';
 import { handleTurn } from '../server/turn.js';
 import { fileWorldLoader } from '../server/worldTurn.js';
 import { readFileSync } from 'node:fs';
@@ -379,7 +379,7 @@ async function post(store: InvestigationStore, body: object, s: Script = { propo
   check('the ending plays a turn after the verdict, as written', ended.done!.view.ended?.name === 'Away North' && ended.done!.feed.map((f: Line) => f.kind).join() === 'player,prose,notice,prose,ending', ended.done!.feed);
   check('after it, no more turns', (await say('hello')).status === 410);
   const resumed = await post(store, { investigationId: id, resume: true });
-  check('a resume shows exactly the same feed', JSON.stringify(resumed.lines[0].feed) === JSON.stringify(worldFeed(story, (await log()).map(e => e.payload as unknown as WorldEvent))));
+  check('a resume shows exactly the same feed', JSON.stringify(resumed.lines[0].feed.map(({ back: _, ...f }: Line) => f)) === JSON.stringify(worldFeed(story, (await log()).map(e => e.payload as unknown as WorldEvent))));
   check('every row reads back from the store as it was written', (await log()).every(e => WorldEvent.safeParse(e.payload).success));
   console.info = quiet;
 }
@@ -404,6 +404,33 @@ async function post(store: InvestigationStore, body: object, s: Script = { propo
   const inv = (await store.load(id))!;
   check('a turn after going back is written after the whole log', next.status === 200 && inv.rows.map(e => e.seq).join() === [...inv.rows.keys()].join() && inv.events.map(e => e.seq).join() === [0, 1, wentBack + 1].join(), [next.status, inv.events.map(e => e.seq)]);
   check('and no AI is told of what was left', calls.given.length === 4 && !/pelican|basket/.test(calls.given.join()), calls.given.length);
+
+  // The same through the endpoint, past a verdict and past the ending.
+  const go = (to: number, from = store) => post(from, { investigationId: id, goTo: to });
+  const whole = async () => (await post(store, { investigationId: id, resume: true })).lines[0];
+  const rows = async () => (await store.load(id))!.rows.length;
+  const before = await whole();
+  const ruled = await say('He is a parson', { propose: [{ answers: gave('birdcage'), minutes: 20 }], judge: 'wrong' });
+  const over = await say('wait', { propose: [{}] });
+  check('the story has ended', !!over.done!.view.ended && (await say('hello', { propose: [] })).status === 410);
+  const after = await whole(), tip = (await store.load(id))!.events.at(-1)!.seq;
+  const back = (r: Line, text: string) => r.feed.find((f: Line) => f.kind === 'player' && f.text === text)?.back as number;
+  check('a player line says where going back to it leads, the same in its turn and in a resume', back(over.done!, 'wait') === tip - 1 && back(after, 'wait') === tip - 1 && back(after, 'He is a parson') === back(ruled.done!, 'He is a parson'));
+  const undone = await go(tip - 1);
+  check('the ending can be gone back from', undone.status === 200 && undone.lines[0].kind === 'resume' && undone.lines[0].view.ended === null && calls.propose + calls.write + calls.check === 0);
+  const gone = await go(back(after, 'He is a parson'));
+  check('and so can a verdict: the feed and the diary are those of that moment', JSON.stringify(gone.lines[0].feed) === JSON.stringify(before.feed) && JSON.stringify(gone.lines[0].view) === JSON.stringify(before.view) && before.view.diary.clues.length === 0);
+  check('what was left is listed by its clock and last line', JSON.stringify(gone.lines[0].left[0]) === JSON.stringify({ to: tip, clock: after.view.clock, line: 'wait' }), gone.lines[0].left);
+  const grown = await rows(), twice = await go(back(after, 'He is a parson'));
+  check('pressed twice, it moves once', JSON.stringify(twice.lines) === JSON.stringify(gone.lines) && (await rows()) === grown);
+  const again = await say('He was a warder', { propose: [{ answers: gave('birdcage'), happens: 'The hatch rattles.' }], judge: 'right' });
+  check('the question can be answered again', again.done!.view.diary.clues[0]?.summary === story.truths[0].diary.right, again.done!.view.diary.clues);
+  const returned = await go(tip);
+  check('returning brings back exactly what was left', JSON.stringify(returned.lines[0].feed) === JSON.stringify(after.feed) && !!returned.lines[0].view.ended && returned.lines[0].left[0].line === 'He was a warder');
+  const still = await rows(), quietErr = console.error; console.error = () => {};
+  const refused = [await go(99_999), await go(wentBack), await post(store, { investigationId: 'nobody', goTo: 0 }), await go(1, { ...store, append: async (i, r) => { throw new SeqConflict(i, r[0].seq); } })].map(r => r.status);
+  console.error = quietErr;
+  check('a moment that is not one is refused, as is a lost race, and nothing is recorded', refused.join() === '400,400,404,409' && (await rows()) === still, refused);
   console.info = quiet;
 }
 

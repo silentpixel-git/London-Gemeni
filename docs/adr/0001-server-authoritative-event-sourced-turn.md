@@ -18,3 +18,7 @@ The current engine runs in the browser, keeps a mutable snapshot (flag bag, inve
 - Any bug report is reproducible by replaying its Investigation's Events.
 - Investigation state cannot be edited directly in the database; corrections are compensating Events.
 - Cold starts and network latency are now on the critical path of every turn, so the turn endpoint must stream early.
+
+## Going back (30 December 2026)
+
+The player can return to any earlier moment. State is now the replay of the log's current Path rather than of every row: going back appends a `WentBack` row naming the row the story goes on from, and the store works out which Events count before either engine sees them. Copying the Investigation was rejected because it fills the list and splits the player's notes; deleting the later rows was rejected because it loses play and breaks the rule that the log is only added to.
