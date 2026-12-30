@@ -24,18 +24,9 @@ const NoteBox: React.FC<{
   save: (text: string) => Promise<boolean>;
 }> = ({ notes, draft, label, closes = true, save }) => {
   const id = useId();
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
   const text = notes.drafts[draft] ?? '';
-
-  const submit = async () => {
-    setSaving(true);
-    setFailed(false);
-    const saved = await save(text.trim());
-    setSaving(false);
-    if (saved) notes.setDraft(draft, null);
-    else setFailed(true);
-  };
+  const saving = notes.saves[draft] === 'saving';
+  const failed = notes.saves[draft] === 'failed';
 
   return (
     <div className="flex flex-col gap-2">
@@ -54,7 +45,7 @@ const NoteBox: React.FC<{
       <div className="flex items-center gap-4">
         <button
           type="button"
-          onClick={submit}
+          onClick={() => notes.save(draft, () => save(text.trim()))}
           disabled={saving || !text.trim()}
           className="px-3.5 py-2 bg-lb-primary text-lb-bg text-[13px] font-bold rounded-md pressable disabled:opacity-50"
         >

@@ -97,6 +97,8 @@ const SESSION = {
 /** The notes table, and what every turn request said: no note may be in one. */
 let notes: Array<Record<string, string | null>> = [];
 let notesDown = false;
+/** While set, a write to notes waits for it. */
+let notesHeld: Promise<void> | null = null;
 const turnBodies: string[] = [];
 
 let turnsServed = 0;
@@ -131,6 +133,7 @@ async function wire(context: BrowserContext, signedIn = false) {
     }
     if (url.pathname === '/rest/v1/notes') {
       const method = route.request().method(), id = url.searchParams.get('id')?.replace(/^eq\./, '');
+      if (method !== 'GET') await notesHeld;
       if (notesDown) return json(500, { message: 'down' });
       if (method === 'GET') {
         const of = url.searchParams.get('investigation_id')?.replace(/^eq\./, '');
@@ -487,6 +490,32 @@ try {
   await mine.getByRole('button', { name: 'Try again' }).click();
   await mine.getByText('She watches the lamp.').waitFor();
   check('…and can be asked for again', await box.count() === 1);
+
+  // The diary closed while a note is on its way
+  let release = () => {};
+  const hold = () => { notesHeld = new Promise(done => { release = () => { notesHeld = null; done(); }; }); };
+  const before = notes.length;
+  hold();
+  await box.fill('Slow to save.');
+  await save.click();
+  await closeBook();
+  await openBook('My notes');
+  check('closing the diary while a note is being saved: the box waits, and it cannot be saved twice', !(await box.isEditable()) && await save.isDisabled() && await box.inputValue() === 'Slow to save.');
+  release();
+  await mine.getByRole('listitem').filter({ hasText: 'Slow to save.' }).waitFor();
+  check('…and it is saved once', notes.length === before + 1 && await box.inputValue() === '' && await box.isEditable());
+  hold();
+  notesDown = true;
+  await box.fill('Lost on the way?');
+  await save.click();
+  await closeBook();
+  release();
+  await pageD.getByText('Your note was not saved. It is still in the diary.').waitFor({ timeout: 3000 }).catch(() => {});
+  check('a save that fails after the diary is closed says so', await pageD.getByText('Your note was not saved. It is still in the diary.').count() === 1);
+  notesDown = false;
+  await openBook('My notes');
+  check('…and the words and the message are there on opening it', await box.inputValue() === 'Lost on the way?' && await mine.getByText(/^Not saved/).count() === 1);
+  await box.fill('');
   await pageD.setViewportSize({ width: 390, height: 844 });
   await pageD.waitForTimeout(500);
   await shot(pageD, '10c-notes-phone');

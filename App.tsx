@@ -123,6 +123,11 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
     setIsDiaryOpen(true);
   };
   const closeDiary = useCallback(() => setIsDiaryOpen(false), []);
+  // A note that failed to save with the diary closed would otherwise go unsaid.
+  const noteFailed = Object.values(notes.saves).includes('failed');
+  useEffect(() => {
+    if (noteFailed && !isDiaryOpen) setNotification({ message: 'Your note was not saved. It is still in the diary.', type: 'error' });
+  }, [noteFailed, isDiaryOpen]);
   // Another Investigation: the diary starts over, everything in it already "seen".
   useEffect(() => {
     setDiarySeen(inv.view ? diaryTabTotals(inv.view.diary) : null);
