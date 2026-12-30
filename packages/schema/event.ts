@@ -75,3 +75,13 @@ export const LogEvent = z.object({
   payload: EventPayload,
 }).strict();
 export type LogEvent = z.infer<typeof LogEvent>;
+
+/**
+ * The player went back: the story goes on from the end of the row `to`. Not an EventPayload, since no engine meets
+ * one: whoever loads a log reads it as the path it is on (path.ts).
+ */
+export const WentBack = z.object({ kind: z.literal('WentBack'), to: z.number().int().min(0) }).strict();
+export type WentBack = z.infer<typeof WentBack>;
+
+/** One row of a log as it is stored, going back included. */
+export interface LogRow { seq: number; turn: number; payload: EventPayload | WentBack }

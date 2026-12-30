@@ -8,7 +8,7 @@
  * Run: npx tsx scripts/qa-core.ts     Exit 1 on any FAIL.
  */
 import { join } from 'node:path';
-import { Story, validateStory, type EventPayload, type Selection } from '../packages/schema';
+import { backs, canGoTo, pathsOf, Story, validateStory, type EventPayload, type LogEvent, type LogRow, type Selection } from '../packages/schema';
 import { loadStoryDir } from '../packages/schema/load';
 import { buildNarrationContext, candidates, fallbackProse, feedOf, personsPresent, shownCarries, initialState, playerView, replay, resolveTurn, startInvestigation, tick, type State } from '../packages/engine';
 import { suggestionsFor } from '../services/viewFormat';
@@ -839,6 +839,35 @@ section('notices in the feed');
   check(ends.at(-1)?.kind === 'ending', '…and the ending closes the feed', ends.map(f => f.kind).join());
   const mixed = turn([{ kind: 'Taken', object: 'brass_key' }, beat('thought', 'Odd.'), beat('scene', 'A passage.')]);
   check(mixed.map(f => f.kind).join() === 'player,prose,thought,prose,notice', 'notices close the turn, after everything shown word for word', mixed.map(f => f.kind).join());
+}
+
+// ── Going back: which Events count now (packages/schema/path.ts) ──────────────
+section('going back');
+{
+  const rows = (...payloads: Array<{ kind: string } & Record<string, unknown>>) => payloads.map((payload, seq) => ({ seq, turn: 0, payload }) as unknown as LogRow);
+  const N = { kind: 'Narrated', text: 'x', beats: [] }, B = (to: number) => ({ kind: 'WentBack', to }), T = (text: string) => ({ kind: 'TurnReceived', text });
+  const seqs = (path: Array<{ seq: number }>) => path.map(e => e.seq).join();
+  const says = (log: LogRow[], current: string, left: string, label: string) => {
+    const p = pathsOf(log), got = `${seqs(p.current)} left ${p.left.map(seqs).join('|')}`;
+    check(got === `${current} left ${left}`, label, got);
+  };
+  const played = [{ kind: 'InvestigationStarted', story: 'x', seed: 1 }, N, T('a'), N, T('b'), N];
+  says(rows(), '', '', 'an empty log has an empty path');
+  says(rows(...played), '0,1,2,3,4,5', '', 'with no going back the path is the whole log');
+  says(rows(...played, B(3)), '0,1,2,3', '0,1,2,3,4,5', 'going back ends the path there and keeps what was left');
+  says(rows(...played, B(3), B(1)), '0,1', '0,1,2,3,4,5', 'going back again without playing leaves nothing new');
+  const on = [...played, B(3), T('c'), N];
+  says(rows(...on), '0,1,2,3,7,8', '0,1,2,3,4,5', 'playing on continues from there');
+  says(rows(...on, B(5)), '0,1,2,3,4,5', '0,1,2,3,7,8', 'returning swaps the two');
+  says(rows(...on, B(5), B(3), T('d'), N), '0,1,2,3,11,12', '0,1,2,3,7,8|0,1,2,3,4,5', 'each path left is kept, newest first');
+  check(backs(pathsOf(rows(...on)).current).join() === '1,3', 'a line goes back to the row before it', backs(pathsOf(rows(...on)).current).join());
+  const world = rows({ kind: 'WorldStarted', story: 'x' }, { kind: 'WorldTurned', text: 'a' }, { kind: 'WorldTurned', text: null }, { kind: 'WorldTurned', text: 'b' });
+  check(backs(world as LogEvent[]).join() === '0,2', '…in a World Story too, where time passing is no line of the player\'s', backs(world as LogEvent[]).join());
+  const seen = { kind: 'ObservationRecorded', observation: { key: 'k', subject: 's', text: 't' } };
+  const log = rows(played[0], N, T('a'), N, seen, T('b'), N, { kind: 'HintShown', hint: 'h' }, B(1));
+  const open = [0, 1, 2, 3, 4, 5, 6, 7, 8, 99].filter(n => canGoTo(log, n)).join();
+  check(open === '1,4,6,7', 'only the end of a finished turn, or a hint, can be gone to', open);
+  check(canGoTo(world, 0) && canGoTo(world, 3) && canGoTo(rows({ kind: 'WorldHint', hint: 'h' }), 0), 'every row of a World Story is the end of something');
 }
 
 // ── Coverage ─────────────────────────────────────────────────────────────────
