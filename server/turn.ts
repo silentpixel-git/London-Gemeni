@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  Story, TurnRequest, inCandidateSet, type EventPayload, type Selection, type LogEvent, type NarrationContext, type NarrationMode, type NarrationResult,
+  Story, TurnRequest, closesTurn, inCandidateSet, type EventPayload, type Selection, type LogEvent, type NarrationContext, type NarrationMode, type NarrationResult,
 } from '../packages/schema/index.js';
 import { loadStoryDir } from '../packages/schema/load.js';
 import {
@@ -230,7 +230,7 @@ async function prepareOnce(body: TurnBody, deps: TurnDeps): Promise<Prepared | R
     events = resolveTurn(story, before, { text: body.text, selection }).events;
   }
 
-  const seqFrom = (log.at(-1)?.seq ?? -1) + 1;
+  const seqFrom = inv.rows.length + log.length - inv.events.length;
   const { rows, state } = number(story, before, events, seqFrom);
   await deps.store.append(body.investigationId, rows);
   const mode = modeFor(events);
@@ -275,16 +275,11 @@ async function hint(id: string, deps: TurnDeps): Promise<Response> {
   const h = state.ended ? null : hintFor(story, state, shownHints);
   if (!h) return fail(404, 'no hint now');
   const shown: EventPayload = { kind: 'HintShown', hint: h.id };
-  const { rows } = number(story, state, [shown], (log.at(-1)?.seq ?? -1) + 1);
+  const { rows } = number(story, state, [shown], inv.rows.length + log.length - inv.events.length);
   await deps.store.append(id, rows);
   const after = [...prior, shown];
   const line = { kind: 'done', narrated: { text: '', beats: [] }, observations: [], view: playerView(story, after), feed: feedOf(story, after).slice(feedOf(story, prior).length) };
   return new Response(JSON.stringify(line) + '\n', { headers: NDJSON });
-}
-
-/** A turn's last rows are its Narrated and Observations; a HintShown stands alone. Anything else last means a turn is open. */
-function closesTurn(e: EventPayload): boolean {
-  return e.kind === 'Narrated' || e.kind === 'ObservationRecorded' || e.kind === 'HintShown';
 }
 
 /** The turn's Beats and an engine-built line per Event as its whole narration: the fallback when prose cannot be had. */

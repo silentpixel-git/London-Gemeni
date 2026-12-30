@@ -84,4 +84,4 @@ export const WentBack = z.object({ kind: z.literal('WentBack'), to: z.number().i
 export type WentBack = z.infer<typeof WentBack>;
 
 /** One row of a log as it is stored, going back included. */
-export interface LogRow { seq: number; turn: number; payload: EventPayload | WentBack }
+export type LogRow = LogEvent | { seq: number; turn: number; payload: WentBack };

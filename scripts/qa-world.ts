@@ -272,7 +272,7 @@ const line = (text: string): Asked => ({ line: text, press: false });
 interface Script { propose: Array<Partial<Proposal> | null>; write?: string[]; stream?: boolean; breaks?: boolean; check?: Array<Partial<Reading>>; judge?: Judgement | null }
 type Line = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let script: Script = { propose: [] };
-const calls = { propose: 0, together: 0, write: 0, check: 0, judge: 0, refused: [] as string[][], mended: 0, must: [] as string[], shownAtCheck: '', recent: [] as Line[] };
+const calls = { propose: 0, together: 0, write: 0, check: 0, judge: 0, refused: [] as string[][], mended: 0, must: [] as string[], shownAtCheck: '', recent: [] as Line[], given: [] as string[] };
 const PLAIN = ['Mr Tolley scratched his chin. "Could be," he said.', 'The stove ticked as it cooled.', '"I had an aunt with a parrot," said Mr Tolley.', 'I wiped the glass with my cuff.', 'He offered me half of a pork pie.', 'Someone laughed out there, once.'];
 let plain = 0;
 async function passage(first: boolean, onText?: (delta: string) => void): Promise<string> {
@@ -282,23 +282,23 @@ async function passage(first: boolean, onText?: (delta: string) => void): Promis
 }
 const ai: WorldAi = {
   async tell(input, _signal, decided, onText) {
-    calls.propose++; calls.refused.push(input.yourLastTryWasRefused ?? []);
+    calls.given.push(JSON.stringify(input)); calls.propose++; calls.refused.push(input.yourLastTryWasRefused ?? []);
     const p = script.propose.shift();
     if (p === null || !decided(P(p ?? {}))) return '';
     calls.together++; calls.recent = input.recent;
     return passage(true, onText);
   },
   async write(input, _signal, again, onText) {
-    calls.write++; if (again) calls.mended++; calls.must = input.must ?? []; calls.recent = input.recent;
+    calls.given.push(JSON.stringify(input)); calls.write++; if (again) calls.mended++; calls.must = input.must ?? []; calls.recent = input.recent;
     return passage(!again && !calls.together, onText);
   },
-  async check() { calls.check++; await new Promise(r => setTimeout(r, 20)); calls.shownAtCheck = streamed; return { problems: [], learned: [], ...script.check?.shift() }; },
+  async check(input) { calls.given.push(JSON.stringify(input)); calls.check++; await new Promise(r => setTimeout(r, 20)); calls.shownAtCheck = streamed; return { problems: [], learned: [], ...script.check?.shift() }; },
   async judge() { calls.judge++; return script.judge ?? null; },
 };
 /** What has reached the client of the turn in hand. */
 let streamed = '';
 async function post(store: InvestigationStore, body: object, s: Script = { propose: [] }) {
-  script = s; Object.assign(calls, { propose: 0, together: 0, write: 0, check: 0, judge: 0, refused: [], mended: 0, must: [], shownAtCheck: '' }); streamed = '';
+  script = s; Object.assign(calls, { propose: 0, together: 0, write: 0, check: 0, judge: 0, refused: [], mended: 0, must: [], shownAtCheck: '', given: [] }); streamed = '';
   const res = await handleTurn(new Request('http://localhost/api/turn', { method: 'POST', body: JSON.stringify(body) }), {
     store, loadStory: () => null, world: { load, ai }, ai: { select: async () => { throw new Error('the older engine was asked'); }, narrate: () => { throw new Error('the older engine was asked'); } },
   });
@@ -387,6 +387,24 @@ async function post(store: InvestigationStore, body: object, s: Script = { propo
 {
   const silent = worldFeed(story, [{ kind: 'WorldStarted', story: 'night_halt' }, T({}, { passage: '', scenes: ['signal'] })]);
   check('a passage cut to nothing leaves no empty paragraph', silent.every(f => !('text' in f) || f.text !== ''), silent);
+}
+
+// ── Going back ───────────────────────────────────────────────────────────────
+{
+  const quiet = console.info; console.info = () => {};
+  const store = memoryStore(), id = (await post(store, { start: { storyId: 'night_halt', name: 'back' } })).turn!.investigationId as string;
+  const say = (text: string, s: Script) => post(store, { investigationId: id, text }, s);
+  await say('sit down', { propose: [{}] });
+  const to = (await store.load(id))!.events.at(-1)!.seq;
+  await say('ask about the pelican', { propose: [{ newPeople: [nurse], about: [{ phrase: 'a woman', id: 'nurse' }], outcome: 'A woman laughs at the pelican.' }], write: ['A woman laughed at the pelican.'] });
+  const wentBack = (await store.load(id))!.rows.length;
+  await store.append(id, [{ seq: wentBack, turn: 0, payload: { kind: 'WentBack', to } }]);
+  // Refused once, and then an answer to judge, so every writer is asked: tell, write and check.
+  const next = await say('listen', { propose: [{ about: [{ phrase: 'the sailor', id: 'sailor' }] }, { answers: gave('birdcage'), happens: 'The hatch rattles.' }], judge: 'unanswered' });
+  const inv = (await store.load(id))!;
+  check('a turn after going back is written after the whole log', next.status === 200 && inv.rows.map(e => e.seq).join() === [...inv.rows.keys()].join() && inv.events.map(e => e.seq).join() === [0, 1, wentBack + 1].join(), [next.status, inv.events.map(e => e.seq)]);
+  check('and no AI is told of what was left', calls.given.length === 4 && !/pelican|basket/.test(calls.given.join()), calls.given.length);
+  console.info = quiet;
 }
 
 // ── The decision and the passage in one reply ────────────────────────────────

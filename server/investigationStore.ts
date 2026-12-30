@@ -4,14 +4,19 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { LogEvent } from '../packages/schema/index.js';
-import { EventPayload } from '../packages/schema/event.js';
+import { pathsOf, type LogEvent, type LogRow } from '../packages/schema/index.js';
+import { EventPayload, WentBack } from '../packages/schema/event.js';
 import { WorldEvent } from '../packages/world/schema.js';
 
 export interface StoredInvestigation {
   storyId: string;
   name: string;
+  /** The whole log as stored. The next row's seq is its length. */
+  rows: LogRow[];
+  /** The Events that count now: the path the player is on (packages/schema/path.ts). All either engine is given. */
   events: LogEvent[];
+  /** Paths the player went back from, newest first. */
+  left: LogEvent[][];
   /** When the newest row was written (ms since epoch); null for an empty log. */
   headAt: number | null;
 }
@@ -28,38 +33,40 @@ export interface InvestigationStore {
   create(storyId: string, name: string, ownerId: string | null): Promise<{ id: string }>;
   /** null when there is no such Investigation, or the caller may not see it. */
   load(id: string): Promise<StoredInvestigation | null>;
-  /** Events carry consecutive seq values continuing the log; a clash throws SeqConflict, a gap any other error. */
-  append(id: string, events: LogEvent[]): Promise<void>;
+  /** Rows carry consecutive seq values continuing the whole log; a clash throws SeqConflict, a gap any other error. */
+  append(id: string, rows: LogRow[]): Promise<void>;
   /** Deletes the Investigation and its log; a missing one is not an error. */
   remove(id: string): Promise<void>;
 }
 
+const onItsPath = (rows: LogRow[]) => { const { current, left } = pathsOf(rows); return { rows, events: current, left }; };
+
 /** `now` lets QA age the log to exercise stale-turn recovery. */
 export function memoryStore(now: () => number = Date.now): InvestigationStore {
-  const rows = new Map<string, Omit<StoredInvestigation, 'headAt'> & { ownerId: string | null; headAt: number | null }>();
+  const investigations = new Map<string, Pick<StoredInvestigation, 'storyId' | 'name' | 'rows' | 'headAt'> & { ownerId: string | null }>();
   return {
     async create(storyId, name, ownerId) {
       const id = randomUUID();
-      rows.set(id, { storyId, name, ownerId, events: [], headAt: null });
+      investigations.set(id, { storyId, name, ownerId, rows: [], headAt: null });
       return { id };
     },
     async load(id) {
-      const row = rows.get(id);
-      return row ? { storyId: row.storyId, name: row.name, events: [...row.events], headAt: row.headAt } : null;
+      const inv = investigations.get(id);
+      return inv ? { storyId: inv.storyId, name: inv.name, ...onItsPath([...inv.rows]), headAt: inv.headAt } : null;
     },
-    async append(id, events) {
-      const row = rows.get(id);
-      if (!row) throw new Error(`no investigation ${id}`);
-      events.forEach((e, i) => {
+    async append(id, rows) {
+      const inv = investigations.get(id);
+      if (!inv) throw new Error(`no investigation ${id}`);
+      rows.forEach((e, i) => {
         // Mirrors the (investigation_id, seq) primary key.
-        if (e.seq < row.events.length) throw new SeqConflict(id, e.seq);
-        if (e.seq !== row.events.length + i) throw new Error(`seq ${e.seq} does not continue the log at ${row.events.length + i}`);
+        if (e.seq < inv.rows.length) throw new SeqConflict(id, e.seq);
+        if (e.seq !== inv.rows.length + i) throw new Error(`seq ${e.seq} does not continue the log at ${inv.rows.length + i}`);
       });
-      row.events.push(...events);
-      if (events.length) row.headAt = now();
+      inv.rows.push(...rows);
+      if (rows.length) inv.headAt = now();
     },
     async remove(id) {
-      rows.delete(id);
+      investigations.delete(id);
     },
   };
 }
@@ -82,20 +89,20 @@ export function supabaseStore(client: SupabaseClient): InvestigationStore {
       if (error?.code === '22P02') return null;
       if (error) throw error;
       if (!data) return null;
-      const events: LogEvent[] = data.events.map((r: { seq: number; turn: number; payload: unknown }) => {
+      const rows: LogRow[] = data.events.map((r: { seq: number; turn: number; payload: unknown }) => {
         // A World Story's log (ADR-0006) holds its own Events; the two unions share no kind.
-        const p = z.union([EventPayload, WorldEvent]).safeParse(r.payload);
+        const p = z.union([EventPayload, WorldEvent, WentBack]).safeParse(r.payload);
         if (!p.success) throw new Error(`investigation ${id}: event seq ${r.seq} is corrupt: ${p.error.message}`);
-        return { seq: r.seq, turn: r.turn, payload: p.data as EventPayload };
+        return { seq: r.seq, turn: r.turn, payload: p.data as EventPayload | WentBack };
       });
-      return { storyId: data.story_id as string, name: data.name as string, events, headAt: data.head_at ? Date.parse(data.head_at as string) : null };
+      return { storyId: data.story_id as string, name: data.name as string, ...onItsPath(rows), headAt: data.head_at ? Date.parse(data.head_at as string) : null };
     },
-    async append(id, events) {
-      if (events.length === 0) return;
+    async append(id, rows) {
+      if (rows.length === 0) return;
       // Insert and last_event_seq / updated_at (the list's last-played order) in one call (migration 011).
-      const { error } = await client.rpc('append_events', { p_id: id, p_events: events });
+      const { error } = await client.rpc('append_events', { p_id: id, p_events: rows });
       // 23505: unique_violation on the (investigation_id, seq) primary key.
-      if (error?.code === '23505') throw new SeqConflict(id, events[0].seq);
+      if (error?.code === '23505') throw new SeqConflict(id, rows[0].seq);
       if (error) throw error;
     },
     async remove(id) {

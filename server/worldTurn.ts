@@ -68,9 +68,9 @@ export async function worldTurn(body: TurnRequest, story: WorldStory, inv: Store
       event = { kind: 'WorldHint', hint: h.id };
     } else {
       if (w.ended) return refuse(410, 'This part of the story has ended.');
-      return await told(story, id, prior, w, 'text' in body ? body.text : null, deps);
+      return await told(story, id, prior, inv!.rows.length, w, 'text' in body ? body.text : null, deps);
     }
-    await append(deps.store, id, prior.length, w.turn, event);
+    await append(deps.store, id, inv!.rows.length, w.turn, event);
     return turned(story, id, prior, event);
   } catch (err) {
     if (err instanceof SeqConflict) return refuse(409, 'another request got there first; try again');
@@ -79,8 +79,8 @@ export async function worldTurn(body: TurnRequest, story: WorldStory, inv: Store
   }
 }
 
-/** A played turn. The answer starts with its first words, so a turn that comes to nothing before then is still refused with a status of its own. */
-function told(story: WorldStory, id: string, prior: WorldEvent[], w: World, line: string | null, deps: WorldDeps): Promise<Response> {
+/** A played turn, recorded as row `seq`. The answer starts with its first words, so a turn that comes to nothing before then is still refused with a status of its own. */
+function told(story: WorldStory, id: string, prior: WorldEvent[], seq: number, w: World, line: string | null, deps: WorldDeps): Promise<Response> {
   return new Promise(answer => {
     const encoder = new TextEncoder();
     let out: ReadableStreamDefaultController<Uint8Array> | undefined, gone = false;
@@ -96,7 +96,7 @@ function told(story: WorldStory, id: string, prior: WorldEvent[], w: World, line
       try {
         const event = await playTurn(story, w, line, deps.ai, (e, delta) => { open(e); send({ kind: 'text', delta }); });
         if (!event) return fail(503, 'The story could not go on just then, and nothing was lost. Try that again.');
-        await append(deps.store, id, prior.length, w.turn + 1, event);
+        await append(deps.store, id, seq, w.turn + 1, event);
         open(event);
         send(done(story, prior, event));
       } catch (err) {

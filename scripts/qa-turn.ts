@@ -579,6 +579,25 @@ const isError = (r: { status: number; kinds: string[] }, status: number) => r.st
     `${early.status} ${late.status} ${log.map(e => e.payload.kind).join(',')}`);
 }
 
+// ── Going back ──────────────────────────────────────────────────────────────
+
+{
+  const s = memoryStore();
+  const invId = await startWith(s);
+  const play = (text: string) => post({ investigationId: invId, text }, { store: s, ai: stubAi(), gate: passGate });
+  await play('look around');
+  const to = (await s.load(invId))!.events.at(-1)!.seq;
+  await play('open the clock');
+  const wentBack = (await s.load(invId))!.rows.length;
+  await s.append(invId, [{ seq: wentBack, turn: 0, payload: { kind: 'WentBack', to } }]);
+  const next = await play('take the key');
+  const inv = (await s.load(invId))!;
+  check('a turn after going back is written after the whole log', next.status === 200 && consecutive(inv.rows.map(e => e.seq)) && inv.rows.length > wentBack + 1, `${next.status} ${inv.rows.length}`);
+  check('…and is played from the earlier moment: the clock was never opened, so the key cannot be taken',
+    !inv.events.some(e => (e.seq > to && e.seq <= wentBack) || e.payload.kind === 'Opened' || e.payload.kind === 'Taken') && inv.events.at(-1)!.payload.kind === 'Narrated', inv.events.map(e => e.payload.kind).join());
+  check('…and what was left is kept whole', inv.left.length === 1 && inv.left[0].some(e => e.payload.kind === 'Opened'));
+}
+
 // ── A turn is never silent ──────────────────────────────────────────────────
 
 {
