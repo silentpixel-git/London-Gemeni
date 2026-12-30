@@ -32,7 +32,7 @@ import { useShownView } from './hooks/gameState/useShownView';
 import { audioManager } from './services/AudioManager';
 import { useEntrance, type Leave } from './hooks/gameState/useEntrance';
 import { useAppearance } from './hooks/gameState/useAppearance';
-import { suggestionsFor } from './services/viewFormat';
+import { formatClock, suggestionsFor } from './services/viewFormat';
 import { useAudio } from './hooks/useAudio';
 
 const sumTotals = (t: Record<DiaryTab, number>) => t.evidence + t.persons + t.documents;
@@ -143,6 +143,18 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
   // "Try" chips: things in view not yet tried (services/viewFormat.ts), when the setting is on.
   const suggestions = appearance.showSuggestions && shown ? suggestionsFor(shown) : [];
   const prefillCommand = useCallback((text: string) => setPrefill(p => ({ text, nonce: (p?.nonce ?? 0) + 1 })), []);
+
+  // Another moment of the same game. What the diary then holds has been seen; what is found again counts as new.
+  const goTo = async (to: number): Promise<boolean> => {
+    const then = await inv.goTo(to);
+    if (!then) return false;
+    setDiarySeen(diaryTabTotals(then.diary));
+    setNotification({ message: `Back at ${formatClock(then.clock)}. What you left is kept under Investigations.`, type: 'success' });
+    return true;
+  };
+  const goBack = async (to: number, line: string) => { if (await goTo(to)) prefillCommand(line); };
+  // What stands in the command box belonged to the moment left.
+  const returnTo = async (to: number) => { if (await goTo(to)) { prefillCommand(''); setIsInvestigationsOpen(false); } };
 
   // Desktop sidebar toggle: one layout change, then FLIP each piece that moves
   // ([data-flip]: the sidebar, header controls, title, feed column, command
@@ -291,6 +303,7 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
           dockRef={dockRef}
           narrator={view?.narrator ?? null}
           onPrefill={prefillCommand}
+          onGoBack={inv.isBusy ? undefined : goBack}
           onRevealing={onRevealing}
         />
 
@@ -315,6 +328,8 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
         isGuest={isGuest}
         canClose={!!inv.investigationId}
         isBusy={inv.isBusy}
+        left={inv.left}
+        onReturn={returnTo}
         onOpen={async id => { if (await inv.resume(id)) setIsInvestigationsOpen(false); }}
         onStart={async name => { setIsInvestigationsOpen(false); if (!(await inv.start(name))) setIsInvestigationsOpen(true); }}
         onDelete={id => { void inv.remove(id); }}

@@ -17,7 +17,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FeedItem, PlayerView } from '../packages/schema/index.js';
+import type { FeedItem, LeftPath, PlayerView } from '../packages/schema/index.js';
 import { InvestigationRepository, type InvestigationSummary } from '../services/InvestigationRepository';
 import { postTurn, TurnRefused, type TurnBody, type TurnLine } from '../services/turnClient';
 
@@ -60,6 +60,8 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
   const [feed, setFeed] = useState<FeedItem[]>([]);
   /** How much of the feed was loaded rather than played (NarrativeFeed draws it whole). */
   const [loaded, setLoaded] = useState({ count: 0 });
+  /** Where the player went back from, for the Investigations window to return to. */
+  const [left, setLeft] = useState<LeftPath[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
   const [view, setView] = useState<PlayerView | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -145,6 +147,19 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  /** Everything as the server now has it: a loaded Investigation, or this one at another moment. `resync`: the turn just played is in it. */
+  const showWhole = useCallback((line: Extract<TurnLine, { kind: 'resume' }>, resync = false) => {
+    open(line.investigationId, line.name);
+    setFeed(line.feed);
+    if (!resync) setLoaded({ count: line.feed.length });
+    setLeft(line.left);
+    setView(line.view);
+    setPending(null);
+    setCues([]);
+    idleTicks.current = 0;
+    lastActivity.current = Date.now();
+  }, [open]);
+
   /** Load an Investigation's whole feed and view. Read-only on the server. `resync`: the turn just played is in it. */
   const resume = useCallback(async (id: string, resync = false): Promise<boolean> => {
     try {
@@ -152,14 +167,7 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
       await postTurn({ investigationId: id, resume: true }, line => { if (line.kind === 'resume') got = line; });
       const line = got as Extract<TurnLine, { kind: 'resume' }> | null;
       if (!line) return false;
-      open(id, line.name);
-      setFeed(line.feed);
-      if (!resync) setLoaded({ count: line.feed.length });
-      setView(line.view);
-      setPending(null);
-      setCues([]);
-      idleTicks.current = 0;
-      lastActivity.current = Date.now();
+      showWhole(line, resync);
       return true;
     } catch (err) {
       if (err instanceof TurnRefused && err.status === 404) {
@@ -169,10 +177,36 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
       }
       return false;
     }
-  }, [open]);
+  }, [showWhole]);
+
+  /**
+   * Go to another moment: just before a line (its `back`), or the end of a path left behind (its `to`). What is left
+   * stays in the log. The view of that moment, or null when it was refused or a request is in flight.
+   */
+  const goTo = useCallback(async (to: number): Promise<PlayerView | null> => {
+    if (busy.current || !idRef.current) return null;
+    busy.current = true;
+    setIsBusy(true);
+    setError(null);
+    try {
+      let got: Extract<TurnLine, { kind: 'resume' }> | null = null;
+      await postTurn({ investigationId: idRef.current, goTo: to }, line => { if (line.kind === 'resume') got = line; });
+      const line = got as Extract<TurnLine, { kind: 'resume' }> | null;
+      if (!line) return null;
+      showWhole(line);
+      return line.view;
+    } catch (err) {
+      setError(err instanceof TurnRefused && err.status === 409 ? 'The last turn is still being written. Try again in a moment.' : err instanceof Error ? err.message : String(err));
+      return null;
+    } finally {
+      busy.current = false;
+      setIsBusy(false);
+    }
+  }, [showWhole]);
 
   const start = useCallback(async (investigationName: string) => {
     setFeed([]);
+    setLeft([]);
     setLoaded({ count: 0 });
     setView(null);
     idleTicks.current = 0;
@@ -203,6 +237,7 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
     if (id === idRef.current) {
       open(null, '');
       setFeed([]);
+      setLeft([]);
       setView(null);
     }
     await refreshList();
@@ -215,6 +250,7 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
     setInvestigationId(null);
     setName('');
     setFeed([]);
+    setLeft([]);
     setView(null);
     setPending(null);
     setInvestigations([]);
@@ -255,8 +291,8 @@ export function useInvestigation({ userId, entry = 'reload' }: { userId: string 
   useEffect(() => { if (view?.ended) idleTicks.current = MAX_IDLE_TICKS; }, [view?.ended]);
 
   return {
-    investigationId, name, feed, loaded, pending, view, isBusy, investigations, error, isReady, cues, diaryNoted, engineOk,
+    investigationId, name, feed, loaded, left, pending, view, isBusy, investigations, error, isReady, cues, diaryNoted, engineOk,
     history: historyFrom(feed, pending),
-    start, send, hint, resume, remove, refreshList, clearError: () => setError(null),
+    start, send, hint, goTo, resume, remove, refreshList, clearError: () => setError(null),
   };
 }

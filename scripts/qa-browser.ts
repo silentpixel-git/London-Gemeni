@@ -185,6 +185,7 @@ try {
   const a = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
   await wire(a);
   const pageA = await a.newPage();
+  pageA.setDefaultTimeout(8000);
   const errors: string[] = [];
   pageA.on('pageerror', e => errors.push(String(e)));
   await pageA.clock.install();
@@ -311,6 +312,76 @@ try {
   }
   const ticksAfter = (await store.load(id))!.events.filter(e => e.payload.kind === 'TickResolved').length;
   check('two idle minutes with no input send one Tick', ticksAfter === ticksBefore + 1, `${ticksBefore} → ${ticksAfter}`);
+
+  // Going back from a line, and returning to what was left
+  // A page of its own: the one above runs on a stopped clock.
+  const d = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
+  await wire(d, true);
+  const pageD = await d.newPage();
+  pageD.setDefaultTimeout(8000);
+  await pageD.goto(ORIGIN);
+  await pageD.getByRole('button', { name: 'Continue game' }).click();
+  await pageD.getByText('The relief boat leaves you').first().waitFor({ timeout: 15000 });
+  await settle(pageD);
+  const input = pageD.locator('form input[type="text"]').last();
+  const goBacks = pageD.getByRole('button', { name: 'Go back to here' });
+  const beforeBack = await feedText(pageD);
+  const typed = (await store.load(id))!.events.filter(e => e.payload.kind === 'TurnReceived').length;
+  check('every line the player typed can be gone back to', typed > 5 && await goBacks.count() === typed, `${typed} lines, ${await goBacks.count()} buttons`);
+  await goBacks.first().focus();
+  await pageD.keyboard.press('Shift+Tab');
+  await pageD.keyboard.press('Tab');
+  await pageD.waitForTimeout(250);
+  check('…and the button shows when the keyboard reaches it', await goBacks.first().evaluate((el: Element) => document.activeElement === el && getComputedStyle(el).opacity === '1'));
+  const keyLine = pageD.locator('[data-line]').filter({ hasText: 'take the store key' });
+  await keyLine.hover();
+  await pageD.waitForTimeout(250);
+  await shot(pageD, '9-go-back');
+  await keyLine.getByRole('button', { name: 'Go back to here' }).click();
+  await pageD.getByText(/^Back at \d+\.\d\d [ap]m\. What you left is kept under Investigations\.$/).waitFor({ timeout: 5000 }).catch(() => {});
+  check('going back says where the story stands and where the rest is kept', await pageD.getByText('What you left is kept under Investigations.').count() === 1);
+  await shot(pageD, '9a-gone-back');
+  await settle(pageD);
+  const backFeed = await feedText(pageD);
+  check('the feed stops before the line, and the line is in the command box to change',
+    beforeBack.startsWith(backFeed.trimEnd()) && backFeed.includes('open the tackle chest') && !backFeed.includes('take the store key') && await input.inputValue() === 'take the store key', backFeed.slice(-200));
+  check('the store key is no longer carried, as at that moment', /Carried\s+Nothing carried/i.test(await sidebarText(pageD)), await sidebarText(pageD));
+  await pageD.reload();
+  await pageD.getByText('The relief boat leaves you').first().waitFor({ timeout: 15000 });
+  await settle(pageD);
+  check('a reload shows the same moment', (await feedText(pageD)) === backFeed);
+  await input.fill('something half written');
+  const investigations = pageD.getByRole('dialog').filter({ hasText: 'Investigations' });
+  const openList = async () => { await pageD.getByRole('button', { name: /^Account and settings/ }).click(); await pageD.getByRole('button', { name: /investigations/i }).click(); await investigations.waitFor(); };
+  await openList();
+  check('what was left is listed with the game, by its time and last line', /Left at \d+\.\d\d [ap]m, after “wait”/.test(await investigations.innerText()), await investigations.innerText());
+  await pageD.waitForTimeout(300);
+  await shot(pageD, '9b-left');
+  await investigations.getByRole('button', { name: /^Return/ }).click();
+  await investigations.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+  await settle(pageD);
+  check('Return brings all of it back and closes the window', (await feedText(pageD)) === beforeBack && !(await investigations.isVisible()));
+  check('…and empties the command box, whose line belonged to the moment left', await input.inputValue() === '', await input.inputValue());
+
+  // From an ending: a game played to its end here, opened in the browser.
+  const post = (body: object) => handleTurn(new Request(`${ORIGIN}/api/turn`, { method: 'POST', body: JSON.stringify(body) }), {
+    ...deps, ai: { ...ai, select: async i => (i.text === 'it was the housekeeper' ? { kind: 'intent', verb: 'deduce', facts: [], person: 'housekeeper' } : { kind: 'intent', verb: 'look' }) } }).then(r => r.text());
+  await post({ start: { storyId: 'toy', name: 'Played out' } });
+  const over = listed[0].id;
+  await post({ investigationId: over, text: 'look' });
+  await post({ investigationId: over, text: 'it was the housekeeper' });
+  await openList();
+  await investigations.getByRole('button', { name: /Played out/ }).first().click();
+  await investigations.waitFor({ state: 'hidden', timeout: 5000 });
+  await settle(pageD);
+  check('an ended game has no command box', await input.count() === 0);
+  await pageD.locator('[data-line]').filter({ hasText: 'it was the housekeeper' }).getByRole('button', { name: 'Go back to here' }).click();
+  await settle(pageD);
+  check('going back from the ending gives it back, with the line in it', await input.count() === 1 && await input.inputValue() === 'it was the housekeeper');
+  await openList();
+  await investigations.getByRole('button', { name: /^Return/ }).click();
+  await settle(pageD);
+  check('and the ending can be returned to', await input.count() === 0);
 
   const THOUGHT = 'Three dark nights, and nobody on the mainland thought to ask why.';
   // The reveal, with motion on: every frame of the opening, whose prose has a thought after it.
