@@ -25,17 +25,18 @@ import { CommandInput } from './components/CommandInput';
 import { AuthModal } from './components/AuthModal';
 import { EditProfileModal } from './components/EditProfileModal';
 import { InvestigationsModal } from './components/InvestigationsModal';
-import { DiaryModal, diaryTabTotals, type DiaryTab } from './components/DiaryModal';
+import { DiaryModal, diaryTabTotals, type DiaryTab, type FilledTab } from './components/DiaryModal';
 import { DiaryToast } from './components/DiaryToast';
 import { useInvestigation, type Entry } from './hooks/useInvestigation';
+import { useNotes } from './hooks/useNotes';
 import { useShownView } from './hooks/gameState/useShownView';
 import { audioManager } from './services/AudioManager';
 import { useEntrance, type Leave } from './hooks/gameState/useEntrance';
 import { useAppearance } from './hooks/gameState/useAppearance';
-import { suggestionsFor } from './services/viewFormat';
+import { formatClock, suggestionsFor } from './services/viewFormat';
 import { useAudio } from './hooks/useAudio';
 
-const sumTotals = (t: Record<DiaryTab, number>) => t.evidence + t.persons + t.documents;
+const sumTotals = (t: Record<FilledTab, number>) => t.evidence + t.persons + t.documents;
 
 // ── Inner app (has access to Supabase context) ──────────────────────────────
 
@@ -78,6 +79,7 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const inv = useInvestigation({ entry, userId: isAuthReady ? user?.id ?? null : null });
+  const notes = useNotes(inv.investigationId);
   // A new game's first words wait for the cover to lift, or they would fade in unseen behind it.
   const isHeld = isCovered && typeof entry === 'object' && 'start' in entry;
   const view = isHeld ? null : inv.view;
@@ -108,19 +110,24 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
 
   // ── Diary: unread badge, new-tab dots, and a toast when play records something ──
   const totals = shown ? diaryTabTotals(shown.diary) : null;
-  const [diarySeen, setDiarySeen] = useState<Record<DiaryTab, number> | null>(null);
+  const [diarySeen, setDiarySeen] = useState<Record<FilledTab, number> | null>(null);
   const [diaryNewTabs, setDiaryNewTabs] = useState<Set<DiaryTab>>(new Set());
   const [isDiaryToastShown, setIsDiaryToastShown] = useState(false);
   const diaryUnreadCount = totals ? Math.max(0, sumTotals(totals) - (diarySeen ? sumTotals(diarySeen) : 0)) : 0;
   const openDiary = () => {
     if (totals) {
-      setDiaryNewTabs(new Set((Object.keys(totals) as DiaryTab[]).filter(t => totals[t] > (diarySeen?.[t] ?? 0))));
+      setDiaryNewTabs(new Set((Object.keys(totals) as FilledTab[]).filter(t => totals[t] > (diarySeen?.[t] ?? 0))));
       setDiarySeen(totals);
     }
     setIsDiaryToastShown(false);
     setIsDiaryOpen(true);
   };
   const closeDiary = useCallback(() => setIsDiaryOpen(false), []);
+  // A note that failed to save with the diary closed would otherwise go unsaid.
+  const noteFailed = Object.values(notes.saves).includes('failed');
+  useEffect(() => {
+    if (noteFailed && !isDiaryOpen) setNotification({ message: 'Your note was not saved. It is still in the diary.', type: 'error' });
+  }, [noteFailed, isDiaryOpen]);
   // Another Investigation: the diary starts over, everything in it already "seen".
   useEffect(() => {
     setDiarySeen(inv.view ? diaryTabTotals(inv.view.diary) : null);
@@ -143,6 +150,18 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
   // "Try" chips: things in view not yet tried (services/viewFormat.ts), when the setting is on.
   const suggestions = appearance.showSuggestions && shown ? suggestionsFor(shown) : [];
   const prefillCommand = useCallback((text: string) => setPrefill(p => ({ text, nonce: (p?.nonce ?? 0) + 1 })), []);
+
+  // Another moment of the same game. What the diary then holds has been seen; what is found again counts as new.
+  const goTo = async (to: number): Promise<boolean> => {
+    const then = await inv.goTo(to);
+    if (!then) return false;
+    setDiarySeen(diaryTabTotals(then.diary));
+    setNotification({ message: `Back at ${formatClock(then.clock)}. What you left is kept under Investigations.`, type: 'success' });
+    return true;
+  };
+  const goBack = async (to: number, line: string) => { if (await goTo(to)) prefillCommand(line); };
+  // What stands in the command box belonged to the moment left.
+  const returnTo = async (to: number) => { if (await goTo(to)) { prefillCommand(''); setIsInvestigationsOpen(false); } };
 
   // Desktop sidebar toggle: one layout change, then FLIP each piece that moves
   // ([data-flip]: the sidebar, header controls, title, feed column, command
@@ -291,6 +310,7 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
           dockRef={dockRef}
           narrator={view?.narrator ?? null}
           onPrefill={prefillCommand}
+          onGoBack={inv.isBusy ? undefined : goBack}
           onRevealing={onRevealing}
         />
 
@@ -315,6 +335,8 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
         isGuest={isGuest}
         canClose={!!inv.investigationId}
         isBusy={inv.isBusy}
+        left={inv.left}
+        onReturn={returnTo}
         onOpen={async id => { if (await inv.resume(id)) setIsInvestigationsOpen(false); }}
         onStart={async name => { setIsInvestigationsOpen(false); if (!(await inv.start(name))) setIsInvestigationsOpen(true); }}
         onDelete={id => { void inv.remove(id); }}
@@ -325,6 +347,7 @@ const AppContent: React.FC<AppContentProps> = ({ entry, onMainMenu, isCovered, i
         onClose={closeDiary}
         view={shown}
         newTabs={diaryNewTabs}
+        notes={notes}
       />
       <AuthModal
         isOpen={isAuthModalOpen}

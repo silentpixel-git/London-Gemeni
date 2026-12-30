@@ -9,7 +9,9 @@
 
 import React, { useEffect, useId, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { X, Play, Trash2, Clock } from 'lucide-react';
+import { X, Play, Trash2, Clock, Undo2 } from 'lucide-react';
+import type { LeftPath } from '../packages/schema/view.js';
+import { formatClock } from '../services/viewFormat';
 import type { InvestigationSummary } from '../services/InvestigationRepository';
 import { Modal } from './Modal';
 import { zoomFadeVariants } from './motionTokens';
@@ -22,6 +24,9 @@ interface InvestigationsModalProps {
   /** False when no investigation is open yet: the modal cannot be dismissed. */
   canClose: boolean;
   isBusy?: boolean;
+  /** Where the player went back from in the open investigation, newest first. */
+  left: LeftPath[];
+  onReturn: (to: number) => void;
   onOpen: (id: string) => void;
   onStart: (name: string) => void;
   onDelete: (id: string) => void;
@@ -45,6 +50,8 @@ export const InvestigationsModal: React.FC<InvestigationsModalProps> = ({
   isGuest,
   canClose,
   isBusy = false,
+  left,
+  onReturn,
   onOpen,
   onStart,
   onDelete,
@@ -105,7 +112,7 @@ export const InvestigationsModal: React.FC<InvestigationsModalProps> = ({
                     return (
                       <li
                         key={inv.id}
-                        className={`w-full flex items-center gap-4 px-4 py-4 border rounded-lg bg-lb-bg/50 ${isActive ? 'border-lb-accent' : 'border-lb-border'}`}
+                        className={`w-full flex flex-wrap items-center gap-x-4 px-4 py-4 border rounded-lg bg-lb-bg/50 ${isActive ? 'border-lb-accent' : 'border-lb-border'}`}
                       >
                         <button
                           onClick={() => onOpen(inv.id)}
@@ -125,7 +132,7 @@ export const InvestigationsModal: React.FC<InvestigationsModalProps> = ({
 
                         {isConfirming ? (
                           <div className="flex items-center gap-2 shrink-0 lb-in-fade-fast">
-                            <span className="text-xs text-lb-muted">Delete?</span>
+                            <span className="text-xs text-lb-muted">Delete, with its notes?</span>
                             <button
                               onClick={() => { onDelete(inv.id); setConfirmingDelete(null); }}
                               disabled={isBusy}
@@ -159,6 +166,27 @@ export const InvestigationsModal: React.FC<InvestigationsModalProps> = ({
                               <Trash2 size={15} />
                             </button>
                           </div>
+                        )}
+
+                        {isActive && left.length > 0 && (
+                          <ul aria-label="Where you went back from" className="basis-full min-w-0 mt-3 pt-2 border-t border-lb-border">
+                            {left.map(p => {
+                              const at = `Left at ${formatClock(p.clock)}`;
+                              return (
+                                <li key={p.to} className="flex items-center gap-3 py-1">
+                                  <span className="flex-1 min-w-0 truncate text-[13px] text-lb-primary/75">{at}{p.line && `, after “${p.line}”`}</span>
+                                  <button
+                                    onClick={() => onReturn(p.to)}
+                                    disabled={isBusy}
+                                    aria-label={`Return to where you left at ${formatClock(p.clock)}${p.line ? `, after ${p.line}` : ''}`}
+                                    className="flex items-center gap-1.5 shrink-0 px-2.5 py-1.5 border border-lb-border text-lb-primary text-xs font-semibold rounded hover:border-lb-accent pressable disabled:opacity-50"
+                                  >
+                                    <Undo2 size={13} aria-hidden className="-scale-x-100" /> Return
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
                         )}
                       </li>
                     );

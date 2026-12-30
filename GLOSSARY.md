@@ -106,12 +106,16 @@ The verbatim recent exchanges between the player and one person, kept alongside 
 ### State
 
 **Event**:
-One record of something that happened in a game: a turn resolved, a Fact created, a Rule fired, a Tick passed. The game's state is nothing but the replay of its Events.
+One record of something that happened in a game: a turn resolved, a Fact created, a Rule fired, a Tick passed. The game's state is nothing but the replay of the Events on its Path.
 _Avoid_: log entry, save data, snapshot
 
 **Investigation**:
-One playthrough: a single ordered log of Events from the opening to the current turn, owned by one player account.
+One playthrough: a single ordered log of Events from the opening on, owned by one player account. Nothing in it is ever removed, going back included.
 _Avoid_: save slot, game, session
+
+**Path**:
+The Events of an Investigation that count now, from the opening to the current turn. Going back leaves one Path, which is kept and can be returned to, and goes on from an earlier Event of it.
+_Avoid_: branch, timeline, save point
 
 ## Relationships
 

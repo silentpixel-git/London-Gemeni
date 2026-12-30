@@ -10,7 +10,7 @@
  */
 
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Clock, MapPin } from 'lucide-react';
+import { Clock, MapPin, Undo2 } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { EASE_OUT, DUR_PANEL } from './motionTokens';
 import { ProseBlock, RevealLine } from './ProseBlock';
@@ -35,6 +35,8 @@ interface NarrativeFeedProps {
   narrator: string | null;
   /** Puts a command in the input without sending it (a marked thing, a name, a chip). */
   onPrefill: (text: string) => void;
+  /** Takes the story back to just before a line the player typed; absent while a request is in flight. */
+  onGoBack?: (to: number, line: string) => void;
   /** Told when prose starts coming in and when all of it is out. */
   onRevealing: (revealing: boolean) => void;
 }
@@ -166,6 +168,7 @@ export function NarrativeFeed({
   dockRef,
   narrator,
   onPrefill,
+  onGoBack,
   onRevealing,
 }: NarrativeFeedProps) {
   const examine = (name: string) => onPrefill(`examine ${name}`);
@@ -245,17 +248,30 @@ export function NarrativeFeed({
           // The player's line: a bubble on the right, the conversational side, so the prose on the left reads as the
           // answer. Not italic and not a heading. The text keeps the prose's colour (the accent is too faint for words).
           if (item.kind === 'player') {
+            const { back } = item;
             return (
               <motion.div
                 key={index}
                 initial={index === lastPlayerIdx ? { y: 12, opacity: 0 } : { opacity: 1 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={reducedMotion ? { duration: 0 } : { duration: 0.25, ease: EASE_OUT }}
-                className="mt-12 desk:mt-14 mb-5 flex justify-end max-w-[38em] text-[18px]"
+                data-line
+                className="group relative mt-12 desk:mt-14 mb-5 [@media(hover:none)]:mb-11 flex justify-end max-w-[38em] text-[18px]"
               >
                 <p className="m-0 max-w-[80%] bg-lb-primary/[0.06] border border-lb-border rounded-[18px_18px_4px_18px] px-[1em] py-[0.45em] font-sans text-[0.88em] leading-[1.45] text-lb-primary [overflow-wrap:anywhere]">
                   <span className="sr-only">You: </span>{curlQuotes(item.text)}
                 </p>
+                {/* In the gap under the bubble, so nothing moves when it shows. A touch screen has no hover: always there, and taller. */}
+                {back !== undefined && (
+                  <button
+                    type="button"
+                    disabled={!onGoBack}
+                    onClick={() => onGoBack?.(back, item.text)}
+                    className="absolute top-full right-0 h-5 [@media(hover:none)]:h-10 px-2 flex items-center gap-1.5 font-sans text-[13px] leading-none text-lb-primary/70 hover:text-lb-accent-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-150 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-lb-accent"
+                  >
+                    <Undo2 size={13} aria-hidden />Go back to here
+                  </button>
+                )}
               </motion.div>
             );
           }

@@ -579,6 +579,90 @@ const isError = (r: { status: number; kinds: string[] }, status: number) => r.st
     `${early.status} ${late.status} ${log.map(e => e.payload.kind).join(',')}`);
 }
 
+// ── Going back ──────────────────────────────────────────────────────────────
+
+{
+  const s = memoryStore();
+  const invId = await startWith(s);
+  const play = (text: string) => post({ investigationId: invId, text }, { store: s, ai: stubAi(), gate: passGate });
+  await play('look around');
+  const to = (await s.load(invId))!.events.at(-1)!.seq;
+  await play('open the clock');
+  const wentBack = (await s.load(invId))!.rows.length;
+  await s.append(invId, [{ seq: wentBack, turn: 0, payload: { kind: 'WentBack', to } }]);
+  const next = await play('take the key');
+  const inv = (await s.load(invId))!;
+  check('a turn after going back is written after the whole log', next.status === 200 && consecutive(inv.rows.map(e => e.seq)) && inv.rows.length > wentBack + 1, `${next.status} ${inv.rows.length}`);
+  check('…and is played from the earlier moment: the clock was never opened, so the key cannot be taken',
+    !inv.events.some(e => (e.seq > to && e.seq <= wentBack) || e.payload.kind === 'Opened' || e.payload.kind === 'Taken') && inv.events.at(-1)!.payload.kind === 'Narrated', inv.events.map(e => e.payload.kind).join());
+  check('…and what was left is kept whole', inv.left.length === 1 && inv.left[0].some(e => e.payload.kind === 'Opened'));
+}
+
+{
+  // The same through the endpoint, as the player does it.
+  let now = 1_000_000, asked = 0;
+  const s = memoryStore(() => now);
+  const invId = await startWith(s, { now: () => now });
+  const stub = stubAi({ narrate: async () => { asked++; return QUIET; } });
+  const deps = { store: s, ai: stub, gate: passGate, now: () => now };
+  const play = (text: string) => post({ investigationId: invId, text }, deps);
+  const go = (to: number, more: Partial<TurnDeps> = {}) => post({ investigationId: invId, goTo: to }, { ...deps, ...more });
+  const whole = async () => (await post({ investigationId: invId, resume: true }, deps)).lines[0];
+  const rows = async () => (await s.load(invId))!.rows.length;
+  const lineOf = (feed: FeedItem[], text: string) => feed.find(f => f.kind === 'player' && f.text === text) as { back?: number } | undefined;
+
+  await play('look around');
+  const atLook = await whole();
+  const opened = await play('open the clock');
+  const taken = await play('take the key');
+  const full = await whole();
+  const back = lineOf(opened.done!.feed, 'open the clock')?.back;
+  check('a player line says where going back to it leads, the same in its turn and in a resume',
+    back === (await logOf(s, invId)).find(e => e.payload.kind === 'TurnReceived' && e.payload.text === 'open the clock')!.seq - 1
+    && lineOf(full.feed, 'open the clock')?.back === back && lineOf(full.feed, 'take the key')?.back === lineOf(taken.done!.feed, 'take the key')?.back, String(back));
+  check('with nothing left behind, a resume lists no paths', JSON.stringify(full.left) === '[]');
+
+  const tip = (await logOf(s, invId)).at(-1)!.seq, before = asked;
+  const gone = await go(back!);
+  check('going back answers as a resume: the feed, clock and diary of that moment, with no AI asked',
+    gone.status === 200 && gone.kinds.join() === 'resume' && asked === before
+    && JSON.stringify(gone.lines[0].feed) === JSON.stringify(atLook.feed) && JSON.stringify(gone.lines[0].view) === JSON.stringify(atLook.view), `${gone.status} ${gone.kinds.join()}`);
+  check('…and lists what was left, by its clock and the last line typed there',
+    JSON.stringify(gone.lines[0].left) === JSON.stringify([{ to: tip, clock: (full.view as PlayerView).clock, line: 'take the key' }]), JSON.stringify(gone.lines[0].left));
+  const grown = await rows();
+  const twice = await go(back!);
+  check('pressed twice, it moves once: the log does not grow', twice.status === 200 && (await rows()) === grown && JSON.stringify(twice.lines[0]) === JSON.stringify(gone.lines[0]));
+
+  const other = await play('look around');
+  check('the turn played on from there says where going back to it leads', lineOf(other.done!.feed, 'look around')?.back === back);
+  const stale = await go(lineOf(full.feed, 'take the key')!.back!);
+  const staleFeed = stale.lines[0].feed as FeedItem[];
+  check('an outdated tab goes to the moment it shows, on the path it shows',
+    stale.status === 200 && JSON.stringify(staleFeed) === JSON.stringify((full.feed as FeedItem[]).slice(0, staleFeed.length)) && !!lineOf(staleFeed, 'open the clock') && !lineOf(staleFeed, 'take the key'));
+  const returned = await go(tip);
+  check('returning brings back exactly what was left, and keeps the other path',
+    JSON.stringify(returned.lines[0].feed) === JSON.stringify(full.feed) && returned.lines[0].left.length === 1 && returned.lines[0].left[0].line === 'look around', JSON.stringify(returned.lines[0].left));
+
+  const still = await rows();
+  const quietErr = console.error; console.error = () => {};
+  const nowhere = await go(99_999), middle = await go(tip - 1), nobody = await post({ investigationId: 'nobody', goTo: 1 }, deps);
+  const lost = await go(back!, { store: { ...s, append: async (id, r) => { throw new SeqConflict(id, r[0].seq); } } });
+  console.error = quietErr;
+  check('a moment that is not one: 400; no such Investigation: 404; a lost race: 409; and nothing is recorded',
+    isError(nowhere, 400) && isError(middle, 400) && isError(nobody, 404) && isError(lost, 409) && (await rows()) === still, [nowhere, middle, nobody, lost].map(r => r.status).join());
+
+  const started = deferred();
+  const hung = stubAi({ narrate: () => { started.resolve(); return new Promise<NarrationResult>(() => {}); } });
+  void post({ investigationId: invId, text: 'look around' }, { ...deps, ai: hung });
+  await started.promise;
+  const early = await go(back!);
+  now += STALE_TURN_MS + 1;
+  const late = await go(back!);
+  check('while a turn is being narrated: 409; once its request is known dead the turn is closed, and is among what was left',
+    isError(early, 409) && late.status === 200 && JSON.stringify(late.lines[0].feed) === JSON.stringify(atLook.feed)
+    && (await s.load(invId))!.left[0].at(-1)!.payload.kind === 'Narrated' && consecutive((await s.load(invId))!.rows.map(e => e.seq)), `${early.status} ${late.status}`);
+}
+
 // ── A turn is never silent ──────────────────────────────────────────────────
 
 {

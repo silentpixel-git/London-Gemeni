@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  Story, TurnRequest, inCandidateSet, type EventPayload, type Selection, type LogEvent, type NarrationContext, type NarrationMode, type NarrationResult,
+  Story, TurnRequest, backs, closesTurn, inCandidateSet, type EventPayload, type Selection, type LogEvent, type NarrationContext, type NarrationMode, type NarrationResult,
 } from '../packages/schema/index.js';
 import { loadStoryDir } from '../packages/schema/load.js';
 import {
@@ -18,6 +18,7 @@ import type { Ai } from '../packages/ai/types.js';
 import type { WorldAi } from '../packages/ai/world.js';
 import type { WorldStory } from '../packages/world/schema.js';
 import { SeqConflict, type InvestigationStore } from './investigationStore.js';
+import { leftPaths, moveTo, NO_SUCH_MOMENT, withBacks } from './goTo.js';
 import { worldTurn } from './worldTurn.js';
 
 export interface TurnDeps {
@@ -62,7 +63,7 @@ export async function handleTurn(request: Request, deps: TurnDeps): Promise<Resp
   try {
     body = TurnRequest.parse(await request.json());
   } catch {
-    return fail(400, 'expected {investigationId, text}, {investigationId, tick: true}, {investigationId, hint: true}, {investigationId, resume: true} or {start: {storyId, name}}');
+    return fail(400, 'expected {investigationId, text}, {investigationId, tick: true}, {investigationId, hint: true}, {investigationId, resume: true}, {investigationId, goTo} or {start: {storyId, name}}');
   }
   if (deps.world) {
     try {
@@ -81,6 +82,15 @@ export async function handleTurn(request: Request, deps: TurnDeps): Promise<Resp
     } catch (err) {
       console.error('api/turn resume:', err);
       return fail(500, 'the investigation could not be loaded');
+    }
+  }
+  if ('goTo' in body) {
+    try {
+      return await goTo(body.investigationId, body.goTo, deps);
+    } catch (err) {
+      if (err instanceof SeqConflict) return fail(409, LOST_RACE);
+      console.error('api/turn goTo:', err);
+      return fail(500, 'the investigation could not be moved');
     }
   }
   if ('hint' in body) {
@@ -130,7 +140,7 @@ export async function handleTurn(request: Request, deps: TurnDeps): Promise<Resp
         closed = true;
         const log = [...turn.prior, ...turn.events, ...tail];
         const feed = feedOf(turn.story, log).slice(feedOf(turn.story, turn.prior).length);
-        send({ kind: 'done', narrated, observations: result.observations, view: playerView(turn.story, log), feed });
+        send({ kind: 'done', narrated, observations: result.observations, view: playerView(turn.story, log), feed: withBacks(feed, turn.back === undefined ? [] : [turn.back]) });
       } catch (err) {
         console.error('api/turn stream:', err);
         // Close the turn with its fallback line so the Investigation is not left busy.
@@ -157,6 +167,8 @@ interface Prepared {
   /** The log before this turn, for the feed and view projections. */
   prior: EventPayload[];
   seqFrom: number;
+  /** The row this turn was played from; none on a start. */
+  back?: number;
   mode: NarrationMode;
   /** A Tick that changed nothing the player can see, or a turn its shown lines carry whole (shownCarries): not narrated. */
   quiet: boolean;
@@ -165,8 +177,8 @@ interface Prepared {
 }
 
 type Refusal = { status: number; message: string };
-/** A request that resolves a turn (a resume reads only; a hint is not a turn). */
-type TurnBody = Exclude<TurnRequest, { resume: true } | { hint: true }>;
+/** A request that resolves a turn (a resume reads only; a hint is not a turn, nor is going to another moment). */
+type TurnBody = Exclude<TurnRequest, { resume: true } | { hint: true } | { goTo: number }>;
 
 /** Server steps 1–3: everything that can still answer with a plain HTTP error. A lost race for the next seq starts over from a fresh load. */
 async function prepare(body: TurnBody, deps: TurnDeps): Promise<Prepared | Refusal> {
@@ -230,7 +242,7 @@ async function prepareOnce(body: TurnBody, deps: TurnDeps): Promise<Prepared | R
     events = resolveTurn(story, before, { text: body.text, selection }).events;
   }
 
-  const seqFrom = (log.at(-1)?.seq ?? -1) + 1;
+  const seqFrom = inv.rows.length + log.length - inv.events.length;
   const { rows, state } = number(story, before, events, seqFrom);
   await deps.store.append(body.investigationId, rows);
   const mode = modeFor(events);
@@ -238,7 +250,7 @@ async function prepareOnce(body: TurnBody, deps: TurnDeps): Promise<Prepared | R
     && personsPresent(story, state).join() === personsPresent(story, before).join())
     // Its shown lines tell all of it: the narrator would only retell them.
     || shownCarries(story, before, events);
-  return { investigationId: body.investigationId, story, state, events, prior, seqFrom, mode, quiet, from: before.location };
+  return { investigationId: body.investigationId, story, state, events, prior, seqFrom, back: log.at(-1)?.seq, mode, quiet, from: before.location };
 }
 
 /** The whole feed and the current view, for a page load or a second browser. Appends nothing. */
@@ -249,8 +261,24 @@ async function resume(id: string, deps: TurnDeps): Promise<Response> {
   if (!story) return fail(500, `the investigation's story ${inv.storyId} is not on this server`);
   const log = inv.events.map(e => e.payload);
   const busy = log.length > 0 && !closesTurn(log[log.length - 1]);
-  const line = { kind: 'resume', investigationId: id, name: inv.name, feed: feedOf(story, log), view: playerView(story, log), busy };
+  const line = { kind: 'resume', investigationId: id, name: inv.name, feed: withBacks(feedOf(story, log), backs(inv.events)), view: playerView(story, log), busy,
+    left: leftPaths(inv.left, path => playerView(story, path.map(e => e.payload)).clock) };
   return new Response(JSON.stringify(line) + '\n', { headers: NDJSON });
+}
+
+/** The story moved to another moment (TURN.md), answered as a resume. Not a turn: no AI. Refused while a turn is open, like any request that appends. */
+async function goTo(id: string, to: number, deps: TurnDeps): Promise<Response> {
+  let inv = await deps.store.load(id);
+  if (!inv) return fail(404, `no investigation ${id}`);
+  const story = deps.loadStory(inv.storyId);
+  if (!story) return fail(500, `the investigation's story ${inv.storyId} is not on this server`);
+  if (inv.events.length && !closesTurn(inv.events.at(-1)!.payload)) {
+    const age = inv.headAt === null ? 0 : (deps.now ?? Date.now)() - inv.headAt;
+    if (age < STALE_TURN_MS) return fail(409, BUSY);
+    await closeStaleTurn(story, inv.events, id, deps.store);
+    inv = (await deps.store.load(id))!;
+  }
+  return await moveTo(deps.store, id, inv, to) ? resume(id, deps) : fail(400, NO_SUCH_MOMENT);
 }
 
 /**
@@ -275,16 +303,11 @@ async function hint(id: string, deps: TurnDeps): Promise<Response> {
   const h = state.ended ? null : hintFor(story, state, shownHints);
   if (!h) return fail(404, 'no hint now');
   const shown: EventPayload = { kind: 'HintShown', hint: h.id };
-  const { rows } = number(story, state, [shown], (log.at(-1)?.seq ?? -1) + 1);
+  const { rows } = number(story, state, [shown], inv.rows.length + log.length - inv.events.length);
   await deps.store.append(id, rows);
   const after = [...prior, shown];
   const line = { kind: 'done', narrated: { text: '', beats: [] }, observations: [], view: playerView(story, after), feed: feedOf(story, after).slice(feedOf(story, prior).length) };
   return new Response(JSON.stringify(line) + '\n', { headers: NDJSON });
-}
-
-/** A turn's last rows are its Narrated and Observations; a HintShown stands alone. Anything else last means a turn is open. */
-function closesTurn(e: EventPayload): boolean {
-  return e.kind === 'Narrated' || e.kind === 'ObservationRecorded' || e.kind === 'HintShown';
 }
 
 /** The turn's Beats and an engine-built line per Event as its whole narration: the fallback when prose cannot be had. */

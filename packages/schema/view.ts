@@ -44,9 +44,13 @@ export interface Diary {
   documents: Array<Named & { text: string }>;
 }
 
+/** A path the player went back from: `to` returns to its end, `clock` is the time it stopped at, `line` the last one typed on it. */
+export interface LeftPath { to: number; clock: number; line: string | null }
+
 /** One block of the feed. A turn yields its player line, its prose, what it showed word for word, then any ending. A hint is a block of its own. */
 export type FeedItem =
-  | { kind: 'player'; text: string }
+  /** `back`: what to send as `goTo` for the story to stand just before this line. Only a line still being answered has none. */
+  | { kind: 'player'; text: string; back?: number }
   /**
    * `location` and `clock` head a scene entry (opening, move, look, an act that moves the player);
    * `act` heads an opening or a new act.

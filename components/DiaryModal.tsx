@@ -26,7 +26,8 @@
  *    words (quoted) where the story gives them a voice for it.
  *  - Documents: papers held, verbatim.
  *
- * Read-only throughout. A null view reads as an empty diary.
+ *  - My notes: what the player writes (DiaryNotes.tsx); notes on a person also stand
+ *    under them in Persons. All else is read-only. A null view reads as an empty diary.
  * Built from lb-* theme tokens so it adapts to every palette.
  */
 
@@ -36,9 +37,13 @@ import { X, ChevronDown, Feather, Search, Users, ScrollText, type LucideIcon } f
 import { Modal } from './Modal';
 import { DUR_EXIT, EASE_OUT_EXPO, EASE_OUT_QUINT, EASE_DRAWER } from './motionTokens';
 import type { Diary, PlayerView } from '../packages/schema/view.js';
+import type { Notes } from '../hooks/useNotes';
 import { formatClock } from '../services/viewFormat';
+import { NotesPanel, PersonNotes } from './DiaryNotes';
 
-export type DiaryTab = 'journal' | 'evidence' | 'persons' | 'documents';
+export type DiaryTab = 'journal' | 'evidence' | 'persons' | 'documents' | 'notes';
+/** The tabs play fills. The player's own notes are never news to them. */
+export type FilledTab = Exclude<DiaryTab, 'notes'>;
 
 interface DiaryModalProps {
   isOpen: boolean;
@@ -46,6 +51,7 @@ interface DiaryModalProps {
   view: PlayerView | null;
   /** Tabs that have grown since the diary was last opened (amber dot). */
   newTabs: Set<DiaryTab>;
+  notes: Notes;
 }
 
 const TABS: { id: DiaryTab; label: string }[] = [
@@ -53,6 +59,7 @@ const TABS: { id: DiaryTab; label: string }[] = [
   { id: 'evidence',  label: 'Evidence' },
   { id: 'persons',   label: 'Persons' },
   { id: 'documents', label: 'Documents' },
+  { id: 'notes',     label: 'My notes' },
 ];
 
 const MOBILE_QUERY = '(max-width: 639px)';
@@ -61,7 +68,7 @@ const VELOCITY = 0.11; // px per ms — a flick commits a swipe or closes the sh
 const EMPTY_DIARY: Diary = { acts: [], clues: [], persons: [], documents: [] };
 
 /** How many items each tab holds — App compares these across visits for the tabs' new-dots. */
-export function diaryTabTotals(diary: Diary): Record<DiaryTab, number> {
+export function diaryTabTotals(diary: Diary): Record<FilledTab, number> {
   return {
     journal: diary.clues.length,
     evidence: diary.clues.length,
@@ -180,7 +187,7 @@ const EvidencePanel: React.FC<{ diary: Diary }> = ({ diary }) => {
   );
 };
 
-const PersonsPanel: React.FC<{ diary: Diary }> = ({ diary }) => {
+const PersonsPanel: React.FC<{ diary: Diary; notes: Notes }> = ({ diary, notes }) => {
   const head = <PanelHead title="Persons">Everyone met in the case, and what each has said.</PanelHead>;
   if (diary.persons.length === 0) return <>{head}<EmptySection icon={Users} title="No one met yet">People are entered here when they are met, with whatever they tell.</EmptySection></>;
   return (
@@ -201,6 +208,7 @@ const PersonsPanel: React.FC<{ diary: Diary }> = ({ diary }) => {
               ))}
             </ul>
           )}
+          <PersonNotes notes={notes} person={p} />
         </li>
       ))}
     </ul>
@@ -240,7 +248,7 @@ function useIsMobile() {
   return mobile;
 }
 
-export const DiaryModal: React.FC<DiaryModalProps> = ({ isOpen, onClose, view, newTabs }) => {
+export const DiaryModal: React.FC<DiaryModalProps> = ({ isOpen, onClose, view, newTabs, notes }) => {
   const diary = view?.diary ?? EMPTY_DIARY;
   const narrator = view?.narrator ?? null;
   const latestAct = diary.acts.length > 0 ? diary.acts[diary.acts.length - 1].id : null;
@@ -373,7 +381,7 @@ export const DiaryModal: React.FC<DiaryModalProps> = ({ isOpen, onClose, view, n
   // Swipe between tabs (touch): the panel follows the finger, commits on distance or velocity.
   const drag = useRef<{ id: number; x: number; y: number; t: number; axis: 'x' | 'y' | null; dx: number; el?: HTMLDivElement } | null>(null);
   const onPanelsDown = (e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse' || !e.isPrimary || drag.current) return;
+    if (e.pointerType === 'mouse' || !e.isPrimary || drag.current || (e.target as Element).closest('textarea')) return; // a drag in a note selects its text
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), axis: null, dx: 0 };
   };
   const onPanelsMove = (e: React.PointerEvent) => {
@@ -458,6 +466,7 @@ export const DiaryModal: React.FC<DiaryModalProps> = ({ isOpen, onClose, view, n
     evidence: count(totals.evidence, 'clue', 'clues'),
     persons: count(totals.persons, 'person', 'persons'),
     documents: count(totals.documents, 'document', 'documents'),
+    notes: notes.state === 'ready' ? count(notes.notes.length, 'note', 'notes') : '',
   };
 
   return (
@@ -576,8 +585,14 @@ export const DiaryModal: React.FC<DiaryModalProps> = ({ isOpen, onClose, view, n
                         />
                       )}
                       {t.id === 'evidence' && <EvidencePanel diary={diary} />}
-                      {t.id === 'persons' && <PersonsPanel diary={diary} />}
+                      {t.id === 'persons' && <PersonsPanel diary={diary} notes={notes} />}
                       {t.id === 'documents' && <DocumentsPanel diary={diary} />}
+                      {t.id === 'notes' && (
+                        <>
+                          <PanelHead title="My notes">Your own words. The game never reads them, and they stay when you go back.</PanelHead>
+                          <NotesPanel notes={notes} />
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}

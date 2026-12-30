@@ -94,6 +94,13 @@ const SESSION = {
   expires_in: 3600 * 24 * 365, expires_at: Math.floor(Date.now() / 1000) + 3600 * 24 * 365, user: GUEST,
 };
 
+/** The notes table, and what every turn request said: no note may be in one. */
+let notes: Array<Record<string, string | null>> = [];
+let notesDown = false;
+/** While set, a write to notes waits for it. */
+let notesHeld: Promise<void> | null = null;
+const turnBodies: string[] = [];
+
 let turnsServed = 0;
 async function wire(context: BrowserContext, signedIn = false) {
   const user = signedIn ? { ...GUEST, is_anonymous: false, email: 'qa@example.com' } : GUEST;
@@ -102,6 +109,7 @@ async function wire(context: BrowserContext, signedIn = false) {
   }, signedIn ? JSON.stringify({ ...SESSION, user }) : '');
   await context.route('**/api/turn', async route => {
     const req = route.request();
+    turnBodies.push(req.postData() ?? '');
     const res = await handleTurn(new Request(`${ORIGIN}/api/turn`, { method: 'POST', body: req.postData() ?? '' }), deps);
     const body = await res.text();
     turnsServed++;
@@ -122,6 +130,20 @@ async function wire(context: BrowserContext, signedIn = false) {
         return route.fulfill({ status: 204, body: '' });
       }
       return json(200, listed);
+    }
+    if (url.pathname === '/rest/v1/notes') {
+      const method = route.request().method(), id = url.searchParams.get('id')?.replace(/^eq\./, '');
+      if (method !== 'GET') await notesHeld;
+      if (notesDown) return json(500, { message: 'down' });
+      if (method === 'GET') {
+        const of = url.searchParams.get('investigation_id')?.replace(/^eq\./, '');
+        return json(200, notes.filter(n => n.investigation_id === of).sort((x, y) => y.created_at!.localeCompare(x.created_at!)));
+      }
+      if (method === 'DELETE') { notes = notes.filter(n => n.id !== id); return route.fulfill({ status: 204, body: '' }); }
+      const sent = route.request().postDataJSON();
+      if (method === 'POST') { notes.push({ id: `note-${notes.length + 1}`, person_id: null, person_name: null, created_at: new Date().toISOString(), ...sent }); return json(201, notes.at(-1)); }
+      const note = notes.find(n => n.id === id)!;
+      return json(200, Object.assign(note, sent));
     }
     return json(200, []);
   });
@@ -185,6 +207,7 @@ try {
   const a = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
   await wire(a);
   const pageA = await a.newPage();
+  pageA.setDefaultTimeout(8000);
   const errors: string[] = [];
   pageA.on('pageerror', e => errors.push(String(e)));
   await pageA.clock.install();
@@ -311,6 +334,227 @@ try {
   }
   const ticksAfter = (await store.load(id))!.events.filter(e => e.payload.kind === 'TickResolved').length;
   check('two idle minutes with no input send one Tick', ticksAfter === ticksBefore + 1, `${ticksBefore} → ${ticksAfter}`);
+
+  // Going back from a line, and returning to what was left
+  // A page of its own: the one above runs on a stopped clock.
+  const d = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
+  await wire(d, true);
+  const pageD = await d.newPage();
+  pageD.setDefaultTimeout(8000);
+  await pageD.goto(ORIGIN);
+  await pageD.getByRole('button', { name: 'Continue game' }).click();
+  await pageD.getByText('The relief boat leaves you').first().waitFor({ timeout: 15000 });
+  await settle(pageD);
+  const input = pageD.locator('form input[type="text"]').last();
+  const goBacks = pageD.getByRole('button', { name: 'Go back to here' });
+  const beforeBack = await feedText(pageD);
+  const typed = (await store.load(id))!.events.filter(e => e.payload.kind === 'TurnReceived').length;
+  check('every line the player typed can be gone back to', typed > 5 && await goBacks.count() === typed, `${typed} lines, ${await goBacks.count()} buttons`);
+  await goBacks.first().focus();
+  await pageD.keyboard.press('Shift+Tab');
+  await pageD.keyboard.press('Tab');
+  await pageD.waitForTimeout(250);
+  check('…and the button shows when the keyboard reaches it', await goBacks.first().evaluate((el: Element) => document.activeElement === el && getComputedStyle(el).opacity === '1'));
+  const keyLine = pageD.locator('[data-line]').filter({ hasText: 'take the store key' });
+  await keyLine.hover();
+  await pageD.waitForTimeout(250);
+  await shot(pageD, '9-go-back');
+  await keyLine.getByRole('button', { name: 'Go back to here' }).click();
+  await pageD.getByText(/^Back at \d+\.\d\d [ap]m\. What you left is kept under Investigations\.$/).waitFor({ timeout: 5000 }).catch(() => {});
+  check('going back says where the story stands and where the rest is kept', await pageD.getByText('What you left is kept under Investigations.').count() === 1);
+  await shot(pageD, '9a-gone-back');
+  await settle(pageD);
+  const backFeed = await feedText(pageD);
+  check('the feed stops before the line, and the line is in the command box to change',
+    beforeBack.startsWith(backFeed.trimEnd()) && backFeed.includes('open the tackle chest') && !backFeed.includes('take the store key') && await input.inputValue() === 'take the store key', backFeed.slice(-200));
+  check('the store key is no longer carried, as at that moment', /Carried\s+Nothing carried/i.test(await sidebarText(pageD)), await sidebarText(pageD));
+  await pageD.reload();
+  await pageD.getByText('The relief boat leaves you').first().waitFor({ timeout: 15000 });
+  await settle(pageD);
+  check('a reload shows the same moment', (await feedText(pageD)) === backFeed);
+  await input.fill('something half written');
+  const investigations = pageD.getByRole('dialog').filter({ hasText: 'Investigations' });
+  const openList = async () => { await pageD.getByRole('button', { name: /^Account and settings/ }).click(); await pageD.getByRole('button', { name: /investigations/i }).click(); await investigations.waitFor(); };
+  await openList();
+  check('what was left is listed with the game, by its time and last line', /Left at \d+\.\d\d [ap]m, after “wait”/.test(await investigations.innerText()), await investigations.innerText());
+  await pageD.waitForTimeout(300);
+  await shot(pageD, '9b-left');
+  await investigations.getByRole('button', { name: /^Return/ }).click();
+  await investigations.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+  await settle(pageD);
+  check('Return brings all of it back and closes the window', (await feedText(pageD)) === beforeBack && !(await investigations.isVisible()));
+  check('…and empties the command box, whose line belonged to the moment left', await input.inputValue() === '', await input.inputValue());
+
+  // From an ending: a game played to its end here, opened in the browser.
+  const post = (body: object) => handleTurn(new Request(`${ORIGIN}/api/turn`, { method: 'POST', body: JSON.stringify(body) }), {
+    ...deps, ai: { ...ai, select: async i => (i.text === 'it was the housekeeper' ? { kind: 'intent', verb: 'deduce', facts: [], person: 'housekeeper' } : { kind: 'intent', verb: 'look' }) } }).then(r => r.text());
+  await post({ start: { storyId: 'toy', name: 'Played out' } });
+  const over = listed[0].id;
+  await post({ investigationId: over, text: 'look' });
+  await post({ investigationId: over, text: 'it was the housekeeper' });
+  await openList();
+  await investigations.getByRole('button', { name: /Played out/ }).first().click();
+  await investigations.waitFor({ state: 'hidden', timeout: 5000 });
+  await settle(pageD);
+  check('an ended game has no command box', await input.count() === 0);
+  await pageD.locator('[data-line]').filter({ hasText: 'it was the housekeeper' }).getByRole('button', { name: 'Go back to here' }).click();
+  await settle(pageD);
+  check('going back from the ending gives it back, with the line in it', await input.count() === 1 && await input.inputValue() === 'it was the housekeeper');
+  await openList();
+  await investigations.getByRole('button', { name: /^Return/ }).click();
+  await settle(pageD);
+  check('and the ending can be returned to', await input.count() === 0);
+
+  // The player's own notes
+  notes = [{ id: 'old', investigation_id: id, person_id: 'oilskin_woman', person_name: 'the woman in oilskins', text: 'Salt on her cuffs.', created_at: '2026-01-01T00:00:00Z' }];
+  await openList();
+  await investigations.getByRole('button', { name: /Investigation 1/ }).first().click();
+  await investigations.waitFor({ state: 'hidden' });
+  await settle(pageD);
+  const book = pageD.getByRole('dialog').filter({ hasText: 'Diary' });
+  const openBook = async (tab: string) => { await pageD.getByRole('button', { name: /diary/i }).first().click(); await book.waitFor(); await book.getByRole('tab', { name: tab }).click(); await pageD.waitForTimeout(300); };
+  const closeBook = async () => { await pageD.keyboard.press('Escape'); await book.waitFor({ state: 'hidden' }); };
+  const panel = (tab: string) => book.getByRole('tabpanel', { name: tab });
+  await openBook('My notes');
+  const mine = panel('My notes'), box = mine.getByRole('textbox', { name: 'New note' }), save = mine.getByRole('button', { name: 'Save note' });
+  check('My notes is the last of five tabs, and shows a note written before', (await book.getByRole('tab').allInnerTexts()).length === 5 && /my notes/i.test((await book.getByRole('tab').allInnerTexts())[4]) && (await mine.innerText()).includes('Salt on her cuffs.'));
+  const cannot = [await save.isDisabled()];
+  await box.fill('  \n ');
+  cannot.push(await save.isDisabled());
+  check('an empty note, or one of only spaces, cannot be saved', cannot.join() === 'true,true');
+  await box.fill('Who put water in the oil?\nAsk Maud again.');
+  await save.click();
+  await mine.getByRole('listitem').filter({ hasText: 'Who put water in the oil?' }).waitFor(); // not getByText: the box holds the words too
+  const own = mine.getByRole('listitem').first();
+  check('a note is saved, first in the list, with its line break, and the box is empty again',
+    (await own.innerText()).includes('Who put water in the oil?\nAsk Maud again.') && await box.inputValue() === '' && notes.length === 2 && notes[1].person_id === null, await own.innerText());
+  await shot(pageD, '10-notes');
+
+  await own.getByRole('button', { name: 'Edit' }).click();
+  await own.getByRole('textbox', { name: 'Edit note' }).fill('Maud put water in the oil?');
+  await own.getByRole('button', { name: 'Save note' }).click();
+  await mine.getByRole('textbox', { name: 'Edit note' }).waitFor({ state: 'detached' });
+  check('a note can be changed', notes[1].text === 'Maud put water in the oil?' && !(await mine.innerText()).includes('Ask Maud again'));
+
+  await book.getByRole('tab', { name: 'Persons' }).click();
+  await pageD.waitForTimeout(300);
+  const ines = panel('Persons').getByRole('listitem').filter({ hasText: 'Ines Tarrow' }).first();
+  check('a note about a person is under them, with the name it was written about when that has changed', /Written about the woman in oilskins/.test(await ines.innerText()) && (await ines.innerText()).includes('Salt on her cuffs.'), await ines.innerText());
+  await ines.getByRole('button', { name: 'Add a note' }).click();
+  await ines.getByRole('textbox', { name: 'Note about Ines Tarrow' }).fill('She watches the lamp.');
+  notesDown = true;
+  await ines.getByRole('button', { name: 'Save note' }).click();
+  await ines.getByText(/Not saved/).waitFor();
+  await shot(pageD, '10a-not-saved');
+  await closeBook();
+  await openBook('Persons');
+  check('a note that could not be saved keeps its words, also when the diary has been closed', await ines.getByRole('textbox', { name: 'Note about Ines Tarrow' }).inputValue() === 'She watches the lamp.' && notes.length === 2);
+  notesDown = false;
+  await ines.getByRole('button', { name: 'Save note' }).click();
+  await ines.getByRole('textbox').waitFor({ state: 'detached' });
+  check('…and is saved once it can be', (await ines.innerText()).includes('She watches the lamp.') && notes[2]?.person_name === 'Ines Tarrow' && (await ines.innerText()).match(/Written about/g)?.length === 1, await ines.innerText());
+  await shot(pageD, '10b-person-note');
+
+  await book.getByRole('tab', { name: 'My notes' }).click();
+  await pageD.waitForTimeout(300);
+  check('My notes has it too, and says who it is about', /Ines Tarrow\s+She watches the lamp\./.test(await mine.innerText()), await mine.innerText());
+  const maud = mine.getByRole('listitem').filter({ hasText: 'Maud put water' });
+  await maud.getByRole('button', { name: 'Delete' }).click();
+  await maud.getByRole('button', { name: 'No' }).click();
+  const kept = notes.length;
+  await maud.getByRole('button', { name: 'Delete' }).click();
+  await maud.getByRole('button', { name: 'Yes' }).click();
+  await maud.waitFor({ state: 'detached' });
+  check('deleting a note asks first', kept === 3 && notes.length === 2 && !notes.some(n => n.text?.includes('Maud')));
+  await closeBook();
+  check('notes of your own never raise the unread badge', !/\d/.test(await pageD.getByRole('button', { name: /diary/i }).first().innerText()));
+
+  await pageD.locator('[data-line]').first().hover();
+  await goBacks.first().click();
+  await settle(pageD);
+  await openBook('My notes');
+  const stays = (await mine.innerText()).includes('She watches the lamp.');
+  await book.getByRole('tab', { name: 'Persons' }).click();
+  await pageD.waitForTimeout(300);
+  check('going back to before a person was met keeps the note, in My notes only', stays && !(await panel('Persons').innerText()).includes('Ines Tarrow'), await panel('Persons').innerText());
+  await closeBook();
+  check('no turn request ever held a note', turnBodies.length > 20 && !turnBodies.some(b => /Salt on her|in the oil\?|watches the lamp/.test(b)));
+
+  notesDown = true;
+  await pageD.reload();
+  await pageD.getByText('The relief boat leaves you').first().waitFor({ timeout: 15000 });
+  await openBook('My notes');
+  await mine.getByText('Your notes could not be loaded.').waitFor();
+  check('notes that cannot be loaded say so, and take none that might be lost', await box.count() === 0);
+  notesDown = false;
+  await mine.getByRole('button', { name: 'Try again' }).click();
+  await mine.getByText('She watches the lamp.').waitFor();
+  check('…and can be asked for again', await box.count() === 1);
+
+  // The diary closed while a note is on its way
+  let release = () => {};
+  const hold = () => { notesHeld = new Promise(done => { release = () => { notesHeld = null; done(); }; }); };
+  const before = notes.length;
+  hold();
+  await box.fill('Slow to save.');
+  await save.click();
+  await closeBook();
+  await openBook('My notes');
+  check('closing the diary while a note is being saved: the box waits, and it cannot be saved twice', !(await box.isEditable()) && await save.isDisabled() && await box.inputValue() === 'Slow to save.');
+  release();
+  await mine.getByRole('listitem').filter({ hasText: 'Slow to save.' }).waitFor();
+  check('…and it is saved once', notes.length === before + 1 && await box.inputValue() === '' && await box.isEditable());
+  hold();
+  notesDown = true;
+  await box.fill('Lost on the way?');
+  await save.click();
+  await closeBook();
+  release();
+  await pageD.getByText('Your note was not saved. It is still in the diary.').waitFor({ timeout: 3000 }).catch(() => {});
+  check('a save that fails after the diary is closed says so', await pageD.getByText('Your note was not saved. It is still in the diary.').count() === 1);
+  notesDown = false;
+  await openBook('My notes');
+  check('…and the words and the message are there on opening it', await box.inputValue() === 'Lost on the way?' && await mine.getByText(/^Not saved/).count() === 1);
+  await box.fill('');
+  await pageD.setViewportSize({ width: 390, height: 844 });
+  await pageD.waitForTimeout(500);
+  await shot(pageD, '10c-notes-phone');
+
+  await closeBook();
+  await pageD.setViewportSize({ width: 1280, height: 860 });
+  await pageD.waitForTimeout(400);
+  await openList();
+  await investigations.getByRole('button', { name: /^Return/ }).first().click();
+  await investigations.waitFor({ state: 'hidden' });
+  // A phone: nothing hovers there.
+  const e = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  await wire(e, true);
+  const pageE = await e.newPage();
+  pageE.setDefaultTimeout(8000);
+  await pageE.goto(ORIGIN);
+  await pageE.getByRole('button', { name: 'Continue game' }).click();
+  await pageE.locator('[data-line]').first().waitFor({ timeout: 15000 });
+  await settle(pageE);
+  const phoneBack = pageE.getByRole('button', { name: 'Go back to here' });
+  const seen = await phoneBack.evaluateAll((els: Element[]) => els.map(el => ({ opacity: getComputedStyle(el).opacity, height: el.getBoundingClientRect().height,
+    clear: el.getBoundingClientRect().bottom <= (el.closest('[data-line]')!.nextElementSibling?.getBoundingClientRect().top ?? Infinity) })));
+  check('on a touch screen each line shows its button, big enough to press and clear of the prose', seen.length > 0 && seen.every(b => b.opacity === '1' && b.height >= 40 && b.clear), JSON.stringify(seen));
+  await phoneBack.last().scrollIntoViewIfNeeded();
+  await shot(pageE, '11-phone-back');
+  // Light, for the eye.
+  for (const p of [pageD, pageE]) await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await shot(pageE, '11a-phone-back-light');
+  await openBook('Persons');
+  await shot(pageD, '12-persons-light');
+  await closeBook();
+  await pageD.locator('[data-line]').last().hover();
+  await pageD.waitForTimeout(250);
+  await shot(pageD, '12a-back-light');
+  await openList();
+  await pageD.waitForTimeout(300);
+  await shot(pageD, '12b-left-light');
+  await e.close();
+  await d.close();
 
   const THOUGHT = 'Three dark nights, and nobody on the mainland thought to ask why.';
   // The reveal, with motion on: every frame of the opening, whose prose has a thought after it.
