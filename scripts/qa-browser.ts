@@ -421,7 +421,7 @@ try {
   check('an empty note, or one of only spaces, cannot be saved', cannot.join() === 'true,true');
   await box.fill('Who put water in the oil?\nAsk Maud again.');
   await save.click();
-  await mine.getByText('Who put water in the oil?').waitFor();
+  await mine.getByRole('listitem').filter({ hasText: 'Who put water in the oil?' }).waitFor(); // not getByText: the box holds the words too
   const own = mine.getByRole('listitem').first();
   check('a note is saved, first in the list, with its line break, and the box is empty again',
     (await own.innerText()).includes('Who put water in the oil?\nAsk Maud again.') && await box.inputValue() === '' && notes.length === 2 && notes[1].person_id === null, await own.innerText());
@@ -430,7 +430,7 @@ try {
   await own.getByRole('button', { name: 'Edit' }).click();
   await own.getByRole('textbox', { name: 'Edit note' }).fill('Maud put water in the oil?');
   await own.getByRole('button', { name: 'Save note' }).click();
-  await mine.getByText('Maud put water in the oil?').waitFor();
+  await mine.getByRole('textbox', { name: 'Edit note' }).waitFor({ state: 'detached' });
   check('a note can be changed', notes[1].text === 'Maud put water in the oil?' && !(await mine.innerText()).includes('Ask Maud again'));
 
   await book.getByRole('tab', { name: 'Persons' }).click();
@@ -490,6 +490,42 @@ try {
   await pageD.setViewportSize({ width: 390, height: 844 });
   await pageD.waitForTimeout(500);
   await shot(pageD, '10c-notes-phone');
+
+  await closeBook();
+  await pageD.setViewportSize({ width: 1280, height: 860 });
+  await pageD.waitForTimeout(400);
+  await openList();
+  await investigations.getByRole('button', { name: /^Return/ }).first().click();
+  await investigations.waitFor({ state: 'hidden' });
+  // A phone: nothing hovers there.
+  const e = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  await wire(e, true);
+  const pageE = await e.newPage();
+  pageE.setDefaultTimeout(8000);
+  await pageE.goto(ORIGIN);
+  await pageE.getByRole('button', { name: 'Continue game' }).click();
+  await pageE.locator('[data-line]').first().waitFor({ timeout: 15000 });
+  await settle(pageE);
+  const phoneBack = pageE.getByRole('button', { name: 'Go back to here' });
+  const seen = await phoneBack.evaluateAll((els: Element[]) => els.map(el => ({ opacity: getComputedStyle(el).opacity, height: el.getBoundingClientRect().height,
+    clear: el.getBoundingClientRect().bottom <= (el.closest('[data-line]')!.nextElementSibling?.getBoundingClientRect().top ?? Infinity) })));
+  check('on a touch screen each line shows its button, big enough to press and clear of the prose', seen.length > 0 && seen.every(b => b.opacity === '1' && b.height >= 40 && b.clear), JSON.stringify(seen));
+  await phoneBack.last().scrollIntoViewIfNeeded();
+  await shot(pageE, '11-phone-back');
+  // Light, for the eye.
+  for (const p of [pageD, pageE]) await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await shot(pageE, '11a-phone-back-light');
+  await openBook('Persons');
+  await shot(pageD, '12-persons-light');
+  await closeBook();
+  await pageD.locator('[data-line]').last().hover();
+  await pageD.waitForTimeout(250);
+  await shot(pageD, '12a-back-light');
+  await openList();
+  await pageD.waitForTimeout(300);
+  await shot(pageD, '12b-left-light');
+  await e.close();
+  await d.close();
 
   const THOUGHT = 'Three dark nights, and nobody on the mainland thought to ask why.';
   // The reveal, with motion on: every frame of the opening, whose prose has a thought after it.
